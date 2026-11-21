@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using System.Linq;
+using ItemChanger;
+using ItemChanger.Internal;
+using ItemChanger.Locations;
+using ItemChanger.Placements;
+using ItemChanger.Util;
+using UnityEngine;
+
+namespace DeityRun.Rewards
+{
+    /// <summary>
+    /// Opening caches and resolving the choice.
+    ///
+    /// Each option becomes its own ItemChanger placement at a coordinate beside where the cache
+    /// was opened. ItemChanger only spawns coordinate placements when a room loads, so this visit's
+    /// pickups are spawned here directly; on later visits ItemChanger spawns whichever options are
+    /// still unobtained. Taking one marks the others obtained, so they never come back, and the
+    /// save file remembers the choice with no extra bookkeeping.
+    /// </summary>
+    internal static class Caches
+    {
+        private const string Prefix = "DeityRun_Choice_";
+        private const float Spacing = 1.6f;
+        private const int TerrainMask = 1 << 8;
+
+        public static void Hook()
+        {
+            AbstractItem.AfterGiveGlobal += OnAfterGive;
+        }
+
+        public static void Open(CacheItem cache)
+        {
+            Vector3 hero = HeroController.instance.transform.position;
+            string scene = GameManager.instance.sceneName;
+            List<float> xs = SpreadAround(hero, cache.options.Count);
+
+            var placements = new List<AbstractPlacement>();
+            var spots = new List<Vector2>();
+            for (int i = 0; i < cache.options.Count; i++)
+            {
+                AbstractItem item = Finder.GetItem(cache.options[i]);
+                if (item == null)
+                {
+                    DeityRunMod.Instance.LogError($"Cache {cache.cacheId}: unknown item {cache.options[i]}");
+                    continue;
+                }
+                var location = new CoordinateLocation
+                {
+                    name = $"{Prefix}{cache.cacheId}_{i}",
+                    sceneName = scene,
+                    x = xs[i],
+                    y = hero.y,
+                    elevation = 0f,
+                    flingType = FlingType.DirectDeposit,   // stay put: a fling could land in a pit
+                };
+                AbstractPlacement p = location.Wrap();
+                p.Add(item);
+                // The free cost gives each option a Yes/No prompt naming it, so the player can look first.
+                if (p is ISingleCostPlacement priced) priced.Cost = new ChoiceCost();
+                placements.Add(p);
+                spots.Add(new Vector2(location.x, location.y));
+            }
+
+            ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
+
+            // Spawn this visit's pickups now; ItemChanger handles later visits.
+            for (int i = 0; i < placements.Count; i++)
+            {
+                Cost cost = (placements[i] as ISingleCostPlacement)?.Cost;
+                var info = new ContainerInfo(Container.Shiny, placements[i], placements[i].Items, FlingType.DirectDeposit, cost);
+                GameObject shiny = ShinyUtility.MakeNewMultiItemShiny(info);
+                shiny.transform.position = new Vector3(spots[i].x, spots[i].y, shiny.transform.position.z);
+                shiny.SetActive(true);
+            }
+
+            DeityRunMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}");
+        }
+
+        /// <summary>
+        /// x positions for the options, spread around the Knight but never past a nearby wall or off
+        /// the edge of the floor they stand on (0.4.4: an option opened near a ledge fell off it).
+        /// When there isn't room for the usual spacing, the options squeeze closer together.
+        /// </summary>
+        private static List<float> SpreadAround(Vector3 hero, int count)
+        {
+            float leftRoom = Room(hero, Vector2.left);
+            float rightRoom = Room(hero, Vector2.right);
+            var xs = new List<float>();
+            if (count <= 1) { xs.Add(hero.x); return xs; }
+
+            float needed = Spacing * (count - 1);
+            float spacing = Spacing;
+            float start;
+            if (needed <= leftRoom + rightRoom)
+                start = Mathf.Clamp(-needed / 2f, -leftRoom, rightRoom - needed);
+            else
+            {
+                spacing = (leftRoom + rightRoom) / (count - 1);
+                start = -leftRoom;
+            }
+            for (int i = 0; i < count; i++) xs.Add(hero.x + start + i * spacing);
+            return xs;
+        }
+
+        /// <summary>How far the floor runs from the Knight in one direction, short of a wall and of a drop.</summary>
+        private static float Room(Vector3 from, Vector2 direction)
+        {
+            RaycastHit2D wall = Physics2D.Raycast(from, direction, 10f, TerrainMask);
+            float limit = wall.collider != null ? Mathf.Max(0f, wall.distance - 0.8f) : 10f;
+
+            RaycastHit2D under = Physics2D.Raycast(from, Vector2.down, 4f, TerrainMask);
+            if (under.collider == null) return limit;   // in the air: walls are all we can go by
+            float floorY = under.point.y;
+            const float step = 0.25f;
+            for (float d = step; d <= limit; d += step)
+            {
+                Vector2 probe = new Vector2(from.x + direction.x * d, from.y);
+                RaycastHit2D down = Physics2D.Raycast(probe, Vector2.down, from.y - floorY + 1.5f, TerrainMask);
+                if (down.collider == null || down.point.y < floorY - 1f)
+                    return Mathf.Max(0f, d - step - 0.6f);   // the edge, less a margin
+            }
+            return limit;
+        }
+
+        /// <summary>When an option is taken, the cache's other options dissolve.</summary>
+        private static void OnAfterGive(ReadOnlyGiveEventArgs args)
+        {
+            string taken = args.Placement?.Name;
+            if (taken == null || !taken.StartsWith(Prefix)) return;
+
+            string groupPrefix = taken.Substring(0, taken.LastIndexOf('_') + 1);   // DeityRun_Choice_<id>_
+            foreach (AbstractPlacement other in Ref.Settings.GetPlacements().Where(p => p.Name.StartsWith(groupPrefix)).ToList())
+            {
+                if (other.Name == taken) continue;
+                foreach (AbstractItem item in other.Items)
+                {
+                    if (!item.IsObtained()) item.SetObtained();
+                    GameObject shiny = GameObject.Find(ShinyUtility.GetShinyName(other, item));
+                    if (shiny != null) Object.Destroy(shiny);
+                }
+                // Shinies made with a cost are named by placement alone.
+                GameObject priced = GameObject.Find(ShinyUtility.GetShinyPrefix(other));
+                if (priced != null) Object.Destroy(priced);
+            }
+            DeityRunMod.Instance.Log($"Chose {args.Item?.name} from {groupPrefix.TrimEnd('_').Substring(Prefix.Length)}");
+        }
+    }
+}

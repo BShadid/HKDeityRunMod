@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>DeityRun</AssemblyName>
+    <RootNamespace>DeityRun</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Version>0.6.1</Version>
+    <Nullable>disable</Nullable>
+    <!-- Your Hollow Knight Managed folder. Override without editing this file:
+         dotnet build -p:HollowKnightRefs="D:\Games\Hollow Knight\hollow_knight_Data\Managed" -->
+    <HollowKnightRefs Condition="'$(HollowKnightRefs)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight\hollow_knight_Data\Managed</HollowKnightRefs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(HollowKnightRefs)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MMHOOK_Assembly-CSharp">
+      <HintPath>$(HollowKnightRefs)\MMHOOK_Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- The input actions (Dream Nail, Up) are InControl types, which live in Assembly-CSharp-firstpass. -->
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>$(HollowKnightRefs)\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- PlayMakerFSM: the game's state machines (opening an arena's battle gates). -->
+    <Reference Include="PlayMaker">
+      <HintPath>$(HollowKnightRefs)\PlayMaker.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- MenuChanger: the "Deity Run" button on the play mode menu. Installed with ItemChanger and the Randomizer. -->
+    <Reference Include="MenuChanger">
+      <HintPath>$(HollowKnightRefs)\Mods\MenuChanger\MenuChanger.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- SFCore: the Blessing page in the inventory. -->
+    <Reference Include="SFCore">
+      <HintPath>$(HollowKnightRefs)\Mods\SFCore\SFCore.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ItemChanger">
+      <HintPath>$(HollowKnightRefs)\Mods\ItemChanger\ItemChanger.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(HollowKnightRefs)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- uGUI: the blessing menu's images, text and mouse clicks. -->
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- CanvasGroup (fading the deity cards) lives here. -->
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Text layout types (TextAnchor, wrap modes) for the deity cards' labels. -->
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.Physics2DModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The play mode button's logo, loaded with ItemChanger's SpriteManager as DeityRun.Resources.logo.png. -->
+    <EmbeddedResource Include="Resources\**\*.png" />
+  </ItemGroup>
+
+</Project>

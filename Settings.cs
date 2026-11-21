@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+using DeityRun.Generation;
+
+namespace DeityRun
+{
+    /// <summary>Settings shared by every save. Survives a shattered Steel Soul file.</summary>
+    public class GlobalSettings
+    {
+        /// <summary>Deity Runs start as Steel Soul saves (death is permanent). Turn off for testing.</summary>
+        public bool SteelSoul = true;
+
+        /// <summary>Log every exit in each room the Knight enters. Useful for checking gate names.</summary>
+        public bool LogTransitions = false;
+
+        /// <summary>Main-path rooms per loop, counting the bottom of the well, not the guardian.</summary>
+        public int LoopLength = 15;
+
+        /// <summary>Run seed for testing. 0 picks a new random seed for each run.</summary>
+        public int FixedSeed = 0;
+
+        /// <summary>
+        /// For testing: a guardian's id (e.g. "Gruz_Mother", see Generation/GuardianPool.cs) to meet at the
+        /// end of every new loop, ignoring tiers and repeats, if it can be beaten with what you have. Empty for normal play.
+        /// </summary>
+        public string ForceGuardian = "";
+
+        /// <summary>The Many, offered at the shrine. Set when a run is finished.</summary>
+        public bool ManyUnlocked = false;
+
+        /// <summary>For testing: offer every deity at the shrine, The Many included.</summary>
+        public bool UnlockAllDeities = false;
+
+        /// <summary>For testing: act as if the left challenge were cleared (the strength's cost floor drops to 0).</summary>
+        public bool TestLeftFavor = false;
+
+        /// <summary>For testing: treat everyone as rescued, so all their figures stand in Dirtmouth.</summary>
+        public bool TestRescueAll = false;
+
+        /// <summary>For finding NPCs: log the path of NPC-like objects in every room entered, in any save.</summary>
+        public bool LogSceneObjects = false;
+
+        /// <summary>For testing: the NPC lost in each loop (Hub/NpcRoster.cs id, e.g. "Sheo"), instead of the run's order. Empty for normal.</summary>
+        public string ForceRescue = "";
+
+        /// <summary>
+        /// During a loop, scene changes that don't go through a door (lifts) and would leave the loop
+        /// send the Knight back into the room instead. Turn off to teleport freely with DebugMod or Benchwarp.
+        /// </summary>
+        public bool BlockOffPathTransitions = true;
+    }
+
+    /// <summary>Where a loop's lost NPC waits: a main-path room, standing a little inside the door you come in by.</summary>
+    public sealed class RescueSpot
+    {
+        public string Id;
+        public string Scene;
+        public string Gate;
+    }
+
+    /// <summary>Settings stored in the save file: the state of the current run.</summary>
+    public class LocalSettings
+    {
+        /// <summary>This save was started with the Deity Run button. The mod acts in no other save.</summary>
+        public bool IsDeityRun = false;
+
+        /// <summary>True between dropping down the well and arriving back in Dirtmouth.</summary>
+        public bool LoopActive = false;
+
+        /// <summary>Number of loops finished this run.</summary>
+        public int LoopsCompleted = 0;
+
+        /// <summary>The run's seed. Each loop's rooms come from it and the loop number.</summary>
+        public int RunSeed = 0;
+
+        /// <summary>The current loop's rooms, so a reload mid-loop keeps the same chain: main path and branches.</summary>
+        public List<ChainLink> Links = new List<ChainLink>();
+
+        /// <summary>The current loop's full layout: where its ability and branch rewards are.</summary>
+        public LoopLayout Layout;
+
+        /// <summary>
+        /// Pickup spots each loop has used for its ability and rewards. A spot is never reused by a
+        /// later loop, and a replayed loop doesn't place its items twice.
+        /// </summary>
+        public Dictionary<int, List<string>> LocationsByLoop = new Dictionary<int, List<string>>();
+
+        /// <summary>NPCs rescued this run (Hub/NpcRoster.cs ids). They live in Dirtmouth from then on.</summary>
+        public HashSet<string> Rescued = new HashSet<string>();
+
+        /// <summary>The order NPCs are lost in, one per loop, shuffled from the run's seed when the first loop starts.</summary>
+        public List<string> RescueOrder = new List<string>();
+
+        /// <summary>Each loop's lost NPC and the room they're in.</summary>
+        public Dictionary<int, RescueSpot> RescueByLoop = new Dictionary<int, RescueSpot>();
+
+        /// <summary>The run's deity (Blessings/DeityTable.cs), chosen on the blessing menu. "Alone" for Go Alone.</summary>
+        public string Deity;
+
+        /// <summary>The left challenge is cleared: the strength's cost floor drops to 0.</summary>
+        public bool LeftFavor = false;
+
+        /// <summary>The right challenge is cleared: the deity's signature effect (not built yet).</summary>
+        public bool RightFavor = false;
+
+        /// <summary>Base-game notch cost of each charm, recorded when the deity is chosen.</summary>
+        public Dictionary<int, int> BaseCharmCosts = new Dictionary<int, int>();
+
+        /// <summary>Each loop's guardian and route, fixed when the loop is first generated, so a replay meets the same one.</summary>
+        public Dictionary<int, GuardianPick> GuardianByLoop = new Dictionary<int, GuardianPick>();
+
+        /// <summary>True once the current loop's guardian has fallen.</summary>
+        public bool GuardianDefeated = false;
+
+        /// <summary>Each loop's guardian offer (charm item names), drawn when the loop's items are placed.</summary>
+        public Dictionary<int, List<string>> GuardianOfferByLoop = new Dictionary<int, List<string>>();
+
+        /// <summary>Loops whose guardian reward has been put in the world. It's never given twice.</summary>
+        public HashSet<int> GuardianRewardSpawned = new HashSet<int>();
+
+        /// <summary>Grimmchild levels earned from even-loop guardians, applied whenever the Knight has Grimmchild.</summary>
+        public int GrimmchildGrowth = 0;
+
+        /// <summary>Enemies that have already dropped Geo this loop (see Economy/EnemyGeo.cs).</summary>
+        public HashSet<string> PaidEnemies = new HashSet<string>();
+
+        // Playtest measurements for the current loop.
+        public int LoopStartGeo = 0;
+        public int LoopRoomsEntered = 0;
+
+        // The loop report's measurements (Run/LoopStats.cs), reset when a loop starts.
+        public int LoopGeoCollected = 0;
+        public int LoopHits = 0;
+        public int LoopMasksLost = 0;
+        public int LoopStartGrubs = 0;
+        public HashSet<string> LoopRoomsSeen = new HashSet<string>();
+
+        /// <summary>The City of Tears plaza (Hub/Market.cs) has been cleared of enemies: rescued vendors trade there.</summary>
+        public bool MarketOpen = false;
+
+        /// <summary>Cornifer's letters bought and not yet read to you by Iselda (Hub/Letters.cs).</summary>
+        public int UnreadLetters = 0;
+
+        /// <summary>The loop Iselda last read Cornifer's news for, and what it said (for the Blessing page).</summary>
+        public int TranslatedForLoop = 0;
+        public string LettersNews;
+
+        /// <summary>
+        /// The next loop, generated early so a letter's news matches it. Used when the loop starts if
+        /// the Knight's abilities haven't changed since (else the loop is generated again).
+        /// </summary>
+        public LoopLayout PendingLayout;
+        public int PendingLoop = 0;
+        public string PendingAbilities;
+
+        /// <summary>Every cleared loop's report, in order, for the Blessing page and a run summary later.</summary>
+        public List<LoopReport> LoopReports = new List<LoopReport>();
+    }
+
+    /// <summary>One cleared loop, as shown on the screen back in Dirtmouth.</summary>
+    public sealed class LoopReport
+    {
+        public int Loop;
+        public int Seconds = -1;          // -1: not measured (the game was reloaded during the loop)
+        public int Geo;
+        public int Secrets, SecretTotal;
+        public int Grubs, GrubTotal;
+        public int Rooms, RoomTotal;
+        public int Hits, MasksLost;
+        public string Lost;               // who was lost this loop, if anyone
+        public bool Rescued;
+        public int Score;
+        public string Grade;
+    }
+}

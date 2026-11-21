@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace DeityRun.Blessings
+{
+    /// <summary>
+    /// The run's deity: choosing it, applying its notch costs, and the effects that aren't costs.
+    ///
+    /// Costs are written to PlayerData (charmCost_N), so the inventory, the overcharm check and
+    /// ItemChanger's notch-cost labels all see them. The base costs are recorded once, when the
+    /// deity is chosen, so the rules always apply to the base game's costs and never stack.
+    /// </summary>
+    internal static class BlessingRules
+    {
+        public static Deity Current => DeityTable.Get(DeityRunMod.LS.Deity);
+        public static bool Chosen => DeityRunMod.LS.Deity != null;
+
+        /// <summary>Left favor: the deity's left challenge is cleared (or the test setting says so).</summary>
+        public static bool LeftFavor => DeityRunMod.LS.LeftFavor || DeityRunMod.GS.TestLeftFavor;
+
+        public static void Hook()
+        {
+            On.HeroController.TakeDamage += OnTakeDamage;
+        }
+
+        /// <summary>
+        /// Called on every room change in a Deity Run. The first time, the run's deity (chosen on the
+        /// blessing menu) takes effect: base costs recorded, Wayward Compass given, costs written.
+        /// After that, costs are rewritten, which picks up a favor earned since the last room.
+        /// </summary>
+        public static void OnRoomEntered()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            if (ls.Deity == null)
+            {
+                // A save from before the blessing menu (0.1.1 and earlier): no deity was chosen.
+                ls.Deity = "Alone";
+                DeityRunMod.Instance.LogWarn("This run has no deity (made before the blessing menu); going alone");
+            }
+            if (ls.BaseCharmCosts.Count > 0)
+            {
+                ApplyCosts();
+                return;
+            }
+
+            Deity deity = Current;
+            RecordBaseCosts();
+            GiveWaywardCompass();
+            ApplyCosts();
+            DeityRunMod.Instance.Log($"Blessing: {deity?.Name ?? ls.Deity}. {deity?.Prompt}");
+            LogCosts();
+        }
+
+        /// <summary>Base-game notch costs, read from a fresh save before any rule touches them.</summary>
+        private static void RecordBaseCosts()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            if (ls.BaseCharmCosts.Count > 0) return;
+            PlayerData pd = PlayerData.instance;
+            for (int n = 1; n <= 40; n++) ls.BaseCharmCosts[n] = pd.GetInt($"charmCost_{n}");
+        }
+
+        /// <summary>Writes every charm's cost under the run's deity. Safe to call any time.</summary>
+        public static void ApplyCosts()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            if (!Chosen || ls.BaseCharmCosts.Count == 0) return;
+            PlayerData pd = PlayerData.instance;
+            Deity deity = Current;
+            bool favor = LeftFavor;
+            foreach (var kv in ls.BaseCharmCosts)
+            {
+                int cost = DeityTable.Cost(deity, kv.Key, kv.Value, favor);
+                if (pd.GetInt($"charmCost_{kv.Key}") != cost) pd.SetInt($"charmCost_{kv.Key}", cost);
+            }
+            // Costs may have changed under equipped charms: recount the notches they fill, as the
+            // base game does on equip, and whether that's overcharming.
+            int filled = 0;
+            foreach (int charm in pd.equippedCharms) filled += pd.GetInt($"charmCost_{charm}");
+            pd.SetInt(nameof(PlayerData.charmSlotsFilled), filled);
+            pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.GetInt(nameof(PlayerData.charmSlots)));
+        }
+
+        /// <summary>Wayward Compass: free in every run, given with the blessing.</summary>
+        private static void GiveWaywardCompass()
+        {
+            PlayerData pd = PlayerData.instance;
+            if (pd.GetBool($"gotCharm_{DeityTable.WaywardCompass}")) return;
+            pd.SetBool(nameof(PlayerData.hasCharm), true);
+            pd.SetBool($"gotCharm_{DeityTable.WaywardCompass}", true);
+            pd.CountCharms();
+        }
+
+        private static void LogCosts()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            Deity deity = Current;
+            var changed = ls.BaseCharmCosts
+                .Where(kv => DeityTable.Cost(deity, kv.Key, kv.Value, LeftFavor) != kv.Value)
+                .Select(kv => $"{kv.Key}:{kv.Value}->{DeityTable.Cost(deity, kv.Key, kv.Value, LeftFavor)}");
+            DeityRunMod.Instance.Log($"  Notch costs changed (charm:base->now): {string.Join(" ", changed)}");
+        }
+
+        /// <summary>The number of choices a charm offer shows. The Excess's weakness: 2 instead of 3.</summary>
+        public static int OfferCount(int normal) => Current?.Id == "Excess" ? normal - 1 : normal;
+
+        /// <summary>The Shell's second weakness, for the Nailsmith once he's rescued: nail upgrades cost +50%.</summary>
+        public static float NailUpgradeCostMultiplier => Current?.Id == "Shell" ? 1.5f : 1f;
+
+        /// <summary>
+        /// The Excess: overcharming doesn't double damage taken. The game doubles inside TakeDamage
+        /// when it sees the overcharmed flag, so the flag is lowered for just that call.
+        /// </summary>
+        private static void OnTakeDamage(On.HeroController.orig_TakeDamage orig, HeroController self,
+            GameObject go, GlobalEnums.CollisionSide damageSide, int damageAmount, int hazardType)
+        {
+            PlayerData pd = PlayerData.instance;
+            if (Current?.Id != "Excess" || pd == null || !pd.overcharmed)
+            {
+                orig(self, go, damageSide, damageAmount, hazardType);
+                return;
+            }
+            pd.overcharmed = false;
+            try { orig(self, go, damageSide, damageAmount, hazardType); }
+            finally { pd.overcharmed = true; }
+        }
+    }
+}

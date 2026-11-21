@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DeityRun.Generation;
+using ItemChanger;
+using ItemChanger.Internal;
+
+namespace DeityRun.Run
+{
+    /// <summary>
+    /// Measures each loop for the report shown back in Dirtmouth (UI/LoopReportScreen.cs), and names
+    /// the loop in the area title when dropping down the well.
+    ///
+    /// The grade (out of 100):
+    ///   Exploration  20  rooms of the loop entered (main path and branches)
+    ///   Secrets      20  locked branches cleared (full marks if the loop had none)
+    ///   Grubs        15  grubs freed of those in the loop's rooms (full marks if none)
+    ///   Rescue       10  the loop's lost NPC rescued (full marks if nobody was lost)
+    ///   Damage       25  less 5 per mask lost
+    ///   Pace         10  at or under par (40 s per main-path room), down to 0 at twice par
+    /// S 95+, A 85+, B 70+, C 55+, D below. It's for show for now; nothing in the run reads it yet.
+    /// </summary>
+    internal static class LoopStats
+    {
+        public const int ParSecondsPerRoom = 40;
+
+        public static void Hook()
+        {
+            On.HeroController.AddGeo += (orig, self, amount) =>
+            {
+                if (Active) DeityRunMod.LS.LoopGeoCollected += Math.Max(0, amount);
+                orig(self, amount);
+            };
+            Modding.ModHooks.TakeHealthHook += damage =>
+            {
+                if (Active && damage > 0)
+                {
+                    DeityRunMod.LS.LoopHits++;
+                    DeityRunMod.LS.LoopMasksLost += damage;
+                }
+                return damage;
+            };
+            Modding.ModHooks.LanguageGetHook += LoopTitle;
+        }
+
+        private static bool Active => DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && DeityRunMod.LS.LoopActive;
+
+        public static void OnLoopStart()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            ls.LoopGeoCollected = 0;
+            ls.LoopHits = 0;
+            ls.LoopMasksLost = 0;
+            ls.LoopStartGrubs = PlayerData.instance.GetInt(nameof(PlayerData.grubsCollected));
+            ls.LoopRoomsSeen.Clear();
+        }
+
+        public static void OnRoomEntered(string scene)
+        {
+            if (Active && LoopChain.IsChainScene(scene)) DeityRunMod.LS.LoopRoomsSeen.Add(scene);
+        }
+
+        /// <summary>
+        /// Dropping down the well: the area title that would say "Forgotten Crossroads" names the loop
+        /// instead. Only in the loop's first room; everywhere else keeps its own name.
+        /// </summary>
+        private static string LoopTitle(string key, string sheet, string orig)
+        {
+            if (sheet != "Titles" || !Active || GameManager.instance == null) return orig;
+            if (GameManager.instance.sceneName != LoopChain.StartScene) return orig;
+            if (!key.StartsWith("CROSSROADS")) return orig;
+            int loop = DeityRunMod.LS.LoopsCompleted + 1;
+            if (key.EndsWith("_MAIN")) return $"Loop {loop} of {Generation.LoopPlans.RunLoops}";
+            if (key.EndsWith("_SUPER") || key.EndsWith("_SUB")) return "";
+            return orig;
+        }
+
+        private static string SceneOf(string named) => named.Substring(0, named.IndexOf('['));
+
+        private static IEnumerable<string> RoomsOf(LoopLayout layout) =>
+            layout.MainPath.Concat(layout.Branches.SelectMany(b => b.Links)).Select(l => SceneOf(l.Entry)).Distinct();
+
+        /// <summary>Grub jars in the loop's rooms, from ItemChanger's locations (the room logic doesn't list them).</summary>
+        public static (int main, int branches) GrubsIn(LoopLayout layout)
+        {
+            var grubScenes = Finder.GetFullLocationList()
+                .Where(kv => kv.Key.StartsWith("Grub-") && kv.Value.sceneName != null)
+                .GroupBy(kv => kv.Value.sceneName)
+                .ToDictionary(g => g.Key, g => g.Count());
+            int Count(IEnumerable<ChainLink> links) => links
+                .Select(l => SceneOf(l.Entry)).Distinct()
+                .Sum(scene => grubScenes.TryGetValue(scene, out int n) ? n : 0);
+            return (Count(layout.MainPath), Count(layout.Branches.SelectMany(b => b.Links)));
+        }
+
+        /// <summary>The loop just cleared, measured and graded. Saved with the run.</summary>
+        public static LoopReport Report(int loop, LoopLayout layout, int seconds)
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            var r = new LoopReport { Loop = loop, Seconds = seconds, Geo = ls.LoopGeoCollected, Hits = ls.LoopHits, MasksLost = ls.LoopMasksLost };
+
+            if (layout != null)
+            {
+                var placements = Ref.Settings.GetPlacements().ToDictionary(p => p.Name, p => p);
+                r.SecretTotal = layout.Branches.Count;
+                r.Secrets = layout.Branches.Count(b => b.RewardLocation != null
+                    && placements.TryGetValue(b.RewardLocation, out AbstractPlacement p) && p.Items.All(i => i.IsObtained()));
+
+                var (main, branches) = GrubsIn(layout);
+                r.GrubTotal = main + branches;
+                r.Grubs = Math.Min(r.GrubTotal, Math.Max(0, PlayerData.instance.GetInt(nameof(PlayerData.grubsCollected)) - ls.LoopStartGrubs));
+
+                var rooms = new HashSet<string>(RoomsOf(layout));
+                r.RoomTotal = rooms.Count;
+                r.Rooms = ls.LoopRoomsSeen.Count(rooms.Contains);
+            }
+
+            if (ls.RescueByLoop.TryGetValue(loop, out RescueSpot lost))
+            {
+                r.Lost = Hub.NpcRoster.Get(lost.Id)?.Name ?? lost.Id;
+                r.Rescued = ls.Rescued.Contains(lost.Id);
+            }
+
+            r.Score = Score(r, layout?.MainPath.Count ?? 0);
+            r.Grade = r.Score >= 95 ? "S" : r.Score >= 85 ? "A" : r.Score >= 70 ? "B" : r.Score >= 55 ? "C" : "D";
+            return r;
+        }
+
+        private static int Score(LoopReport r, int mainRooms)
+        {
+            double Part(int got, int of, double points) => of <= 0 ? points : points * Math.Min(1.0, (double)got / of);
+            double score = 0;
+            score += Part(r.Rooms, r.RoomTotal, 20);
+            score += Part(r.Secrets, r.SecretTotal, 20);
+            score += Part(r.Grubs, r.GrubTotal, 15);
+            score += r.Lost == null || r.Rescued ? 10 : 0;
+            score += Math.Max(0, 25 - 5 * r.MasksLost);
+            if (r.Seconds < 0 || mainRooms <= 0) score += 5;   // not measured: half marks
+            else
+            {
+                double par = ParSecondsPerRoom * mainRooms;
+                double over = (r.Seconds - par) / par;   // 0 at par, 1 at twice par
+                score += 10 * Math.Max(0, Math.Min(1, 1 - over));
+            }
+            return (int)Math.Round(score);
+        }
+    }
+}
