@@ -23,6 +23,7 @@ namespace DeityRun.Blessings
         public string Strength;      // category made cheaper, if any
         public string Weakness;      // category made dearer, if any
         public bool Locked;          // The Many: unlocked by finishing a run
+        public bool FavorIsFloor = true;   // the left favor drops the strength's cost floor to 0 (the Blade's is parry stacks instead)
 
         /// <summary>Locked and not unlocked yet (finish a run, or the UnlockAllDeities test setting).</summary>
         public bool IsLocked => Locked && !DeityRunMod.GS.ManyUnlocked && !DeityRunMod.GS.UnlockAllDeities;
@@ -32,14 +33,14 @@ namespace DeityRun.Blessings
     {
         public static readonly List<Deity> All = new List<Deity>
         {
-            new Deity { Id = "Blade", Name = "The Blade", Flavor = "The nail is enough", Plus = "Nail charms cost 1 less", Minus = "Spell charms cost 1 more", Strength = "Blade", Weakness = "Sage", SpriteCharm = "Fury_of_the_Fallen", LeftFavor = "Nail charms can cost nothing", RightFavor = "Every 5th nail hit deals double damage",
+            new Deity { Id = "Blade", Name = "The Blade", Flavor = "The nail is enough", Plus = "Nail charms cost 1 less", Minus = "Spell charms cost 1 more", Strength = "Blade", Weakness = "Sage", SpriteCharm = "Fury_of_the_Fallen", LeftFavor = "Each parry: +3% attack speed, up to +30%, until you Focus or rest", RightFavor = "Bleeding foes fill a blood meter at full soul; the fuller it is, the harder you hit", FavorIsFloor = false,
                 Prompt = "Nail charms cost 1 less. Spell and soul charms cost 1 more." },
-            new Deity { Id = "Sage", Name = "The Sage", Flavor = "Power drawn from soul", Plus = "Spell charms cost 1 less", Minus = "Nail charms cost 1 more", Strength = "Sage", Weakness = "Blade", SpriteCharm = "Shaman_Stone", LeftFavor = "Spell charms can cost nothing", RightFavor = "A kill with a spell refunds its soul",
+            new Deity { Id = "Sage", Name = "The Sage", Flavor = "Power drawn from soul", Plus = "Spell charms cost 1 less\nSpells arrive fully grown", Minus = "Nail charms cost 1 more", Strength = "Sage", Weakness = "Blade", SpriteCharm = "Shaman_Stone", LeftFavor = "Spell charms can cost nothing", RightFavor = "A kill with a spell refunds its soul",
                 Prompt = "Spell and soul charms cost 1 less. Nail charms cost 1 more." },
-            new Deity { Id = "Shell", Name = "The Shell", Flavor = "Endure, and endure", Plus = "Defense charms cost 1 less", Minus = "Nail charms +1, upgrades +50%", Strength = "Shell", Weakness = "Blade", SpriteCharm = "Baldur_Shell", LeftFavor = "Defense charms can cost nothing", RightFavor = "The first hit in each room deals no damage",
+            new Deity { Id = "Shell", Name = "The Shell", Flavor = "Endure, and endure", Plus = "Defense charms cost 1 less\nLifeblood you bring home is kept", Minus = "Nail charms +1, upgrades +50%", Strength = "Shell", Weakness = "Blade", SpriteCharm = "Baldur_Shell", LeftFavor = "Defense charms can cost nothing", RightFavor = "Each lifeblood mask that breaks bursts, hurting foes nearby",
                 Prompt = "Defense charms cost 1 less. Nail charms cost 1 more, and nail upgrades half again as much." },
-            new Deity { Id = "Brood", Name = "The Brood", Flavor = "Never fight alone", Plus = "Brood charms cost 1 less", Minus = "Mobility charms cost 1 more", Strength = "Brood", Weakness = "Mobility", SpriteCharm = "Glowing_Womb", LeftFavor = "Brood charms can cost nothing", RightFavor = "Summon charms make twice as many companions",
-                Prompt = "Brood charms cost 1 less. Mobility charms cost 1 more." },
+            new Deity { Id = "Brood", Name = "The Brood", Flavor = "Never fight alone", Plus = "Brood charms cost 1 less\nStart with Grimmchild, free", Minus = "Mobility charms cost 1 more", Strength = "Brood", Weakness = "Mobility", SpriteCharm = "Glowing_Womb", LeftFavor = "Brood charms can cost nothing", RightFavor = "Summon charms make twice as many companions",
+                Prompt = "Brood charms cost 1 less. Start with Grimmchild, which costs nothing (the Grimm Troupe comes to Dirtmouth with it). Mobility charms cost 1 more." },
             new Deity { Id = "Excess", Name = "The Excess", Flavor = "More than you can bear", Plus = "Overcharm without double damage", Minus = "Charm offers show only 2", SpriteCharm = "Fragile_Strength", LeftFavor = "You can overcharm a second time", RightFavor = "While overcharmed, everything you hit takes 25% more damage",
                 Prompt = "Overcharming no longer doubles damage taken. Charm offers show 2 choices, not 3." },
             new Deity { Id = "Many", Name = "The Many", Flavor = "Small things, gathered", Plus = "1-notch charms cost nothing", Minus = "Charms of 3+ notches cost 1 more", SpriteCharm = "Gathering_Swarm", Locked = true, LeftFavor = "2-notch charms cost 1", RightFavor = "+1 soul per nail hit for each equipped charm",
@@ -77,12 +78,14 @@ namespace DeityRun.Blessings
         };
 
         public const int WaywardCompass = 2;
+        public const int Grimmchild = 40;
 
         /// <summary>A charm's notch cost under a deity. leftFavor: the deity's left challenge is cleared.</summary>
         public static int Cost(Deity deity, int charm, int baseCost, bool leftFavor)
         {
             if (charm == WaywardCompass) return 0;
             if (deity == null) return baseCost;
+            if (deity.Id == "Brood" && charm == Grimmchild) return 0;   // the Brood's gift
             CategoryOf.TryGetValue(charm, out string category);
 
             if (deity.Id == "Many")
@@ -93,7 +96,7 @@ namespace DeityRun.Blessings
             }
 
             int cost = baseCost;
-            if (deity.Strength != null && category == deity.Strength) cost = System.Math.Max(leftFavor ? 0 : 1, baseCost - 1);
+            if (deity.Strength != null && category == deity.Strength) cost = System.Math.Max(leftFavor && deity.FavorIsFloor ? 0 : 1, baseCost - 1);
             if (deity.Weakness != null && category == deity.Weakness) cost = baseCost + 1;
             return cost;
         }

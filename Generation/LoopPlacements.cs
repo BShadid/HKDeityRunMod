@@ -25,8 +25,21 @@ namespace DeityRun.Generation
         /// For the generator: is this a spot where something lies in the room (a shiny or a chest)?
         /// Cached, because a lookup copies the location.
         /// </summary>
+        /// <summary>
+        /// Spots the room logic says can be reached with what a loop gives, but only with a trick
+        /// a player shouldn't be expected to find. Never used for anything.
+        /// </summary>
+        public static readonly Dictionary<string, string> HardSpots = new Dictionary<string, string>
+        {
+            // Over Greenpath's acid: the logic allows a left dash into a left wall-cling; in play it
+            // needs Isma's Tear, Crystal Heart or dash + wings (0.6.7 playtest).
+            ["Hallownest_Seal-Greenpath"] = "over the acid in Fungus1_10",
+        };
+
         public static bool CanPlaceAt(string location)
         {
+            if (HardSpots.ContainsKey(location)) return false;
+            if (Challenges.ChallengeCourses.IsFinishSpot(location)) return false;   // a course's token
             if (!placeable.TryGetValue(location, out bool ok))
             {
                 AbstractLocation loc = Finder.GetLocation(location);
@@ -81,6 +94,61 @@ namespace DeityRun.Generation
             // Replace: these spots may hold the 100 Geo that replaced a base-game pickup.
             ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
             ls.LocationsByLoop[loop] = spots;
+        }
+
+        /// <summary>
+        /// A loop's loot is that loop's: when a loop ends, its charm shrine and hidden caches that
+        /// weren't opened are taken away, by marking them collected, so they don't turn up when a
+        /// later loop passes the same spot (0.6.8: loop 3's shrine opened in loop 5). The ability is
+        /// left alone: it follows the Knight home (GuardianRewards).
+        ///
+        /// Each spot is also sorted (0.8.7): one whose shrine or cache was opened, or that held the
+        /// loop's ability, is spent and never used again; one whose shrine or cache was left behind
+        /// is free for a later loop to put a new one in. Each loop is sorted once, before its
+        /// leftovers are marked collected (after that, opened and left behind look the same).
+        /// </summary>
+        public static void ExpireLeftovers(int throughLoop)
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            var placements = ItemChanger.Internal.Ref.Settings.GetPlacements();
+            var expired = new List<string>();
+            var spent = new List<string>();
+            foreach (var kv in ls.LocationsByLoop.OrderBy(kv => kv.Key))
+            {
+                if (kv.Key > throughLoop || kv.Key <= ls.SpotsSettledThrough) continue;
+                foreach (string spot in kv.Value)
+                {
+                    AbstractPlacement p = placements.FirstOrDefault(x => x.Name == spot);
+                    if (p == null) continue;
+                    bool opened = p.Items.Any(i => !(i is CacheItem) || i.WasEverObtained());
+                    if (opened)
+                    {
+                        if (ls.SpentSpots.Add(spot)) spent.Add(spot);
+                        continue;
+                    }
+                    foreach (AbstractItem item in p.Items)
+                    {
+                        item.SetObtained();
+                        expired.Add($"{item.name} at {spot}");
+                    }
+                }
+            }
+            ls.SpotsSettledThrough = Math.Max(ls.SpotsSettledThrough, throughLoop);
+            if (spent.Count > 0) DeityRunMod.Instance.Log($"Spots spent for the rest of the run: {string.Join(", ", spent)}");
+            if (expired.Count > 0) DeityRunMod.Instance.Log($"Loot left behind is gone, and its spot is free again: {string.Join(", ", expired)}");
+        }
+
+        /// <summary>
+        /// Spots a loop can't use: the spent ones, and those of other loops not yet sorted (a loop
+        /// under way). A loop's own spots stay allowed, so replaying it reproduces it.
+        /// </summary>
+        public static HashSet<string> Unavailable(int loop)
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            var off = new HashSet<string>(ls.SpentSpots);
+            foreach (var kv in ls.LocationsByLoop)
+                if (kv.Key != loop && kv.Key > ls.SpotsSettledThrough) off.UnionWith(kv.Value);
+            return off;
         }
 
         private static void Add(List<AbstractPlacement> into, List<string> spots, string locationName, AbstractItem item)

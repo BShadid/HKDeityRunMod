@@ -17,6 +17,8 @@ namespace DeityRun.Hub
         public string[] Props = new string[0];   // pieces of their home room that come along (Lemm's counter), kept at the same offset from them
         public string LostScene;          // where a "lost" pose of them exists in the base game (for rescues in loop rooms)
         public string LostPath;
+        public string[] LostPaths;        // or several guesses, tried in order; a root among them is searched for LostHint
+        public string LostHint;           // part of the lost figure's name, to find it inside a preloaded root
     }
 
     /// <summary>
@@ -34,7 +36,11 @@ namespace DeityRun.Hub
             new Npc { Id = "Salubra", Name = "Salubra", Scene = "Room_Charm_Shop", Paths = new[] { "Charm Slug" }, SpotX = -10f, FaceRight = true },
             new Npc { Id = "LegEater", Name = "Leg Eater", Scene = "Fungus2_26", Paths = new[] { "Leg Eater" }, SpotX = -15f, FaceRight = true },
             new Npc { Id = "Nailsmith", Name = "The Nailsmith", Scene = "Room_nailsmith", Paths = new[] { "Nailsmith" }, SpotX = -20f, FaceRight = true },
-            new Npc { Id = "Lemm", Name = "Lemm", Scene = "Ruins1_05b", Paths = new[] { "Relic Dealer" }, Props = new[] { "antique_shop/antique_r_0006_a", "antique_shop/antique_r_0007_a" }, SpotX = -26.5f, FaceRight = true },
+            // Lost Lemm: the Lemm who stands at the City's fountain (Ruins1_27) after a Dreamer falls,
+            // whole and without his counter. His object's name isn't known yet: these are guesses,
+            // and the room's NPC root is searched for anything named like him (0.8.7).
+            new Npc { Id = "Lemm", Name = "Lemm", Scene = "Ruins1_05b", Paths = new[] { "Relic Dealer" }, Props = new[] { "antique_shop/antique_r_0006_a", "antique_shop/antique_r_0007_a" }, SpotX = -26.5f, FaceRight = true,
+                LostScene = "Ruins1_27", LostPaths = new[] { "Relic Dealer", "Lemm", "Fountain Lemm", "Relic Dealer Fountain", "_NPCs" }, LostHint = "relic|lemm|dealer" },
             new Npc { Id = "Mato", Name = "Mato", Scene = "Room_nailmaster", Paths = new[] { "NM Mato NPC" }, SpotX = -33f, FaceRight = true },
             new Npc { Id = "Sheo", Name = "Sheo", Scene = "Room_nailmaster_02", Paths = new[] { "NM Parent/Painting/NM Sheo NPC" }, SpotX = -39f, FaceRight = true },
             new Npc { Id = "Oro", Name = "Oro", Scene = "Room_nailmaster_03", Paths = new[] { "NM Oro NPC" }, SpotX = -45f, FaceRight = true },
@@ -58,8 +64,42 @@ namespace DeityRun.Hub
 
         public static List<(string, string)> PreloadNames() =>
             All.Where(n => n.Scene != null).SelectMany(n => n.Paths.Concat(n.Props).Select(p => (n.Scene, p)))
-               .Concat(All.Where(n => n.LostScene != null).Select(n => (n.LostScene, n.LostPath)))
+               .Concat(All.Where(n => n.LostScene != null).SelectMany(n => LostPathsOf(n).Select(p => (n.LostScene, p))))
                .ToList();
+
+        private static string[] LostPathsOf(Npc n) => n.LostPaths ?? new[] { n.LostPath };
+
+        /// <summary>A preloaded object, or (for a root) the first object inside it whose name matches the hint.</summary>
+        private static GameObject FindLost(Npc n, Dictionary<string, GameObject> lost)
+        {
+            foreach (string path in LostPathsOf(n))
+            {
+                if (!lost.TryGetValue(path, out GameObject go) || go == null) continue;
+                if (n.LostHint == null || Matches(go.name, n.LostHint) && go.GetComponent<Renderer>() != null) return go;
+                // A root: look inside for the figure, and log what's there either way.
+                var names = go.GetComponentsInChildren<Transform>(true).Select(t => PathIn(t, go.transform)).ToList();
+                DeityRunMod.Instance.Log($"Hub: {n.LostScene}/{path} holds: {string.Join("; ", names.Take(60))}");
+                Transform hit = go.GetComponentsInChildren<Transform>(true)
+                    .FirstOrDefault(t => t != go.transform && Matches(t.name, n.LostHint) && t.GetComponent<Renderer>() != null);
+                if (hit == null) continue;
+                hit.SetParent(null, true);
+                return hit.gameObject;
+            }
+            return null;
+        }
+
+        private static bool Matches(string name, string hint) =>
+            hint.Split('|').Any(h => name.ToLower().Contains(h));
+
+        private static string PathIn(Transform t, Transform root) => t == root || t.parent == null ? t.name : $"{PathIn(t.parent, root)}/{t.name}";
+
+        /// <summary>The clips a figure's animator can play: for finding a pose without its props.</summary>
+        private static string Clips(GameObject go)
+        {
+            tk2dSpriteAnimator anim = go.GetComponent<tk2dSpriteAnimator>();
+            if (anim == null || anim.Library == null) return "no animator";
+            return $"{anim.Library.name}: {string.Join(", ", anim.Library.clips.Where(c => c != null && !string.IsNullOrEmpty(c.name)).Select(c => c.name))}";
+        }
 
         /// <summary>The lost pose of an NPC (Bretta dazed in Fungal Wastes), for rescues in loop rooms; null if there is none.</summary>
         public static GameObject LostTemplate(string id) => lostTemplates.TryGetValue(id, out GameObject go) ? go : null;
@@ -69,15 +109,15 @@ namespace DeityRun.Hub
         {
             foreach (Npc n in All.Where(n => n.LostScene != null))
             {
-                if (preloaded != null && preloaded.TryGetValue(n.LostScene, out var lost)
-                    && lost.TryGetValue(n.LostPath, out GameObject go) && go != null)
+                GameObject go = preloaded != null && preloaded.TryGetValue(n.LostScene, out var lost) ? FindLost(n, lost) : null;
+                if (go != null)
                 {
                     Object.DontDestroyOnLoad(go);
                     go.SetActive(false);
                     lostTemplates[n.Id] = go;
-                    DeityRunMod.Instance.Log($"Hub: lost {n.Name} preloaded from {n.LostScene}/{n.LostPath}\n{Describe(go)}");
+                    DeityRunMod.Instance.Log($"Hub: lost {n.Name} preloaded from {n.LostScene}/{go.name} ({Clips(go)})\n{Describe(go)}");
                 }
-                else DeityRunMod.Instance.LogWarn($"Hub: no lost figure for {n.Name} at {n.LostScene}/{n.LostPath}");
+                else DeityRunMod.Instance.LogWarn($"Hub: no lost figure for {n.Name} in {n.LostScene} (tried {string.Join(", ", LostPathsOf(n))}); visiting {n.LostScene} logs what's there");
             }
 
             foreach (Npc n in All)
@@ -111,7 +151,7 @@ namespace DeityRun.Hub
                     }
                     else DeityRunMod.Instance.LogWarn($"Hub: no prop {path} for {n.Name} in {n.Scene}");
                 }
-                DeityRunMod.Instance.Log($"Hub: {n.Name} preloaded from {n.Scene}/{found.name}\n{Describe(found)}");
+                DeityRunMod.Instance.Log($"Hub: {n.Name} preloaded from {n.Scene}/{found.name} ({Clips(found)})\n{Describe(found)}");
             }
         }
 

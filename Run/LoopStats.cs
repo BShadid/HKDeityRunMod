@@ -41,6 +41,41 @@ namespace DeityRun.Run
                 return damage;
             };
             Modding.ModHooks.LanguageGetHook += LoopTitle;
+            Modding.ModHooks.SetPlayerIntHook += (name, value) =>
+            {
+                // Which room each grub was freed in, so a room met again in a later loop doesn't
+                // count its freed grubs as waiting (0.6.9 graded loop 7 "0 of 2" for two grubs freed
+                // in earlier loops).
+                LocalSettings ls = DeityRunMod.LS;
+                if (name == nameof(PlayerData.grubsCollected) && ls != null && ls.IsDeityRun && PlayerData.instance != null)
+                {
+                    int freed = value - PlayerData.instance.GetInt(name);
+                    string scene = GameManager.instance?.sceneName;
+                    if (freed > 0 && !string.IsNullOrEmpty(scene))
+                    {
+                        ls.GrubsFreedByScene.TryGetValue(scene, out int before);
+                        ls.GrubsFreedByScene[scene] = before + freed;
+                    }
+                }
+                return value;
+            };
+        }
+
+        /// <summary>
+        /// Grubs already freed in a room: as counted when freed, or (for grubs freed before 0.6.10
+        /// counted them) the room's saved grub jars that are broken.
+        /// </summary>
+        private static int FreedIn(string scene)
+        {
+            DeityRunMod.LS.GrubsFreedByScene.TryGetValue(scene, out int counted);
+            int saved = 0;
+            try
+            {
+                saved = SceneData.instance.persistentBoolItems
+                    .Count(d => d.sceneName == scene && d.activated && d.id != null && d.id.StartsWith("Grub"));
+            }
+            catch { /* no scene data yet */ }
+            return Math.Max(counted, saved);
         }
 
         private static bool Active => DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && DeityRunMod.LS.LoopActive;
@@ -52,6 +87,7 @@ namespace DeityRun.Run
             ls.LoopHits = 0;
             ls.LoopMasksLost = 0;
             ls.LoopStartGrubs = PlayerData.instance.GetInt(nameof(PlayerData.grubsCollected));
+            ls.LoopGrubsWaiting = -1;   // counted just after, with the layout (CountWaitingGrubs)
             ls.LoopRoomsSeen.Clear();
         }
 
@@ -81,16 +117,24 @@ namespace DeityRun.Run
             layout.MainPath.Concat(layout.Branches.SelectMany(b => b.Links)).Select(l => SceneOf(l.Entry)).Distinct();
 
         /// <summary>Grub jars in the loop's rooms, from ItemChanger's locations (the room logic doesn't list them).</summary>
-        public static (int main, int branches) GrubsIn(LoopLayout layout)
+        public static (int main, int branches) GrubsIn(LoopLayout layout, bool onlyWaiting = false)
         {
             var grubScenes = Finder.GetFullLocationList()
                 .Where(kv => kv.Key.StartsWith("Grub-") && kv.Value.sceneName != null)
                 .GroupBy(kv => kv.Value.sceneName)
                 .ToDictionary(g => g.Key, g => g.Count());
-            int Count(IEnumerable<ChainLink> links) => links
-                .Select(l => SceneOf(l.Entry)).Distinct()
-                .Sum(scene => grubScenes.TryGetValue(scene, out int n) ? n : 0);
+            int InRoom(string scene) =>
+                !grubScenes.TryGetValue(scene, out int n) ? 0 : onlyWaiting ? Math.Max(0, n - FreedIn(scene)) : n;
+            int Count(IEnumerable<ChainLink> links) => links.Select(l => SceneOf(l.Entry)).Distinct().Sum(InRoom);
             return (Count(layout.MainPath), Count(layout.Branches.SelectMany(b => b.Links)));
+        }
+
+        /// <summary>At the start of a loop: the grubs still waiting in its rooms, kept for the report.</summary>
+        public static (int main, int branches) CountWaitingGrubs(LoopLayout layout)
+        {
+            var (main, branches) = GrubsIn(layout, onlyWaiting: true);
+            DeityRunMod.LS.LoopGrubsWaiting = main + branches;
+            return (main, branches);
         }
 
         /// <summary>The loop just cleared, measured and graded. Saved with the run.</summary>
@@ -106,8 +150,9 @@ namespace DeityRun.Run
                 r.Secrets = layout.Branches.Count(b => b.RewardLocation != null
                     && placements.TryGetValue(b.RewardLocation, out AbstractPlacement p) && p.Items.All(i => i.IsObtained()));
 
-                var (main, branches) = GrubsIn(layout);
-                r.GrubTotal = main + branches;
+                // Grubs freed in earlier loops don't count: the total is what was waiting at the start.
+                if (ls.LoopGrubsWaiting >= 0) r.GrubTotal = ls.LoopGrubsWaiting;
+                else { var (main, branches) = GrubsIn(layout); r.GrubTotal = main + branches; }
                 r.Grubs = Math.Min(r.GrubTotal, Math.Max(0, PlayerData.instance.GetInt(nameof(PlayerData.grubsCollected)) - ls.LoopStartGrubs));
 
                 var rooms = new HashSet<string>(RoomsOf(layout));

@@ -46,19 +46,66 @@ namespace DeityRun.Hub
         {
             LocalSettings ls = DeityRunMod.LS;
             if (scene != IseldaRoom || ls == null || !ls.IsDeityRun || ls.LoopActive) return;
+            GameManager.instance.StartCoroutine(QuietShop());
             if (ls.UnreadLetters <= 0 || ls.TranslatedForLoop == ls.LoopsCompleted + 1) return;
             if (ls.LoopsCompleted + 1 > LoopPlans.RunLoops) return;
             GameManager.instance.StartCoroutine(WaitForIselda());
         }
 
-        private static IEnumerator WaitForIselda()
-        {
-            yield return new WaitForSeconds(0.5f);
-            GameObject iselda = Object.FindObjectsOfType<PlayMakerFSM>()
+        private static GameObject FindIselda() =>
+            Object.FindObjectsOfType<PlayMakerFSM>()
                 .Where(f => f.gameObject.scene.name == IseldaRoom && (f.FsmName == "npc_control" || f.FsmName == "Conversation Control"))
                 .Select(f => f.gameObject)
                 .OrderByDescending(g => g.name.Contains("Iselda"))
                 .FirstOrDefault();
+
+        /// <summary>
+        /// In a Deity Run Iselda doesn't sell maps: talking to her (Up) repeats the last news she
+        /// read, or says what she'd need, in place of her shop conversation.
+        /// </summary>
+        private static IEnumerator QuietShop()
+        {
+            yield return new WaitForSeconds(0.3f);
+            GameObject iselda = FindIselda();
+            if (iselda == null) { DeityRunMod.Instance.LogWarn("Letters: couldn't find Iselda to close her shop"); yield break; }
+            if (iselda.GetComponent<TalkWatcher>() != null) yield break;
+            // A shopkeeper's "Shop" prompt and shop come from a separate object in the room, "Shop
+            // Region", not from the keeper herself: emptying her Convo Start (0.6.6) left it working.
+            // With it gone, talking to her goes through her own npc_control or, failing that, the
+            // fallback, both of which say her letter lines.
+            foreach (PlayMakerFSM f in Object.FindObjectsOfType<PlayMakerFSM>())
+            {
+                if (f.gameObject.scene.name != IseldaRoom || f.FsmName != "Shop Region") continue;
+                f.gameObject.SetActive(false);
+                DeityRunMod.Instance.Log($"Letters: switched off Iselda's shop region ({f.gameObject.name})");
+            }
+            // Her npc_control's Convo Start is what starts her shop conversation. Switching the whole
+            // machine off (0.6.5) didn't stop it, so its Convo Start is emptied and given our lines.
+            foreach (PlayMakerFSM f in iselda.GetComponents<PlayMakerFSM>())
+                DeityRunMod.Instance.Log($"Letters: Iselda's FSM \"{f.FsmName}\" ({(f.enabled ? "on" : "off")}) in state {f.ActiveStateName}");
+            if (!iselda.GetComponents<PlayMakerFSM>().Any(f => f.FsmName == "npc_control"))
+                foreach (PlayMakerFSM f in Object.FindObjectsOfType<PlayMakerFSM>().Where(f => f.gameObject.scene.name == IseldaRoom && f.FsmName == "npc_control"))
+                    DeityRunMod.Instance.LogWarn($"Letters: Iselda has no npc_control; one is on {f.gameObject.name}");
+            Talk.Make(iselda, "Iselda", RepeatLine, null, once: false, replace: true);
+            DeityRunMod.Instance.Log("Letters: Iselda's shop closed; she talks about Cornifer's letters instead");
+        }
+
+        private static string RepeatLine()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            bool readThisVisit = ls.TranslatedForLoop == ls.LoopsCompleted + 1;
+            if (readThisVisit && !string.IsNullOrEmpty(ls.LastLetterNews))
+                return "Again? All right, one more time.<page>" + ls.LastLetterNews;
+            if (ls.UnreadLetters > 0)
+                return "Another of his letters? One at a time, dear. I'll read it to you after your next trip down.";
+            return "No letters from Cornifer just now. If you find him down there, he'll sell you one.<br>" +
+                   "Bring it to me and I'll tell you what it says. Nobody else can.";
+        }
+
+        private static IEnumerator WaitForIselda()
+        {
+            yield return new WaitForSeconds(0.5f);
+            GameObject iselda = FindIselda();
             if (iselda == null) { DeityRunMod.Instance.LogWarn("Letters: couldn't find Iselda"); yield break; }
             DeityRunMod.Instance.Log($"Letters: Iselda is {iselda.name}; waiting for the Knight to come close");
 
@@ -89,15 +136,7 @@ namespace DeityRun.Hub
             ls.UnreadLetters--;
             ls.TranslatedForLoop = loop;
 
-            hero.RelinquishControl();
-            hero.StopAnimationControl();
-            hero.GetComponent<tk2dSpriteAnimator>()?.Play("Idle");
-            if (iselda.transform.position.x > hero.transform.position.x) hero.FaceRight(); else hero.FaceLeft();
-            DialogueCenter.SendLoreMessage(text, () =>
-            {
-                hero.StartAnimationControl();
-                hero.RegainControl();
-            }, TextType.LeftLore);
+            Talk.Say(text, TextType.LeftLore, iselda.transform.position);
         }
 
         private static readonly string[] Ordinals =
@@ -114,8 +153,9 @@ namespace DeityRun.Hub
             {
                 ls.LettersNews = $"Loop {loop}: nobody lost";
                 DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: nobody is lost");
-                return opening + "<page>Mostly he goes on about the tunnels. Oh, and he says it's quiet down there this time.<br>" +
-                       "Nobody wandering about that he could see.";
+                ls.LastLetterNews = "Mostly he goes on about the tunnels. Oh, and he says it's quiet down there this time.<br>" +
+                                    "Nobody wandering about that he could see.";
+                return opening + "<page>" + ls.LastLetterNews;
             }
 
             string who = NpcRoster.Get(spot.Id)?.Name ?? spot.Id;
@@ -124,8 +164,9 @@ namespace DeityRun.Hub
             string where = room > 0 && room <= Ordinals.Length ? $"the {Ordinals[room - 1]} room past the well" : "somewhere along the way";
             ls.LettersNews = $"Loop {loop}: {who}, {(area != null ? area + ", " : "")}room {room}";
             DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {who} in {spot.Scene} (room {room}, {area})");
-            return opening + $"<page>He says he spotted {who} wandering {(area != null ? "in " + area : "below")}, looking very lost.<br>" +
-                   $"On your next trip down, that'll be {where}.<page>Do bring them home, won't you? And if you see him, tell him I've his favourite ink in.";
+            ls.LastLetterNews = $"He says he spotted {who} wandering {(area != null ? "in " + area : "below")}, looking very lost.<br>" +
+                                $"On your next trip down, that'll be {where}.";
+            return opening + "<page>" + ls.LastLetterNews + "<page>Do bring them home, won't you? And if you see him, tell him I've his favourite ink in.";
         }
     }
 

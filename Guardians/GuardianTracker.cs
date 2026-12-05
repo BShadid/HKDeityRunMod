@@ -29,6 +29,26 @@ namespace DeityRun.Guardians
         private static string arenaScene;
         private static readonly List<string> watchedFlags = new List<string>();
         private static float nextPoll;
+        private static int bossDeaths;
+        private static bool wallsSeen;
+        private static float wallsDownFor;
+        private static float noneStandingFor;
+        private static float nextStandingLog;
+
+        /// <summary>
+        /// In the arena: the room itself, and, for a guardian with no flag (the Watcher Knights), a
+        /// fight loaded on top of it as a scene of its own (Ruins2_03_boss).
+        ///
+        /// Only for those: 0.8.8 counted the boss scene for every guardian, and False Knight's body
+        /// "dies" each time his armour breaks (Crossroads_10_boss), so his first stagger ended the
+        /// fight. Guardians with a flag go by the flag, which the game sets only when they're beaten.
+        /// </summary>
+        private static bool InArena(GameObject g, string scene)
+        {
+            if (g == null || scene == null || g.scene.name == null) return false;
+            if (g.scene.name == scene) return true;
+            return current != null && current.Flags.Length == 0 && g.scene.name.StartsWith(scene);
+        }
 
         // Flags that exist on PlayerData. A misspelled one would log an error on every check.
         private static HashSet<string> knownFlags;
@@ -52,6 +72,10 @@ namespace DeityRun.Guardians
             current = null;
             arenaScene = null;
             watchedFlags.Clear();
+            bossDeaths = 0;
+            wallsSeen = false;
+            wallsDownFor = 0f;
+            noneStandingFor = 0f;
             if (!DeityRunMod.LoopIsRunning() || scene != LoopChain.GuardianScene) return;
 
             LocalSettings ls = DeityRunMod.LS;
@@ -93,6 +117,44 @@ namespace DeityRun.Guardians
                     Defeated($"flag {flag}");
                     return;
                 }
+
+            // A guardian with no flag (the Watcher Knights): once one has fallen, none left standing
+            // for 3 seconds ends it. 0.8.8 saw five of the six knights die and missed the last, so
+            // counting deaths alone isn't enough.
+            if (current.Flags.Length == 0 && bossDeaths > 0)
+            {
+                int standing = Object.FindObjectsOfType<HealthManager>().Count(h => h != null && !h.isDead
+                    && h.gameObject.activeInHierarchy && InArena(h.gameObject, arenaScene)
+                    && current.BossObjects.Any(b => h.name.StartsWith(b)));
+                noneStandingFor = standing == 0 ? noneStandingFor + PollSeconds : 0f;
+                // Near the end, say who's still counted as standing (every 10 s), in case one never falls.
+                if (standing > 0 && bossDeaths >= current.BossCount - 1 && Time.time >= nextStandingLog)
+                {
+                    nextStandingLog = Time.time + 10f;
+                    DeityRunMod.Instance.Log($"  Still standing in {current.Name}'s arena: " + string.Join(", ", Object.FindObjectsOfType<HealthManager>()
+                        .Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy && InArena(h.gameObject, arenaScene)
+                                    && current.BossObjects.Any(b => h.name.StartsWith(b)))
+                        .Select(h => $"{h.name} ({h.hp} hp, at {h.transform.position.x:0}, {h.transform.position.y:0})")));
+                }
+                if (noneStandingFor >= 3f)
+                {
+                    Defeated($"{bossDeaths} of {current.BossCount} seen falling, and none left standing");
+                    return;
+                }
+            }
+
+            // Or the arena's own walls going up and then down for good.
+            if (current.Flags.Length == 0)
+            {
+                bool up = BattleWallsUp(arenaScene);
+                if (up && !wallsSeen)
+                {
+                    wallsSeen = true;
+                    DeityRunMod.Instance.Log($"{current.Name}'s battle has begun (the arena's walls are up)");
+                }
+                wallsDownFor = wallsSeen && !up ? wallsDownFor + PollSeconds : 0f;
+                if (wallsDownFor >= 2f) Defeated("the arena's walls came down");
+            }
         }
 
         private static void OnDie(On.HealthManager.orig_Die orig, HealthManager self,
@@ -100,11 +162,25 @@ namespace DeityRun.Guardians
         {
             orig(self, attackDirection, attackType, ignoreEvasion);
 
-            if (current == null || self.gameObject.scene.name != arenaScene) return;
+            if (current == null || !InArena(self.gameObject, arenaScene)) return;
             string name = self.gameObject.name;
-            DeityRunMod.Instance.Log($"  {name} died in {current.Name}'s arena");
-            if (!DeityRunMod.LS.GuardianDefeated && current.BossObjects.Any(b => name.StartsWith(b)))
-                Defeated($"{name} died");
+            DeityRunMod.Instance.Log($"  {name} died in {current.Name}'s arena ({self.gameObject.scene.name})");
+            if (DeityRunMod.LS.GuardianDefeated || !current.BossObjects.Any(b => name.StartsWith(b))) return;
+            bossDeaths++;
+            if (bossDeaths >= Mathf.Max(1, current.BossCount))
+                Defeated(current.BossCount > 1 ? $"{name} died, the last of {current.BossCount}" : $"{name} died");
+            else DeityRunMod.Instance.Log($"  {bossDeaths} of {current.BossCount} down");
+        }
+
+        /// <summary>Dev mode: the guardian counts as fallen, if the Knight is in its arena and it hasn't.</summary>
+        public static void EndByHand()
+        {
+            if (current == null || DeityRunMod.LS.GuardianDefeated)
+            {
+                DeityRunMod.Instance.LogWarn(current == null ? "Dev: not in a guardian's arena" : "Dev: the guardian has already fallen");
+                return;
+            }
+            Defeated("ended by hand (dev mode)");
         }
 
         private static void Defeated(string how)
@@ -114,17 +190,95 @@ namespace DeityRun.Guardians
             int loop = ls.LoopsCompleted + 1;
             DeityRunMod.Instance.Log($"{current.Name} has fallen ({how})");
 
-            // The way out now leads home (an arena's way in; a fight-gated room's sealed exit).
-            Rewiring.Retarget(arenaScene, LoopChain.GuardianExit, LoopChain.Home);
+            // Every way out now leads home: the planned one (an arena's way in, a fight-gated room's
+            // sealed exit) and the rest, which may be the only ones the Knight can reach.
+            Rewiring.RetargetAll(arenaScene, LoopChain.Home);
 
             GuardianRewards.SpawnInArena(loop);
-            GameManager.instance.StartCoroutine(OpenGates(arenaScene));
+            var alreadyThere = new HashSet<HealthManager>(Object.FindObjectsOfType<HealthManager>()
+                .Where(h => InArena(h.gameObject, arenaScene) && !h.isDead));
+            // The guardian itself is fallen, dead or not (Mantis Lords bow, Hornet kneels).
+            alreadyThere.RemoveWhere(h => current.BossObjects.Any(b => h.name.StartsWith(b)));
+            bossNames = current.BossObjects;
+            GameManager.instance.StartCoroutine(OpenGates(arenaScene, current, alreadyThere));
         }
 
-        private static IEnumerator OpenGates(string scene)
+        /// <summary>The arena's own walls ("Battle Scene/Colliders"), still solid?</summary>
+        private static bool BattleWallsUp(string scene) =>
+            Object.FindObjectsOfType<Collider2D>().Any(c => c.enabled && c.gameObject.activeInHierarchy
+                && InArena(c.gameObject, scene) && PathOf(c.transform).Contains("Battle Scene/Colliders"));
+
+        /// <summary>
+        /// What the arena's battle still has standing: enemies in its "Battle Scene", and any that
+        /// turned up after the guardian fell (Gruz Mother's hatchlings burst from her). In the base
+        /// game the gates open only once those are dead too; 0.6.10 opened Gruz Mother's at her fall.
+        /// </summary>
+        private static string[] bossNames = new string[0];
+
+        private static List<HealthManager> BattleLeft(string scene, HashSet<HealthManager> alreadyThere) =>
+            Object.FindObjectsOfType<HealthManager>()
+                .Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy && InArena(h.gameObject, scene)
+                            && !bossNames.Any(b => h.name.StartsWith(b))
+                            && (!alreadyThere.Contains(h) || PathOf(h.transform).Contains("Battle Scene")))
+                .ToList();
+
+        private static IEnumerator OpenGates(string scene, GuardianInfo guardian, HashSet<HealthManager> alreadyThere)
         {
+            bool afterTalk = guardian.OpensAfterTalk;
             yield return new WaitForSeconds(GateDelaySeconds);
             if (GameManager.instance.sceneName != scene) yield break;
+
+            // Gruz Mother lies still for a while before her hatchlings burst out; until then the arena
+            // looks empty, and 0.8.1 opened the gates in that pause. Wait for the brood to appear.
+            if (guardian.SpawnsAfterFall)
+            {
+                float spawnWait = 0f;
+                while (BattleLeft(scene, alreadyThere).Count == 0 && spawnWait < 20f)
+                {
+                    yield return new WaitForSeconds(0.25f);
+                    spawnWait += 0.25f;
+                    if (GameManager.instance.sceneName != scene) yield break;
+                }
+                DeityRunMod.Instance.Log(spawnWait < 20f
+                    ? $"{guardian.Name}'s brood appeared {GateDelaySeconds + spawnWait:0.0}s after the fall"
+                    : $"{guardian.Name}'s brood never appeared (20s); opening the gates anyway");
+            }
+
+            // Let the last of the battle (spawned after the fall, or still in it) be cleared first.
+            // Things that spawn take a moment, so the battle is only over once it has stayed empty.
+            float quiet = 0f, waited = 0f;
+            bool logged = false;
+            while (quiet < 1.5f && waited < 60f)
+            {
+                List<HealthManager> left = BattleLeft(scene, alreadyThere);
+                if (left.Count == 0) quiet += 0.5f;
+                else
+                {
+                    quiet = 0f;
+                    if (!logged)
+                    {
+                        DeityRunMod.Instance.Log($"Gates in {scene} wait for the rest of the battle: {string.Join(", ", left.Select(h => h.name))}");
+                        logged = true;
+                    }
+                }
+                yield return new WaitForSeconds(0.5f);
+                waited += 0.5f;
+                if (GameManager.instance.sceneName != scene) yield break;
+            }
+
+            if (afterTalk && BattleWallsUp(scene))
+            {
+                // Hornet Sentinel: she's talked to once she falls, and her walls hold the Knight in
+                // till then. Opening the gates as she fell (0.6.9) looked wrong: wait for the walls.
+                DeityRunMod.Instance.Log($"Gates in {scene} wait for the talk");
+                while (BattleWallsUp(scene))
+                {
+                    yield return new WaitForSeconds(0.5f);
+                    if (GameManager.instance.sceneName != scene) yield break;
+                }
+                yield return new WaitForSeconds(0.5f);
+                if (GameManager.instance.sceneName != scene) yield break;
+            }
             // Every battle gate listens for this event (ItemChanger opens Hornet's gates the same way).
             PlayMakerFSM.BroadcastEvent("BG OPEN");
             DeityRunMod.Instance.Log($"Opened the battle gates in {scene}");

@@ -72,7 +72,8 @@ namespace DeityRun.Safety
 
         private static void OnHeroUpdate()
         {
-            if (!DeityRunMod.LoopIsRunning()) return;
+            // Loops, and the market between them: both have sealed exits to be put back from.
+            if (!DeityRunMod.LoopIsRunning() && !Hub.Market.InMarket() && !Challenges.ChallengeRun.Active) return;
             HeroController hero = HeroController.instance;
             if (hero == null) return;
             HeroControllerStates s = hero.cState;
@@ -122,7 +123,7 @@ namespace DeityRun.Safety
         /// there's none yet), getting up from the ground. If respawns keep failing, re-enter the room by the
         /// exit you came in by.
         /// </summary>
-        public static void RespawnFromSealedExit()
+        public static void RespawnFromSealedExit(string gate = null)
         {
             if (Busy) return;
             HeroController hero = HeroController.instance;
@@ -156,11 +157,11 @@ namespace DeityRun.Safety
             if (spot.HasValue && TerrainBelow(spot.Value))
             {
                 hero.SetHazardRespawn(spot.Value, facingRight);
-                DeityRunMod.Instance.Log($"Sealed exit: respawn at {spot.Value}");
+                DeityRunMod.Instance.Log($"Sealed exit {gate}: respawn at {spot.Value}");
             }
             else
             {
-                DeityRunMod.Instance.Log("Sealed exit: respawn at the room's own respawn point");
+                DeityRunMod.Instance.Log($"Sealed exit {gate}: respawn at the room's own respawn point");
             }
 
             waitingForRespawn = true;

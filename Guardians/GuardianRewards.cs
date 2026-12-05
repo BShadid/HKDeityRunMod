@@ -12,8 +12,9 @@ using UnityEngine;
 namespace DeityRun.Guardians
 {
     /// <summary>
-    /// A fallen guardian leaves one pickup: +1 charm notch (odd loops and the echo) or a Grimmchild
-    /// level (even loops), together with the guardian's offer (3 charms, one tier up; see Caches).
+    /// A fallen guardian leaves one pickup, together with the guardian's offer (3 charms, one tier
+    /// up; see Caches): +1 charm notch (odd loops and the echo), a Grimmchild level (loops 2 and 4,
+    /// which take it from level 2 to its highest, 4), or Pale Ore (the other even loops: 6, 8, 10).
     ///
     /// It appears in the arena a moment after the guardian falls. If the Knight leaves without it,
     /// or the mod missed the fall, it's waiting for them in Dirtmouth instead.
@@ -24,7 +25,12 @@ namespace DeityRun.Guardians
         private const float SettleSeconds = 2.5f;     // let the death animation and Geo burst finish
         private const float MaxGroundWait = 8f;
 
-        public static bool GivesNotch(int loop) => loop % 2 == 1 || loop == 8;
+        public static bool GivesNotch(int loop) => loop % 2 == 1 || loop == Generation.LoopPlans.RunLoops;
+        public static bool GivesGrowth(int loop) => !GivesNotch(loop) && loop <= 4;
+
+        /// <summary>The headline reward, as the log names it.</summary>
+        public static string RewardName(int loop) =>
+            GivesNotch(loop) ? "+1 notch" : GivesGrowth(loop) ? "Grimmchild grows" : "Pale Ore";
 
         public static void SpawnInArena(int loop)
         {
@@ -89,7 +95,8 @@ namespace DeityRun.Guardians
 
             var items = new List<AbstractItem>();
             if (GivesNotch(loop)) items.Add(Finder.GetItem(ItemNames.Charm_Notch));
-            else items.Add(GrimmchildGrowthItem.Make());
+            else if (GivesGrowth(loop)) items.Add(GrimmchildGrowthItem.Make());
+            else items.Add(Finder.GetItem(ItemNames.Pale_Ore));
             if (ls.GuardianOfferByLoop.TryGetValue(loop, out List<string> offer) && offer.Count > 0)
                 items.Add(CacheItem.Make($"L{loop}G", "Guardian's Offer", new List<string>(offer)));
 
@@ -154,8 +161,8 @@ namespace DeityRun.Guardians
             Ref.Settings.GetPlacements().FirstOrDefault(p => p.Name == Prefix + loop);
 
         /// <summary>
-        /// Grimmchild's level: 2 when first found (ItemChanger's Grimmchild2), +1 for each even-loop
-        /// guardian beaten, up to 4. Levels earned before finding Grimmchild apply when it's found.
+        /// Grimmchild's level: 2 when first found (ItemChanger's Grimmchild2), +1 for each of loops 2
+        /// and 4's guardians beaten, up to 4. Levels earned before finding Grimmchild apply when it's found.
         /// Called on every room change, so it catches up whenever Grimmchild arrives.
         /// </summary>
         public static void ApplyGrimmchild()

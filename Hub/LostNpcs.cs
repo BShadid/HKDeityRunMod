@@ -137,15 +137,26 @@ namespace DeityRun.Hub
                 return;
             }
 
-            // A little inside the door, on the first floor found going inward.
+            // A little inside the door, on the floor the Knight walks in on. The door's respawn marker is
+            // where the Knight stands on arrival; a floor more than a few units below it is a lower
+            // level the Knight may never pass (0.6.8: Mato, lost in Deepnest_01b, was never come near),
+            // so those are only a last resort.
             bool fromLeft = door.name.StartsWith("left");
-            Vector3 d = door.transform.position;
+            Vector3 d = door.respawnMarker != null ? door.respawnMarker.transform.position : door.transform.position;
             float inward = fromLeft ? 1f : -1f;
-            Vector3? at = null;
-            foreach (float step in new[] { 5f, 4f, 6.5f, 8f, 3f, 10f })
+            Vector3? at = null, low = null;
+            foreach (float step in new[] { 5f, 4f, 6.5f, 3f, 8f, 2f, 10f })
             {
                 float? floor = FigureBuilder.FloorBelow(new Vector2(d.x + inward * step, d.y + 2f), 14f);
-                if (floor.HasValue) { at = new Vector3(d.x + inward * step, floor.Value, 0f); break; }
+                if (!floor.HasValue) continue;
+                var spotHere = new Vector3(d.x + inward * step, floor.Value, 0f);
+                if (floor.Value >= d.y - 3f) { at = spotHere; break; }
+                if (low == null) low = spotHere;
+            }
+            if (at == null && low != null)
+            {
+                DeityRunMod.Instance.LogWarn($"No floor level with {spot.Scene}[{door.name}]; {n.Name} stands {d.y - low.Value.y:0.0} below it");
+                at = low;
             }
             if (at == null)
             {
@@ -166,7 +177,7 @@ namespace DeityRun.Hub
                 Rescue(spot, group);
                 return;
             }
-            DeityRunMod.Instance.Log($"Lost {n.Name} stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}");
+            DeityRunMod.Instance.Log($"Lost {n.Name} stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}, {at.Value.y - d.y:+0.0;-0.0} from where the Knight comes in");
             GameManager.instance.StartCoroutine(ReportState(fig, n.Name));
         }
 

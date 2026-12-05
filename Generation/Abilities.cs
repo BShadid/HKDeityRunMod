@@ -11,6 +11,9 @@ namespace DeityRun.Generation
         private static readonly string[] Innate =
         {
             "LEFTSLASH", "RIGHTSLASH", "UPSLASH", "DOWNSLASH", "FOCUS", "SWIM", "ROOMRANDO",
+            // Lifts need an Elevator Pass, as in a randomizer run with the pass randomized, and a
+            // Deity Run never gives one: the logic then counts no lift as a way through a room.
+            "RANDOMELEVATORS",
         };
 
         public static Dictionary<string, int> Current()

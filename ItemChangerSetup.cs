@@ -42,6 +42,56 @@ namespace DeityRun
             orig(self);
         }
 
+        /// <summary>
+        /// ItemChanger's fixes for rooms entered from unexpected directions, which the Randomizer's
+        /// room logic assumes (ItemChanger turns them on by default; this profile is made without its
+        /// defaults, so until 0.8.8 none of them ran). Added to a save already under way too: a
+        /// module added to a loaded profile starts at once.
+        ///
+        ///   FixWatcherKnightConditionalLoad  the Watcher Knights' fight loads from either way in
+        ///                                    (from the top it never loaded: no fight)
+        ///   HorizontalTransitionQuakeCancel  diving into a bottom exit that leads to a side or
+        ///                                    bottom entrance doesn't leave the Knight stuck in the dive
+        ///                                    (Dung Defender's lower exit, home to Dirtmouth)
+        ///   LeftCityChandelier, RightCityPlatform, ReusableCityCrestGate, ReusableBeastsDenEntrance,
+        ///   ReverseBeastDenPath, RemoveAncestralMoundTrap, WaterHazardRespawns
+        ///                                    ways through rooms the logic counts on
+        /// </summary>
+        public static void EnsureRoomFixes()
+        {
+            if (ensuredThisSession) return;
+            var ensured = new System.Collections.Generic.List<string>();
+            var missing = new System.Collections.Generic.List<string>();
+            try
+            {
+                foreach (string name in RoomFixes)
+                {
+                    // By name: an older ItemChanger may lack one, and that mustn't stop the build.
+                    System.Type t = typeof(ItemChangerMod).Assembly.GetType($"ItemChanger.Modules.{name}");
+                    if (t == null) { missing.Add(name); continue; }
+                    ItemChangerMod.Modules.GetOrAdd(t);
+                    ensured.Add(name);
+                }
+                ensuredThisSession = true;
+            }
+            catch (System.Exception e)
+            {
+                DeityRunMod.Instance.LogWarn($"ItemChanger room fixes: {e.Message}");
+            }
+            DeityRunMod.Instance.Log($"ItemChanger room fixes on: {string.Join(", ", ensured)}" +
+                (missing.Count > 0 ? $"; this ItemChanger has no {string.Join(", ", missing)}" : ""));
+        }
+
+        private static readonly string[] RoomFixes =
+        {
+            "FixWatcherKnightConditionalLoad", "HorizontalTransitionQuakeCancel", "LeftCityChandelier", "RightCityPlatform",
+            "ReusableCityCrestGate", "ReusableBeastsDenEntrance", "ReverseBeastDenPath", "RemoveAncestralMoundTrap", "WaterHazardRespawns",
+        };
+
+        /// <summary>Once per game session: a save loaded after another gets its own check (see Reset).</summary>
+        private static bool ensuredThisSession;
+        public static void ResetRoomFixCheck() => ensuredThisSession = false;
+
         private static void OnStartNewGame(On.UIManager.orig_StartNewGame orig, UIManager self, bool permaDeath, bool bossRush)
         {
             if (DeityRunModeConstructor.Starting)
@@ -49,9 +99,14 @@ namespace DeityRun
                 // Don't overwrite a profile another mod (e.g. the Randomizer) already made.
                 ItemChangerMod.CreateSettingsProfile(overwrite: false, createDefaultModules: false);
                 ItemChangerMod.Modules.GetOrAdd<TransitionFixes>();
+                // No Elevator Pass in a Deity Run: the lifts stay shut, as in a randomizer run with the
+                // pass randomized and not yet found (the City lift in Ruins2_10b led off the loop).
+                ItemChangerMod.Modules.GetOrAdd<ElevatorPass>().hasElevatorPass = false;
                 // Shows each charm's notch cost after its name, e.g. "Mark of Pride [3]", in pickups and
                 // Yes/No prompts. It reads the live cost, so Blessing cost changes will show up too.
                 ItemChangerMod.Modules.GetOrAdd<NotchCostUI>();
+                ResetRoomFixCheck();   // a new profile: an earlier save's check doesn't count
+                EnsureRoomFixes();
                 // Start in Dirtmouth (see OnContinueGame for the bench).
                 ItemChangerMod.ChangeStartGame(new StartDef
                 {
@@ -60,11 +115,13 @@ namespace DeityRun
                     Y = 0f,
                     MapZone = (int)GlobalEnums.MapZone.TOWN,
                 });
-                DeityRunMod.Instance.Log("ItemChanger profile ready with TransitionFixes and NotchCostUI");
+                DeityRunMod.Instance.Log("ItemChanger profile ready with TransitionFixes, ElevatorPass (no pass) and NotchCostUI");
 
                 try { Rewards.BaseGameReplacements.Apply(); }
                 catch (System.Exception e) { DeityRunMod.Instance.LogError($"Couldn't replace base-game pickups: {e}"); }
 
+                try { Challenges.ChallengeCourses.Apply(); }
+                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Couldn't place the challenge tokens: {e}"); }
                 try { Hub.Letters.Apply(); }
                 catch (System.Exception e) { DeityRunMod.Instance.LogError($"Couldn't give Cornifer his letters: {e}"); }
 

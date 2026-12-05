@@ -11,9 +11,10 @@ namespace DeityRun.Generation
     }
 
     /// <summary>
-    /// Which ability each loop places. Only abilities that open exits work as keys:
-    /// prototyping showed Desolate Dive and Lumafly Lantern create no locks, so they
-    /// aren't in the schedule (Dive joins the spells; Lantern can go to Sly's shop).
+    /// Which ability each loop places. Most open exits, so they make locked branches. Desolate Dive
+    /// opens a few, through the quake floors the logic tracks; Howling Wraiths opens almost none (one
+    /// secret wall), so its loops usually have no locked branch. Both are the first level of the
+    /// spell; the Sage's arrive fully grown (Blessings.SageSpells).
     /// </summary>
     public static class AbilitySchedule
     {
@@ -31,8 +32,13 @@ namespace DeityRun.Generation
         private static readonly KeyAbility IsmasTear = Ability("Isma's_Tear", ("ACID", 1));
         private static readonly KeyAbility Wings = Ability("Monarch_Wings", ("WINGS", 1));
         private static readonly KeyAbility ShadeCloak = Ability("Shade_Cloak", ("LEFTDASH", 2), ("RIGHTDASH", 2));
+        private static readonly KeyAbility Dive = Ability("Desolate_Dive", ("QUAKE", 1));
+        private static readonly KeyAbility Shriek = Ability("Howling_Wraiths", ("SCREAM", 1));
 
-        /// <summary>The loop's key ability, or null if it has none (loop 8, the echo).</summary>
+        /// <summary>
+        /// The loop's key ability, or null if it has none: loops 10 and 11 (everything is found by
+        /// then) and loop 12, the echo.
+        /// </summary>
         public static KeyAbility For(int loop, int runSeed)
         {
             // Two choices are made once per run: which Claw half comes first,
@@ -46,10 +52,12 @@ namespace DeityRun.Generation
                 case 1: return Cloak;
                 case 2: return leftClawFirst ? LeftClaw : RightClaw;
                 case 3: return leftClawFirst ? RightClaw : LeftClaw;
-                case 4: return heartFirst ? CrystalHeart : IsmasTear;
-                case 5: return Wings;
-                case 6: return heartFirst ? IsmasTear : CrystalHeart;
-                case 7: return ShadeCloak;
+                case 4: return Dive;
+                case 5: return heartFirst ? CrystalHeart : IsmasTear;
+                case 6: return Wings;
+                case 7: return heartFirst ? IsmasTear : CrystalHeart;
+                case 8: return Shriek;
+                case 9: return ShadeCloak;
                 default: return null;
             }
         }

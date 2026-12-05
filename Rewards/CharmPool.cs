@@ -73,7 +73,7 @@ namespace DeityRun.Rewards
         };
 
         /// <summary>The highest rarity a loop's shrine can offer: Common 1+, Uncommon 3+, Rare 5+.</summary>
-        public static Rarity MaxRarity(int loop) => loop >= 5 ? Rarity.Rare : loop >= 3 ? Rarity.Uncommon : Rarity.Common;
+        public static Rarity MaxRarity(int loop) => loop >= 7 ? Rarity.Rare : loop >= 4 ? Rarity.Uncommon : Rarity.Common;
 
         /// <summary>
         /// Draws distinct charm offers. A guardian offers one tier higher than the loop's shrine,
@@ -103,7 +103,7 @@ namespace DeityRun.Rewards
             return picks.Select(c => c.Item).ToList();
         }
 
-        private static bool CanOffer(Charm c)
+        internal static bool CanOffer(Charm c)
         {
             // Sharp Shadow does nothing until you have Shade Cloak.
             if (c.Item == "Sharp_Shadow" && !PlayerData.instance.GetBool("hasShadowDash")) return false;

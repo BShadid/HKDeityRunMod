@@ -10,10 +10,10 @@ namespace DeityRun.Hub
     /// </summary>
     internal static class SceneScout
     {
-        private static readonly string[] Hints = { "NPC", "Sheo", "Bretta", "Nailsmith", "Dazed" };
+        private static readonly string[] Hints = { "NPC", "Sheo", "Bretta", "Nailsmith", "Dazed", "Relic", "Lemm", "Dealer", "Divine" };
 
         // Rooms scouted even with the setting off: lost Bretta's room, plus any NPC home room whose figure failed to preload.
-        private static readonly HashSet<string> Always = new HashSet<string> { "Fungus2_23", "Ruins1_05b" };
+        private static readonly HashSet<string> Always = new HashSet<string> { "Fungus2_23", "Ruins1_05b", "Ruins1_27", "Grimm_Divine" };
 
         public static void Log(UnityEngine.SceneManagement.Scene scene)
         {

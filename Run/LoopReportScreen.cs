@@ -47,8 +47,7 @@ namespace DeityRun.Run
             for (float t = 1; t > 0f; t -= Time.deltaTime / 0.4f) { group.alpha = t; yield return null; }
             Object.Destroy(current);
             current = null;
-            hero.StartAnimationControl();
-            hero.RegainControl();
+            Safety.ControlRestore.Restore("the loop report");   // also undoes a dive carried out of the arena
         }
 
         private static bool AnyButton()

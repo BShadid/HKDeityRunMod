@@ -22,10 +22,85 @@ namespace DeityRun.Hub
     /// </summary>
     internal static class Talk
     {
-        public static void Make(GameObject fig, string name, Func<string> text, Action afterwards, bool once = false)
+        /// <summary>
+        /// Shows a message box the player has to dismiss. The Knight is held still first, and the box
+        /// only opens once every button is let go: a button still held from walking or talking would
+        /// close it the moment it appeared (the market's message in 0.6.2).
+        /// </summary>
+        public static void Say(string text, TextType type = TextType.Lore, Vector3? faceTowards = null, Action afterwards = null)
+        {
+            HeroController hero = HeroController.instance;
+            if (hero == null) { DialogueCenter.SendLoreMessage(text, () => afterwards?.Invoke(), type); return; }
+            GameManager.instance.StartCoroutine(SayWhenReleased(hero, text, type, faceTowards, afterwards));
+        }
+
+        private static IEnumerator SayWhenReleased(HeroController hero, string text, TextType type, Vector3? faceTowards, Action afterwards)
+        {
+            string scene = GameManager.instance.sceneName;
+            Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+            bool held = false;
+
+            // Hold the Knight still until every button is let go (a held button would close the box at
+            // once), for at most 1.5 seconds. Control is taken again each frame: taking a hit hands it
+            // back when the recoil ends, and in 0.6.7 a Knight mid-fight walked off through a door while
+            // the message waited, so it only showed up later, somewhere else.
+            float waited = 0f;
+            while (true)
+            {
+                if (GameManager.instance.sceneName != scene || hero.cState.transitioning || hero.cState.dead)
+                {
+                    if (held) { hero.StartAnimationControl(); hero.RegainControl(); }
+                    DeityRunMod.Instance.Log($"Talk: left {scene} before a message could show; dropped it");
+                    yield break;
+                }
+                if (!hero.cState.recoiling && hero.acceptingInput)
+                {
+                    hero.RelinquishControl();
+                    hero.StopAnimationControl();
+                    hero.GetComponent<tk2dSpriteAnimator>()?.Play("Idle");
+                    held = true;
+                }
+                if (held && rb != null) rb.velocity = new Vector2(0f, rb.velocity.y);
+
+                waited += Time.unscaledDeltaTime;
+                if (held && !hero.cState.recoiling && waited >= 0.25f && (!AnyHeld() || waited >= 1.5f)) break;
+                if (!held && waited >= 5f)
+                {
+                    DeityRunMod.Instance.Log($"Talk: the Knight couldn't be held still (accepting input: {hero.acceptingInput}, recoiling: {hero.cState.recoiling}); showing the message anyway");
+                    break;
+                }
+                yield return null;
+            }
+
+            if (faceTowards.HasValue)
+            {
+                if (faceTowards.Value.x > hero.transform.position.x) hero.FaceRight(); else hero.FaceLeft();
+            }
+            DeityRunMod.Instance.Log($"Talk: message shown in {scene} after {waited:0.00}s: \"{text.Split('<')[0]}\"");
+            DialogueCenter.SendLoreMessage(text, () =>
+            {
+                hero.StartAnimationControl();
+                hero.RegainControl();
+                afterwards?.Invoke();
+            }, type);
+        }
+
+        private static bool AnyHeld()
+        {
+            if (InputHandler.Instance == null) return false;
+            HeroActions a = InputHandler.Instance.inputActions;
+            return a.left.IsPressed || a.right.IsPressed || a.up.IsPressed || a.down.IsPressed
+                || a.jump.IsPressed || a.attack.IsPressed || a.dash.IsPressed || a.cast.IsPressed
+                || a.superDash.IsPressed || a.dreamNail.IsPressed || a.quickMap.IsPressed;
+        }
+
+        /// <param name="replace">Take out what the figure's own Convo Start does first (it starts the
+        /// figure's own conversation, which for a shopkeeper opens the shop).</param>
+        public static void Make(GameObject fig, string name, Func<string> text, Action afterwards, bool once = false, bool replace = false)
         {
             PlayMakerFSM control = fig.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "npc_control");
             FsmState convoStart = control != null ? control.GetState("Convo Start") : null;
+            if (convoStart != null && replace) convoStart.ClearActions();
             var watcher = fig.AddComponent<TalkWatcher>();
             watcher.Name = name;
             watcher.Text = text;
@@ -98,17 +173,11 @@ namespace DeityRun.Hub
 
             DeityRunMod.Instance.Log($"Talk: {Name}'s npc_control didn't answer ({(Control == null ? "missing" : Control.ActiveStateName)}); talking without it");
             Talking = true;
-            hero.RelinquishControl();
-            hero.StopAnimationControl();
-            hero.GetComponent<tk2dSpriteAnimator>()?.Play("Idle");
-            if (transform.position.x > hero.transform.position.x) hero.FaceRight(); else hero.FaceLeft();
-            DialogueCenter.SendLoreMessage(Text(), () =>
+            Talk.Say(Text(), TextType.LeftLore, transform.position, () =>
             {
-                hero.StartAnimationControl();
-                hero.RegainControl();
                 Talking = false;
                 Finished();
-            }, TextType.LeftLore);
+            });
             waiting = false;
         }
     }

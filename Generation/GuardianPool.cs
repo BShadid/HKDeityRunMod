@@ -41,6 +41,21 @@ namespace DeityRun.Generation
         /// <summary>Boss object names (start of the name). Its death counts too: a backup for the flags.</summary>
         public string[] BossObjects = new string[0];
 
+        /// <summary>
+        /// The fight ends with a talk (Hornet Sentinel): the arena's own walls hold the Knight in until
+        /// then, and its gates should stay shut until those walls drop, not open as the guardian falls.
+        /// </summary>
+        public bool OpensAfterTalk;
+
+        /// <summary>
+        /// More of the battle appears after the guardian falls, after a pause (Gruz Mother's
+        /// hatchlings): the gates wait for them to appear, then for them to die.
+        /// </summary>
+        public bool SpawnsAfterFall;
+
+        /// <summary>How many of BossObjects must die (the Watcher Knights are six).</summary>
+        public int BossCount = 1;
+
         /// <summary>Only offered once this guardian has fallen earlier in the run.</summary>
         public string Requires;
 
@@ -48,7 +63,7 @@ namespace DeityRun.Generation
     }
 
     /// <summary>
-    /// The guardian pools: four tiers, two loops each (loop 8, the echo, draws from tier IV until
+    /// The guardian pools: four tiers, three loops each (loop 12, the echo, draws from tier IV until
     /// the echoes are built). Each loop's guardian is drawn from its tier by the run's seed, never
     /// repeats within a run, and must be beatable with what the Knight has by the end of the loop.
     ///
@@ -63,7 +78,7 @@ namespace DeityRun.Generation
 
         public static readonly List<GuardianInfo> All = new List<GuardianInfo>
         {
-            // Tier I: loops 1-2
+            // Tier I: loops 1-3
             new GuardianInfo { Id = "False_Knight", Name = "False Knight", Tier = 1, Scene = "Crossroads_10",
                 Routes = { R("right1", "left1") },
                 Flags = new[] { "falseKnightDefeated", "killedFalseKnight" }, BossObjects = new[] { "False Knight New" } },
@@ -72,7 +87,7 @@ namespace DeityRun.Generation
                 Flags = new[] { "hornet1Defeated" }, BossObjects = new[] { "Hornet Boss 1" } },
             new GuardianInfo { Id = "Gruz_Mother", Name = "Gruz Mother", Tier = 1, Scene = "Crossroads_04",
                 Routes = { R("left1"), R("right1") },
-                Flags = new[] { "killedBigFly" }, BossObjects = new[] { "Giant Fly" } },
+                Flags = new[] { "killedBigFly" }, BossObjects = new[] { "Giant Fly" }, SpawnsAfterFall = true },
             new GuardianInfo { Id = "Brooding_Mawlek", Name = "Brooding Mawlek", Tier = 1, Scene = "Crossroads_09",
                 Routes = { R("left1", "right1"), R("right1", "left1") },
                 Flags = new[] { "killedMawlek" }, BossObjects = new[] { "Mawlek Body" } },
@@ -80,7 +95,7 @@ namespace DeityRun.Generation
                 Routes = { R("left1"), R("right1") },
                 Flags = new[] { "megaMossChargerDefeated", "killedMegaMossCharger" }, BossObjects = new[] { "Mega Moss Charger" } },
 
-            // Tier II: loops 3-4
+            // Tier II: loops 4-6
             new GuardianInfo { Id = "Mantis_Lords", Name = "Mantis Lords", Tier = 2, Scene = "Fungus2_15",
                 Routes = { R("right1", "left1"), R("top3", "left1") },
                 Flags = new[] { "defeatedMantisLords" } },
@@ -94,7 +109,7 @@ namespace DeityRun.Generation
                 Routes = { R("right1") },
                 Flags = new[] { "flukeMotherDefeated" }, BossObjects = new[] { "Fluke Mother" } },
 
-            // Tier III: loops 5-6
+            // Tier III: loops 7-9
             new GuardianInfo { Id = "Soul_Master", Name = "Soul Master", Tier = 3, Scene = "Ruins1_24",
                 Routes = { R("right1", "left1") },
                 Flags = new[] { "mageLordDefeated" } },
@@ -108,15 +123,20 @@ namespace DeityRun.Generation
                 Routes = { R("left1") },
                 Flags = new[] { "killedHiveKnight" }, BossObjects = new[] { "Hive Knight" } },
 
-            // Tier IV: loop 7 (and loop 8 until the echoes exist)
+            // Tier IV: loops 10-11 (and 12 until the echoes exist)
             new GuardianInfo { Id = "Watcher_Knights", Name = "Watcher Knights", Tier = 4, Scene = "Ruins2_03",
-                Routes = { R("top1", "bot1"), R("bot1", "top1") } },   // six knights: no single flag; the arena gates do the work
+                // Six knights, no single flag: all six falling ("Black Knight 1" to "6"), or the
+                // arena's walls coming down, ends it. The fight is a scene of its own, loaded on top
+                // of the room (Ruins2_03_boss); ItemChanger's FixWatcherKnightConditionalLoad loads it
+                // from either way in (0.8.8: from top1 it never loaded, so the fight never began).
+                Routes = { R("top1", "bot1"), R("bot1", "top1") },
+                BossObjects = new[] { "Black Knight" }, BossCount = 6 },
             new GuardianInfo { Id = "Traitor_Lord", Name = "Traitor Lord", Tier = 4, Scene = "Fungus3_23",
                 Routes = { R("right1", "left1"), R("left1", "right1") },
                 Flags = new[] { "killedTraitorLord" }, BossObjects = new[] { "Mantis Traitor Lord" } },
             new GuardianInfo { Id = "Hornet_2", Name = "Hornet Sentinel", Tier = 4, Scene = "Deepnest_East_Hornet",
                 Routes = { R("left1", "left2") },
-                Flags = new[] { "hornetOutskirtsDefeated" }, BossObjects = new[] { "Hornet Boss 2" } },
+                Flags = new[] { "hornetOutskirtsDefeated" }, BossObjects = new[] { "Hornet Boss 2" }, OpensAfterTalk = true },
             new GuardianInfo { Id = "Enraged_Guardian", Name = "Enraged Guardian", Tier = 4, Scene = "Mines_32",
                 Routes = { R("bot1") }, Requires = "Crystal_Guardian",
                 Flags = new[] { "defeatedMegaBeamMiner2" }, BossObjects = new[] { "Zombie Beam Miner Rematch" } },
@@ -132,7 +152,7 @@ namespace DeityRun.Generation
         /// <summary>Guardian rooms are never ordinary loop rooms.</summary>
         public static IEnumerable<string> Scenes => All.Select(g => g.Scene);
 
-        public static int TierFor(int loop) => Math.Min(4, (loop + 1) / 2);
+        public static int TierFor(int loop) => Math.Min(4, (loop + 2) / 3);
 
         /// <summary>
         /// Draws the loop's guardian and route: from the loop's tier, not already fought this run,

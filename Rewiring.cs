@@ -48,24 +48,41 @@ namespace DeityRun
             foreach (TransitionPoint tp in ExitsIn(scene))
             {
                 if (tp.gameObject.name != gate) continue;
-                tp.targetScene = target.Scene;
-                tp.entryPoint = target.Name;
-                // A fight-gated guardian's way out stays sealed until it falls: open it up again.
-                Collider2D trigger = tp.GetComponent<Collider2D>();
-                if (trigger != null && !trigger.enabled)
-                {
-                    trigger.enabled = true;
-                    foreach (Transform t in tp.gameObject.scene.GetRootGameObjects().Select(g => g.transform))
-                        if (t.name == $"DeityRun Sealed {gate}")
-                        {
-                            SafeGround.RemoveSealedExit(t.position);
-                            Object.Destroy(t.gameObject);
-                        }
-                }
-                DeityRunMod.Instance.Log($"{scene}[{gate}] now leads to {target}");
+                Reopen(scene, tp, target);
                 return;
             }
             DeityRunMod.Instance.LogWarn($"Couldn't find {scene}[{gate}] to point at {target}");
+        }
+
+        /// <summary>
+        /// Points every exit of the room (not its doors) at one place, sealed ones included: a
+        /// fallen guardian's room, so no exit is a softlock (Gruz Mother's way in, 0.8.1, was a drop
+        /// the Knight couldn't climb back up without the right claw).
+        /// </summary>
+        public static void RetargetAll(string scene, Gate target)
+        {
+            foreach (TransitionPoint tp in ExitsIn(scene).ToList())
+                if (!tp.isADoor) Reopen(scene, tp, target);
+        }
+
+        private static void Reopen(string scene, TransitionPoint tp, Gate target)
+        {
+            string gate = tp.gameObject.name;
+            tp.targetScene = target.Scene;
+            tp.entryPoint = target.Name;
+            // A sealed exit (or a fight-gated guardian's way out) has its trigger off: open it up again.
+            Collider2D trigger = tp.GetComponent<Collider2D>();
+            if (trigger != null && !trigger.enabled)
+            {
+                trigger.enabled = true;
+                foreach (Transform t in tp.gameObject.scene.GetRootGameObjects().Select(g => g.transform))
+                    if (t.name == $"DeityRun Sealed {gate}")
+                    {
+                        SafeGround.RemoveSealedExit(t.position);
+                        Object.Destroy(t.gameObject);
+                    }
+            }
+            DeityRunMod.Instance.Log($"{scene}[{gate}] now leads to {target}");
         }
 
         /// <summary>
@@ -75,7 +92,7 @@ namespace DeityRun
         private static IEnumerable<TransitionPoint> ExitsIn(string scene)
         {
             foreach (TransitionPoint tp in Object.FindObjectsOfType<TransitionPoint>())
-                if (tp.gameObject.scene.name == scene)
+                if (SceneObjects.IsLive(tp.gameObject, scene))
                     yield return tp;
         }
 
@@ -134,10 +151,10 @@ namespace DeityRun
         {
             private static float lastRespawn = -10f;
 
-            private void OnTriggerEnter2D(Collider2D other) => Touch(other);
-            private void OnTriggerStay2D(Collider2D other) => Touch(other);
+            private void OnTriggerEnter2D(Collider2D other) => Touch(other, name);
+            private void OnTriggerStay2D(Collider2D other) => Touch(other, name);
 
-            private static void Touch(Collider2D other)
+            private static void Touch(Collider2D other, string what)
             {
                 HeroController hero = HeroController.instance;
                 if (hero == null || other.gameObject != hero.gameObject) return;
@@ -146,7 +163,7 @@ namespace DeityRun
                 if (hero.cState.hazardDeath || hero.cState.hazardRespawning || hero.cState.transitioning) return;
                 if (Time.time - lastRespawn < 0.2f) return;
                 lastRespawn = Time.time;
-                SafeGround.RespawnFromSealedExit();
+                SafeGround.RespawnFromSealedExit(what.Replace("DeityRun Sealed ", ""));
             }
         }
 

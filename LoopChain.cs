@@ -117,9 +117,11 @@ namespace DeityRun
         /// <summary>Where an exit leads during a loop, if it's part of the chain.</summary>
         public static bool TryGetTarget(string scene, string gate, out Gate target)
         {
+            // Once the guardian falls, every exit of its room leads home: the way you came in may be
+            // a drop you can't climb back up (Gruz Mother's, without the right claw).
+            if (scene == GuardianScene && DeityRunMod.LS.GuardianDefeated) { target = Home; return true; }
             if (scene == GuardianScene && gate == GuardianExit)
             {
-                if (DeityRunMod.LS.GuardianDefeated) { target = Home; return true; }
                 // An arena's way in is also its way out: back the way you came, until it falls.
                 if (!GuardianIsArena) { target = default; return false; }
             }

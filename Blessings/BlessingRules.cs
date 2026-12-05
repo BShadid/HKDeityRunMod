@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ItemChanger;
 using UnityEngine;
 
 namespace DeityRun.Blessings
@@ -40,6 +41,7 @@ namespace DeityRun.Blessings
             }
             if (ls.BaseCharmCosts.Count > 0)
             {
+                GiveBroodGrimmchild();   // also catches up a Brood run started before 0.8.0
                 ApplyCosts();
                 return;
             }
@@ -47,6 +49,7 @@ namespace DeityRun.Blessings
             Deity deity = Current;
             RecordBaseCosts();
             GiveWaywardCompass();
+            GiveBroodGrimmchild();
             ApplyCosts();
             DeityRunMod.Instance.Log($"Blessing: {deity?.Name ?? ls.Deity}. {deity?.Prompt}");
             LogCosts();
@@ -90,6 +93,32 @@ namespace DeityRun.Blessings
             pd.SetBool(nameof(PlayerData.hasCharm), true);
             pd.SetBool($"gotCharm_{DeityTable.WaywardCompass}", true);
             pd.CountCharms();
+        }
+
+        /// <summary>
+        /// The Brood starts with Grimmchild (free under its rules, see DeityTable.Cost). ItemChanger's
+        /// Grimmchild2 is the attacking level, and brings the Grimm Troupe and Divine to Dirtmouth.
+        /// Guardian growth earned so far is applied on the next room change (ApplyGrimmchild).
+        /// </summary>
+        internal static void GiveBroodGrimmchild()
+        {
+            PlayerData pd = PlayerData.instance;
+            if (Current?.Id != "Brood" || pd.GetBool($"gotCharm_{DeityTable.Grimmchild}")) return;
+            AbstractItem item = Finder.GetItem(ItemNames.Grimmchild2);
+            if (item == null)
+            {
+                DeityRunMod.Instance.LogWarn("Blessing: ItemChanger has no Grimmchild2; the Brood starts without Grimmchild");
+                return;
+            }
+            item.GiveImmediate(new GiveInfo
+            {
+                Container = "DeityRun",
+                FlingType = FlingType.DirectDeposit,
+                MessageType = MessageType.None,
+            });
+            Guardians.GuardianRewards.ApplyGrimmchild();
+            DeityRunMod.Instance.Log($"Blessing: the Brood's Grimmchild given (level {pd.GetInt(nameof(PlayerData.grimmChildLevel))}); " +
+                $"Troupe in town: {pd.GetBool(nameof(PlayerData.troupeInTown))}, Divine: {pd.GetBool(nameof(PlayerData.divineInTown))}");
         }
 
         private static void LogCosts()

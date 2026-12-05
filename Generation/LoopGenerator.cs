@@ -18,6 +18,7 @@ namespace DeityRun.Generation
         public int FromRoom;                              // main-path room the lock is in, from 1
         public List<ChainLink> Links = new List<ChainLink>();
         public string RewardLocation;
+        public bool DeadEnd;                              // the last room has no other exit
     }
 
     /// <summary>Everything about one generated loop. Saved in the save file.</summary>
@@ -81,6 +82,7 @@ namespace DeityRun.Generation
         private readonly Dictionary<string, List<GateInfo>> entrancesByDirection = new Dictionary<string, List<GateInfo>>();
         private readonly Dictionary<string, RoomState> stateCache = new Dictionary<string, RoomState>();
         private readonly Dictionary<string, bool> usableCache = new Dictionary<string, bool>();
+        private readonly Dictionary<string, List<string>> rewardCache = new Dictionary<string, List<string>>();
 
         private readonly List<KeyValuePair<string, string>> chain = new List<KeyValuePair<string, string>>(); // (scene, entry gate)
         private readonly List<ChainLink> links = new List<ChainLink>();
@@ -92,6 +94,7 @@ namespace DeityRun.Generation
         {
             public HashSet<string> Gates = new HashSet<string>();
             public List<string> Pickups = new List<string>();
+            public HashSet<string> Terms = new HashSet<string>();   // everything true: gates and waypoints
         }
 
         /// <param name="abilityItem">The loop's ability, or null for a loop with none.</param>
@@ -236,16 +239,29 @@ namespace DeityRun.Generation
         {
             var usedGates = new HashSet<string>(links.SelectMany(l => new[] { l.Exit, l.Entry }));
             var candidates = new List<KeyValuePair<int, GateInfo>>();
-            for (int i = 0; i < abilityRoom - 1 && i < chain.Count; i++)
-                foreach (GateInfo g in GatedExits(chain[i].Key, chain[i].Value))
-                    if (!usedGates.Contains(g.Name)) candidates.Add(new KeyValuePair<int, GateInfo>(i + 1, g));
+            int lowest = BacktrackLimit();
+            for (int i = 0; i < abilityRoom - 1 && i < chain.Count && i < links.Count; i++)
+            {
+                if (i + 1 < lowest) continue;   // can't walk back this far with the ability
+                string scene = chain[i].Key;
+                string forward = GateOf(links[i].Exit);   // coming back, the Knight enters here
+                foreach (GateInfo g in GatedExits(scene, chain[i].Value))
+                {
+                    if (usedGates.Contains(g.Name)) continue;
+                    // From the way back in to the lock, and from the lock back on to the way forward.
+                    if (!Crosses(scene, forward, g.Gate, after) || !Crosses(scene, g.Gate, forward, after)) continue;
+                    candidates.Add(new KeyValuePair<int, GateInfo>(i + 1, g));
+                }
+            }
 
             var branches = new List<Branch>();
             foreach (var c in Shuffled(candidates))
             {
                 if (branches.Count == plan.MaxBranches) break;
                 if (usedGates.Contains(c.Value.Name)) continue;
-                Branch b = Pocket(c.Value, 2);
+                // A room with no other exit ends a branch clearly: the player can see there's nothing
+                // further. Only when none fits does a branch end in a room whose other exits are sealed.
+                Branch b = Pocket(c.Value, 2, deadEndOnly: true) ?? Pocket(c.Value, 2, deadEndOnly: false);
                 if (b == null) continue;
                 b.FromRoom = c.Key;
                 branches.Add(b);
@@ -254,32 +270,74 @@ namespace DeityRun.Generation
             return branches;
         }
 
-        /// <summary>1-2 rooms behind a locked exit, ending in a room with a reachable reward spot.</summary>
-        private Branch Pocket(GateInfo lockExit, int depth)
+        /// <summary>
+        /// The lowest room the Knight can walk back to from the ability's room, with the ability: a
+        /// locked branch is only worth anything if its room can be reached again (0.6.6: a branch was
+        /// placed behind rooms entered by dropping in from above). The ability's room is left from
+        /// wherever its pickup is; each room before it is crossed from its way forward to its way in.
+        /// int.MaxValue if not even the ability's room can be left by its entrance.
+        /// </summary>
+        private int BacktrackLimit()
+        {
+            if (abilityRoom < 2 || abilityRoom > chain.Count) return int.MaxValue;
+            string aScene = chain[abilityRoom - 1].Key;
+            if (abilityLocation == null || !ReturnFromPickup(aScene, chain[abilityRoom - 1].Value, abilityLocation, after))
+                return int.MaxValue;
+
+            int lowest = abilityRoom - 1;
+            for (int room = abilityRoom - 1; room >= 2; room--)
+            {
+                // To reach the room before this one, cross this one backwards.
+                string scene = chain[room - 1].Key;
+                if (!Crosses(scene, GateOf(links[room - 1].Exit), chain[room - 1].Value, after)) break;
+                lowest = room - 1;
+            }
+            return lowest;
+        }
+
+        /// <summary>
+        /// 1-2 rooms behind a locked exit, ending in a room with a reachable reward spot, and every one
+        /// of them walkable back out the way it was entered. deadEndOnly: the last room must be a true
+        /// dead end (its only exit is the way in); every dead end is tried, not just a sample.
+        /// </summary>
+        private Branch Pocket(GateInfo lockExit, int depth, bool deadEndOnly)
         {
             if (!entrancesByDirection.TryGetValue(Opposite[lockExit.Direction], out var candidates)) return null;
 
-            List<GateInfo> options = Shuffled(candidates.Where(c => !used.Contains(c.Scene)).ToList());
-            for (int i = 0; i < options.Count && i < 12; i++)
+            List<GateInfo> free = candidates.Where(c => !used.Contains(c.Scene)).ToList();
+            List<GateInfo> options;
+            if (deadEndOnly)
             {
-                GateInfo next = options[i];
-                var link = new ChainLink { Exit = lockExit.Name, Entry = next.Name };
+                options = Shuffled(free.Where(c => IsDeadEnd(c.Scene)).ToList());
+                if (depth > 1) options.AddRange(Shuffled(free.Where(c => !IsDeadEnd(c.Scene)).ToList()).Take(12));
+            }
+            else options = Shuffled(free).Take(12).ToList();
 
-                List<string> rewards = State(next.Scene, next.Gate, after).Pickups;
-                if (rewards.Count > 0)
+            foreach (GateInfo next in options)
+            {
+                var link = new ChainLink { Exit = lockExit.Name, Entry = next.Name };
+                bool deadEnd = IsDeadEnd(next.Scene);
+
+                if (!deadEndOnly || deadEnd)
                 {
-                    used.Add(next.Scene);
-                    var b = new Branch { RewardLocation = rewards[rng.Next(rewards.Count)] };
-                    b.Links.Add(link);
-                    return b;
+                    List<string> rewards = BranchRewards(next);
+                    if (rewards.Count > 0)
+                    {
+                        used.Add(next.Scene);
+                        var b = new Branch { RewardLocation = rewards[rng.Next(rewards.Count)], DeadEnd = deadEnd };
+                        b.Links.Add(link);
+                        return b;
+                    }
+                    if (deadEnd) continue;   // nowhere further to go
                 }
 
                 if (depth > 1)
                 {
-                    foreach (GateInfo onward in ExitsFrom(next.Scene, next.Gate, after).Take(4))
+                    foreach (GateInfo onward in ExitsFrom(next.Scene, next.Gate, after)
+                                 .Where(o => Crosses(next.Scene, o.Gate, next.Gate, after)).Take(4))
                     {
                         used.Add(next.Scene);
-                        Branch rest = Pocket(onward, depth - 1);
+                        Branch rest = Pocket(onward, depth - 1, deadEndOnly);
                         if (rest != null)
                         {
                             rest.Links.Insert(0, link);
@@ -290,6 +348,16 @@ namespace DeityRun.Generation
                 }
             }
             return null;
+        }
+
+        /// <summary>A branch room's reward spots, entering by this gate: reachable, and with a way back out.</summary>
+        private List<string> BranchRewards(GateInfo entry)
+        {
+            if (rewardCache.TryGetValue(entry.Name, out var cached)) return cached;
+            List<string> rewards = State(entry.Scene, entry.Gate, after).Pickups
+                .Where(r => ReturnFromPickup(entry.Scene, entry.Gate, r, after)).ToList();
+            rewardCache[entry.Name] = rewards;
+            return rewards;
         }
 
         /// <summary>Exits the loop's ability opens: reachable with it, not without.</summary>
@@ -312,14 +380,19 @@ namespace DeityRun.Generation
         }
 
         /// <summary>Which exits and pickup spots of a room are reachable, entering by entryGate with these items.</summary>
-        private RoomState State(string scene, string entryGate, IReadOnlyDictionary<string, int> items)
+        private RoomState State(string scene, string entryGate, IReadOnlyDictionary<string, int> items) =>
+            Reach(scene, new[] { $"{scene}[{entryGate}]" }, items);
+
+        /// <summary>Which exits and pickup spots of a room are reachable from these starting terms.</summary>
+        private RoomState Reach(string scene, IEnumerable<string> start, IReadOnlyDictionary<string, int> items)
         {
-            string key = $"{(ReferenceEquals(items, before) ? "b" : "a")}|{scene}[{entryGate}]";
+            List<string> startList = start.OrderBy(t => t).ToList();
+            string key = $"{(ReferenceEquals(items, before) ? "b" : "a")}|{scene}|{string.Join(",", startList)}";
             if (stateCache.TryGetValue(key, out RoomState cached)) return cached;
 
             var state = new RoomState();
             var ctx = new EvalContext(data, items);
-            ctx.True.Add($"{scene}[{entryGate}]");
+            foreach (string t in startList) ctx.True.Add(t);
             var waypoints = data.RelevantWaypoints(scene);
             data.GatesByScene.TryGetValue(scene, out var gates);
             gates = gates ?? new List<GateInfo>();
@@ -335,12 +408,48 @@ namespace DeityRun.Generation
             }
 
             foreach (GateInfo g in gates) if (ctx.True.Contains(g.Name)) state.Gates.Add(g.Name);
+            state.Terms.UnionWith(ctx.True);
             if (data.PickupsByScene.TryGetValue(scene, out var pickups))
                 foreach (var p in pickups)
                     if (canPlaceAt(p.Key) && p.Value.Eval(ctx, 0)) state.Pickups.Add(p.Key);
 
             stateCache[key] = state;
             return state;
+        }
+
+        /// <summary>
+        /// Having got into the room by this gate and gone to this pickup, can the Knight get back out
+        /// the same way? Entering is not leaving: a drop through a top exit can land in a part of the
+        /// room that doesn't climb back up to it (0.6.6: Fungus2_04, entered from its top, had its
+        /// cache in the lower part, the room's main region, from which there's no way up).
+        /// The pickup's spot is taken to be the room's own terms its logic names (a gate, or a
+        /// region waypoint such as the one named after the scene), as far as they were reached.
+        /// </summary>
+        private bool ReturnFromPickup(string scene, string gate, string pickup, IReadOnlyDictionary<string, int> items)
+        {
+            string self = $"{scene}[{gate}]";
+            if (!data.PickupsByScene.TryGetValue(scene, out var pickups)) return false;
+            LogicExpr logic = pickups.FirstOrDefault(p => p.Key == pickup).Value;
+            if (logic == null) return false;
+
+            var terms = new List<string>();
+            logic.CollectTerms(terms);
+            var local = new HashSet<string>(data.RelevantWaypoints(scene).Select(w => w.Key)) { scene };
+            HashSet<string> reached = State(scene, gate, items).Terms;
+            List<string> start = terms.Where(t => (t.StartsWith(scene + "[") || local.Contains(t)) && reached.Contains(t))
+                                      .Distinct().ToList();
+            if (start.Count == 0) return true;   // nothing in the room to stand on: as good as the doorway
+            return start.Contains(self) || Reach(scene, start, items).Gates.Contains(self);
+        }
+
+        /// <summary>Crossing the room the other way: in by fromGate, out by toGate.</summary>
+        private bool Crosses(string scene, string fromGate, string toGate, IReadOnlyDictionary<string, int> items) =>
+            State(scene, fromGate, items).Gates.Contains($"{scene}[{toGate}]");
+
+        private static string GateOf(string name)
+        {
+            int open = name.IndexOf('[');
+            return open < 0 ? name : name.Substring(open + 1).TrimEnd(']');
         }
 
         private bool UsableRoom(string scene)
@@ -365,6 +474,9 @@ namespace DeityRun.Generation
             usableCache[scene] = ok;
             return ok;
         }
+
+        /// <summary>A room whose only exit is the one the Knight came in by.</summary>
+        private bool IsDeadEnd(string scene) => data.GatesByScene.TryGetValue(scene, out var gates) && gates.Count == 1;
 
         private static bool IsTwoWayEdge(GateInfo g) => g.Sides == "Both" && Opposite.ContainsKey(g.Direction);
 

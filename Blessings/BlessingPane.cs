@@ -333,6 +333,8 @@ namespace DeityRun.Blessings
 
                 int notches = Enumerable.Range(1, done).Count(GuardianRewards.GivesNotch);
                 if (notches > 0) sb.Append($"\nNotches from guardians: {notches}");
+                if (ls.ChallengeSide != null) sb.Append($"\nRunning the {ls.ChallengeSide.ToLower()} course");
+                if (ls.Nightmares > 0) sb.Append($"\nNightmares: {ls.Nightmares}");
                 return sb.ToString();
             }
 
