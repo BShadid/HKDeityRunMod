@@ -1,4 +1,4 @@
-# Deity Run — vertical slice (0.8.9)
+# Deity Run — vertical slice (0.9.4)
 
 *Working name. Rename the namespace, assembly and mod name once the real name is chosen.*
 
@@ -36,6 +36,7 @@ The run starts as a Steel Soul save, with the Knight sitting on the Dirtmouth be
 | `Safety/SafeGround.cs` | Remembers the last solid ground you stood on (away from sealed exits) for sealed-exit respawns. |
 | `Safety/ControlRestore.cs` | Hands full control back after the loop report (a dive carried out of the arena, say). |
 | `Settings.cs` | Global settings, and per-save run state: the run's seed and the current chain, so a reload mid-loop keeps the same rooms. |
+| `IsExternalInit.cs` | Lets C# 9 records (ChoiceCost) compile on .NET Framework 4.7.2. |
 | `ItemChangerSetup.cs` | Creates an ItemChanger profile for each new run with `TransitionFixes` and `NotchCostUI` (charm notch costs after their names), and starts the run on the Dirtmouth bench. |
 | `Logic/LogicExpr.cs` | Parses and evaluates the Randomizer's logic expressions, including ability counts like `LEFTDASH>1`. |
 | `Logic/LogicData.cs` | The parsed room data and logic, and which waypoints each room depends on. |
@@ -55,11 +56,15 @@ The run starts as a Steel Soul save, with the Knight sitting on the Dirtmouth be
 | `Challenges/QuitGuard.cs` | Greys out the pause menu's Quit on the right course, except on a safe spot. |
 | `Challenges/ChallengeToken.cs` | The token at a course's end; taking it clears the course. |
 | `Blessings/BlessingPane.cs` | The Blessing page in the inventory (Deity Run saves only): the deity's card, rules, favors, and the run's progress. |
-| `Blessings/BlessingRules.cs` | Putting the run's deity into effect, writing its notch costs, the Excess's damage rule and offer count, Wayward Compass. |
+| `Blessings/BlessingRules.cs` | Putting the run's deity into effect, writing its notch costs, the Excess's damage rule and two picks per offer, Wayward Compass. |
 | `Blessings/BladeFavors.cs` | The Blade's favors: parry stacks for attack speed (left) and the blood meter for damage (right), with their counters down the left of the screen. |
 | `Blessings/SageSpells.cs` | The Sage's spells arrive fully upgraded. |
-| `Blessings/SageTendrils.cs` | The Sage's void tendrils behind the Knight at full soul. |
-| `Blessings/ShellLifeblood.cs` | The Shell's Bloodbank and Bursting Blue. |
+| `Blessings/BroodMitosis.cs` | The Brood's Mitosis (the right favor): companions come in twos. |
+| `Blessings/ExcessFavors.cs` | The Excess's right favor: more damage for every notch over the limit. |
+| `Blessings/SageLightningArts.cs` | The Sage's lightning nail arts (the right favor), and the scout for the game's own lightning animations. |
+| `Run/SecretFound.cs` | "A secret is found" and the game's secret sound on first entering a side branch. |
+| `Blessings/ShellLifeblood.cs` | The Shell's Bloodbank and Bloodburst. |
+| `Blessings/ShellRiotShield.cs` | The Shell's riot shield (the right favor), and the short stun it gives. |
 | `Hud.cs` | Shared pieces for on-screen overlays, the "N enemies left" note, and telling a room's live copy from an old one when a room loads over itself. |
 | `Blessings/DeitySelectPage.cs` | The blessing menu: the sliding row of deity cards, Go Alone, and starting the run. |
 | `Hub/NpcRoster.cs` | The rescuable NPCs (Salubra, Leg Eater, the Nailsmith, Lemm, Bretta, Mato, Sheo, Oro), preloaded from their home rooms. |
@@ -78,6 +83,8 @@ The run starts as a Steel Soul save, with the Knight sitting on the Dirtmouth be
 | `Hub/Talk.cs` | Makes a figure talkable with our lines: its own npc_control when that works, otherwise a watcher that answers Up next to it. |
 | `Hub/LostNpcs.cs` | Hub stage 2: who's lost in each loop, where, and rescuing them by talking. |
 | `Safety/OffPathGuard.cs` | Turns back lifts and other door-less scene changes that would leave the loop. |
+| `Hub/SlyShop.cs` | Sly's shop in Dirtmouth: a new stock of up to three items each return from the well. |
+| `Hub/Stags.cs` | Stag stations: only the ones opened and reached in this loop, and none between loops. |
 | `Hub/SceneScout.cs` | Logs where NPC-like objects sit: always in Fungus2_23 and in any NPC home room whose figure failed to preload; in every room with `LogSceneObjects`. |
 | `Economy/EnemyGeo.cs` | Each enemy drops Geo once per loop. |
 | `Rewards/BaseGameReplacements.cs` | At run start, base-game charms, mask shards, vessel fragments, notches and Pale Ore become 100 Geo pickups. |
@@ -106,13 +113,27 @@ Global settings file (created on first launch, in the saves folder):
 | `LogSceneObjects` | `false` | For finding NPCs: logs the path of NPC-like objects in every room you enter, in any save. |
 | `ChallengesIgnoreAbilities` | `false` | For testing: Dirtmouth's challenge exits open without the abilities they need. |
 | `TestLeftFavor` | `false` | For testing: act as if the left challenge were cleared: the strength's cost floor drops to 0 (The Many: 2-notch charms cost 1; The Blade: parry stacks instead). |
-| `TestRightFavor` | `false` | For testing: act as if the right challenge were cleared. Built so far: The Blade's blood meter. |
+| `DevMode` | `false` | Also in Options > Mods > Deity Run: the challenge courses open any time between descents, as often as you like, cleared or not, with or without their abilities; a cleared course's token comes back for the next try. |
+| `TestRightFavor` | `false` | For testing: act as if the right challenge were cleared. Built so far: The Blade's blood meter, the Shell's riot shield, the Sage's lightning arts, the Brood's Mitosis, the Excess's damage per notch over. |
 | `BladeParrySpeed`, `BladeParryMaxStacks` | `0.03`, `10` | The Blade's parry stacks: attack speed per stack (0.03 = 3%), and the most stacks. (0.8.5 swapped the favors' effects; a settings file from before is brought up to date once, through `SettingsVersion`. 0.8.4's `BladeParryDamage` is no longer read.) |
 | `BladeBloodPerHit`, `BladeBloodDrain`, `BladeBloodMaxDamage` | `15`, `4`, `9` | The Blade's blood meter (out of 100): added per nail hit worth your own nail damage on a bleeding enemy at full soul (a harder hit adds more, in proportion), drained each second, and the nail damage a full meter adds (+1 per equal step of the meter). (0.8.1's `BladeBloodDrainPerSecond` is no longer read.) |
 | `JinnEggGeo` | `450` | What Jinn pays for each Rancid Egg in the market (450 is the base game's). |
 | `ShellBurstRadius`, `ShellBurstNailMultiple` | `5`, `2` | The Shell's Bursting Blue: how far each burst reaches (in units; the Knight is about 1.3 tall), and its damage in nail damages, per mask broken. |
+| `SageArtSoul` | `33` | Soul each of the Sage's lightning nail arts costs (a spell's worth). |
+| `SageArtCycloneRadius`, `SageArtCycloneDamage` | `4.5`, `15` | Cyclone Slash's lightning: the circle's radius (units) and damage. |
+| `SageArtGreatRange`, `SageArtGreatAngle`, `SageArtGreatDamage` | `6`, `35`, `25` | Great Slash's cone: reach, half-angle (degrees), damage. |
+| `SageArtDashRange`, `SageArtDashAngle`, `SageArtDashDamage` | `9`, `15`, `25` | Dash Slash's narrower, longer cone. |
+| `BroodMitosisNames` | `"Knight Hatchling, Weaverling, Grimmchild"` | The Brood's Mitosis: names (or parts of names) of the companions that come in twos. |
+| `ExcessDamagePerNotch` | `0.10` | The Excess's right favor: extra damage for each notch over the limit (0.10 = +10%). |
+| `ExcessDamageMax` | `0` | The most that favor can add (1 = +100%); 0 for no limit. |
+| `ScoutLightning` | `false` | (Off from 0.9.23; its job is done.) Logs the game's own lightning (Charged Lumaflies, Uumuu, the Baldur Shell's shield) wherever it's met, in any save, for the Sage's lightning arts. |
+| `SageArtBoltClip`, `SageArtHitClip` | `"Crack"`, `"Zap"` | The game's clips the Sage's lightning is drawn with: each bolt is the Baldur Shell's crack stretched to its target; where it strikes, a Charged Lumafly's zap (then its "… End"). |
+| `SageArtBoltThickness`, `SageArtZapScale`, `SageArtDrawnBolts` | `1`, `1`, `false` | The stretched crack's height (times its own), the zap's size, and whether the mod's own jagged line is drawn under each bolt too. |
+| `ShellShieldRecharge`, `ShellShieldStun`, `ShellShieldReach`, `ShellShieldPush` | `8`, `1.5`, `2.5`, `1.5` | The Shell's riot shield: seconds to reform after a blow, seconds foes are stunned, how far in front of it they're stunned, and how far they're bashed back (units). |
+| `ShellShieldHudLeft`, `ShellShieldHudTop` | `95`, `-255` | Where the riot shield's Dreamshield icon sits on screen, from the top-left in 1920×1080 units (the Blade's HUD spot; the two never show together). |
 | `ShellBankMax` | `0` | The most lifeblood the Shell's Bloodbank can hold; 0 for no limit. |
-| `SageTendrils` | `true` | The Sage's void tendrils at full soul (looks only). |
+| `SpellFirst` | `true` | Loop 1 opens with the Ancestral Mound (Vengeful Spirit) off the well's room's right exit, and the way on past the Elder Baldur in Crossroads_11_alt off its left exit. Loop 4 opens with Soul Master's arena (Desolate Dive) and the Sanctum's dive floors. |
+| `HornetLeadsTheWay` | `true` | Loop 1 always passes Fungus1_02, where Hornet runs off, with a cloak-locked side branch behind the exit she takes. |
 | `ExchangeMachineFee`, `ExchangeDivineFee` | `100`, `200` | Geo per trade at the market's charm exchange (2 for 1) and with Divine (1 for 1). |
 | `ExchangeMachineValue`, `ExchangeDivineValue` | `0.75`, `1` | The notch cost a trade aims for: the base-game cost of the charms given, times this. |
 | `ExchangeClassBias` | `1.5` | How much likelier your deity's own charms are to come out of a trade. |
@@ -126,7 +147,7 @@ Global settings file (created on first launch, in the saves folder):
 
 Each loop wears one area's **look and sound**: its colour grading, saturation, ambient light, the light around the Knight, its drifting particles (spores, dust, crystal glints), footstep sounds, music and ambience. Every room of the loop, branches and the guardian's room included, takes the same style; the walls and props are still each room's own. The style is drawn from the run's seed for each loop, never the same twice in a row, and named in the log as the loop starts (`Style: Greenpath`).
 
-Styles: Forgotten Crossroads, Greenpath, Fungal Wastes, City of Tears, Royal Waterways, Fog Canyon, Deepnest, Crystal Peak, Queen's Gardens, Kingdom's Edge, Ancient Basin, Resting Grounds, Howling Cliffs, The Hive. Darkness isn't copied (some areas need a lantern), and neither is the map area, so the map and area names stay true. Rain, waterfalls and the like are objects in the rooms, not settings, so they don't come along.
+Styles: Forgotten Crossroads, Greenpath, Fungal Wastes, City of Tears, Royal Waterways, Fog Canyon, Deepnest, Crystal Peak, Queen's Gardens, Kingdom's Edge, Resting Grounds, Howling Cliffs, The Hive. Ancient Basin was one until 0.9.22, when it was dropped: its music is silent, and a loop with only its ambience felt uncanny (Basin rooms still appear from loop 10, wearing another area's style). At launch the log lists what each style plays (`Loop style music: Greenpath: <music> / <ambience>; …`), so another silent one can be spotted. Darkness isn't copied (some areas need a lantern), and neither is the map area, so the map and area names stay true. Rain, waterfalls and the like are objects in the rooms, not settings, so they don't come along.
 
 
 **Rooms that change their own sound** (0.8.8): some rooms switch their music, ambience or colour as the Knight walks through them, with trigger regions, which put the room's own back over the loop's style. Under a style, those regions are switched off: components on a trigger named for music, ambience, a sound snapshot, colour or lighting, and state machines on a trigger that are there for the sound (named for it) and play music or change the sound. A battle's or boss's trigger is never touched, since it starts the fight too. The log names what was switched off (`Loop style: switched off …`) and anything else that changes the music (`… left on: …`). A room whose scene manager isn't where it's expected is looked through for one, and a room with none says so. If a room still reverts to its own style, its name in the log (`Loop style: <room> wears …` and the lines after it) is what to send.
@@ -159,10 +180,10 @@ Excluded everywhere: Deepnest_01 (collapsing floor) and the four toll rooms.
 
 | Loop | Ability |
 | --- | --- |
-| 1 | Mothwing Cloak |
+| 1 | Vengeful Spirit at the start (the Ancestral Mound), then the Mothwing Cloak |
 | 2 | One Claw half (random per run) |
 | 3 | The other Claw half |
-| 4 | Desolate Dive |
+| 4 | Desolate Dive at the start (Soul Master's arena); nothing new after it |
 | 5 | Crystal Heart or Isma's Tear (random per run) |
 | 6 | Monarch Wings |
 | 7 | The other of Crystal Heart and Isma's Tear |
@@ -171,14 +192,18 @@ Excluded everywhere: Deepnest_01 (collapsing floor) and the four toll rooms.
 | 10, 11 | None: everything is found |
 | 12 | None: the echo loop |
 
-Desolate Dive opens a few exits, through the quake floors the room logic tracks, so its loops can have locked branches. Howling Wraiths opens almost nothing (one secret wall), so its loop usually has none. Loops with no new ability have no locked branches. Lumafly Lantern could go to Sly's shop.
+Loop 1 opens the same way every run (from 0.9.15, `SpellFirst`): the well's room's right exit leads to the Ancestral Mound, where the Snail Shaman gives Vengeful Spirit as in the base game (the Sage gets Shade Soul), and its left exit leads to Crossroads_11_alt, whose Elder Baldur only a spell gets past. From Crossroads_11_alt's left exit on, the loop is generated as usual, one room shorter so its length stays the same. Neither room turns up in any other loop.
+
+Loop 4 opens the same way every run (from 0.9.16, also `SpellFirst`): the well's room's left exit leads into Soul Master's arena by its right side. Beating him gives Desolate Dive as in the base game (the Sage gets Descending Dark). Out the arena's upper left is the Sanctum room below it (Ruins1_32), whose floors only Dive breaks, and the loop is generated on from its lower right exit. The well's right exit is sealed. Soul Master is never a loop's guardian while this is on. With Dive in hand from the start, loop 4 has no new ability in the middle, so no locked branches.
+
+Until 0.9.16 the room logic counted every spell cast as impossible (the logic asks whether there's soul for it), so quake floors never opened and Dive never made a locked branch. Casting now counts as possible once the Knight has a spell. Howling Wraiths opens almost nothing (one secret wall), so its loop usually has none. Loops with no new ability have no locked branches. Lumafly Lantern could go to Sly's shop.
 
 ## Rewards and charm offers
 
 - **Base-game pickups:** at run start, every charm, mask shard, vessel fragment, charm notch and Pale Ore lying in a room becomes **100 Geo**. Shops and NPCs keep theirs (they get their own systems). Relics stay as they are.
 - **Caches** hold a choice. Picking one up scatters its options beside you. Inspecting an option shows its name with a Yes/No prompt, so you can look at each before choosing; take one and the rest fade. Leave without choosing and they're waiting when you come back. The choice is saved, so reloading can't reroll it.
 - **Charm shrine:** one per loop, at a pickup spot on the main path, offering **3 charms** from the loop's rarity tiers (Common from loop 1, Uncommon from 4, Rare from 7).
-- **Guardian's reward:** a moment after the guardian falls, one pickup appears beside you: **+1 charm notch** (odd loops and the echo, loop 12), **Grimmchild grows** (loops 2 and 4) or **Pale Ore** (loops 6, 8 and 10, for the Nailsmith once he's built), plus the **Guardian's Offer**, **3 charms, one rarity tier higher**, with at least one from that higher tier. Grimmchild levels earned before you find it apply when you do (level 2 when found, +1 for each of loops 2 and 4's guardians, so 4 by loop 4). If you leave without the pickup, or the mod misses the fall, it's waiting at the well in Dirtmouth.
+- **Guardian's reward:** a moment after the guardian falls, one pickup appears in the middle of the arena's floor (from 0.9.17; beside you if the mod can't find a floor there): **+1 charm notch** (odd loops and the echo, loop 12; the Excess only loops 1, 5, 9 and 12), **Grimmchild grows** (loops 2 and 4) or **Pale Ore** (loops 6, 8 and 10, for the Nailsmith once he's built), plus the **Guardian's Offer**, **3 charms, one rarity tier higher**, with at least one from that higher tier. Grimmchild levels earned before you find it apply when you do (level 2 when found, +1 for each of loops 2 and 4's guardians, so 4 by loop 4). If you leave without the pickup, or the mod misses the fall, it's waiting at the well in Dirtmouth.
 - **A loop's loot is that loop's** (from 0.6.9): a charm shrine or hidden cache left unopened is gone when the loop ends. A cache already opened keeps its scattered options.
 - **Spots refresh until spent** (from 0.8.7): a pickup spot whose shrine or cache was left unopened is free again, so a later loop can put a new shrine or cache there. Once a shrine or cache there is opened, or the loop's ability lay there, the spot is spent for the rest of the run. (Before 0.8.7 every spot a loop used was off limits for good; a run started earlier keeps that for the loops it already played.)
 - **No repeats:** charms you own aren't offered, and the shrine and guardian never offer the same charm in a loop.
@@ -196,10 +221,10 @@ The deity is chosen on the blessing menu (see Starting a run) and takes effect i
 | Deity | Strength | Weakness |
 | --- | --- | --- |
 | The Blade | Nail charms cost 1 less (min 1) | Spell and soul charms +1 |
-| The Sage | Spell and soul charms cost 1 less (min 1); **every spell arrives fully upgraded** (Vengeful Spirit as Shade Soul, Desolate Dive as Descending Dark, Howling Wraiths as Abyss Shriek; from 0.8.5); at full soul, void tendrils writhe out behind the Knight (looks only, from 0.8.6) | Nail charms +1 |
+| The Sage | Spell and soul charms cost 1 less (min 1); **every spell arrives fully upgraded** (Vengeful Spirit as Shade Soul, Desolate Dive as Descending Dark, Howling Wraiths as Abyss Shriek; from 0.8.5) | Nail charms +1 |
 | The Shell | Defense charms cost 1 less (min 1); **Bloodbank** (from 0.8.6): wild lifeblood you bring home is kept, topped up at every bench | Nail charms +1, nail upgrades +50% (applies once the Nailsmith exists) |
 | The Brood | Brood charms cost 1 less (min 1); starts with **Grimmchild, free** (0 notches), which brings the Grimm Troupe and Divine to Dirtmouth | Mobility charms +1 |
-| The Excess | Overcharming doesn't double damage taken | Charm offers show 2 choices instead of 3 |
+| The Excess | Overcharming doesn't double damage taken; **take 2 charms** from every shrine and guardian offer (from 0.9.23) | Guardians give **half the notches**: loops 1, 5, 9 and the echo, 4 in a run instead of 7 (loops 3, 7 and 11 give Pale Ore instead). Before 0.9.23: offers showed 2 choices instead of 3 |
 | The Many (locked) | 1-notch charms cost 0 | Charms costing 3+ cost 1 more |
 | Go Alone | — | — |
 
@@ -207,10 +232,17 @@ Every run also starts with **Wayward Compass**, free (0 notches). Costs are base
 
 **Favors** come from the challenge courses: the left course's (most deities: the strength's cost floor drops to 0) and the right course's (a signature effect). Built so far beyond the cost floors: The Blade's two and the Shell's right.
 
+**Perks on the Blessing page** (from 0.9.0): three rows between the card and the rules, each an icon with its text beside it. The first rows are the deity's innate perks, one or two (the Shell has two: Bloodbank and Bloodburst; the Sage its grown spells, the Brood its Grimmchild; the cost change where that's all there is). Then the left challenge's favor and the right's: each shows a padlock and "not yet cleared" until earned. Clearing a challenge brings the Knight home and then opens the inventory straight to this page, where the padlock swells and fades, the perk's icon pops in and its text fades up. The icons are placeholders, game charms that fit each perk (the Shell: Lifeblood Core, Thorns of Agony, Stalwart Shell, Dreamshield). Go Alone has no perks. The rules on the right no longer repeat the favors. The card is smaller from 0.9.1 (400 px tall, was 560), leaving more room for the run's progress under it.
+
 - **The Blade, left: parry stacks** (from 0.8.0; speed from 0.8.5). Each parry (your nail clashing with an enemy's) makes nail attacks **3% faster**, up to **10 stacks** (+30%). Taking damage keeps them; healing with **Focus** or resting at a **bench** clears them, and so does quitting. The bonus adds to Quick Slash's (it doesn't multiply it), and the swing's animation and the slash effect play faster by the same amount; swings mashed back to back are timed and logged every 10. Shown as "+12% speed" under the nail's damage. (0.8.0–0.8.4: each stack added nail damage; the speed was the blood meter's.) Replaces the Blade's cost floor: nail charms still cost at least 1.
 - **The Blade, right: blood meter** (from 0.8.0; damage from 0.8.5). While your soul is full (reserve vessels too), each nail hit that lands on an enemy that **bleeds** (the game's orange or pale hit effects; not armoured enemies' sparks) adds blood to a meter of 100: 15 for a hit worth your own nail damage, more for a harder one in proportion (Fury, Strength, nail arts; not the meter's own bonus, so a full meter doesn't refill itself faster), so extra damage never means less blood (a killing blow counts in full), which drains 4 a second. **The fuller the meter, the harder the nail hits: +1 nail damage for each ninth, +9 when full.** Shown under the top-left panel as the Knight's nail standing upright (the inventory's picture, at its current upgrade) with "5 + 4" beside it: the nail's own damage in white, the blood bonus in a colour that runs from white through gold and orange to red at +9; the line grows with the bonus, swells as it steps up and glows at the top. Below it, a vertical glass that fills from the bottom, marked at each step of the bonus (longer every third). (0.8.0–0.8.4: +15% attack speed at 75, +30% above 90.) Whether an enemy bleeds comes from its hit-effect component, by class name: `InfectedEnemyEffects` (husks, sentries, flies) and the `EnemyHitEffects…` infected and uninfected kinds bleed; armoured, shade and ghost ones don't. Each enemy's is logged once.
 - **The Shell's Bloodbank** (its own, from 0.8.6). Lifeblood picked up in the wild during a loop (cocoons, mostly) that's still on the Knight when they come home is added to a bank, kept for the run. Every bench sit tops the Knight's lifeblood up to what the charms give (Lifeblood Heart 2, Lifeblood Core 4, Joni's Blessing) plus the bank, like a charm-free Lifeblood Core that grows each loop you bring masks home. Hits take wild masks first, so only the ones that survive the trip count. Wild masks also survive a bench in the middle of a loop (the game would wipe them), but are only banked once home. The masks are added the way a cocoon adds them (the HUD's own "ADD BLUE HEALTH"); if the HUD doesn't take them, the log says so and they're set directly.
-- **The Shell, right: Bursting Blue** (from 0.8.6). Each lifeblood mask that breaks bursts in a pale blue ring, hurting every enemy within 5 units for twice your nail damage (as a spell hit). Two masks at once, twice the damage. A big blue porcupine. Replaces "the first hit in each room deals no damage", which was never built.
+- **The Shell's Bloodburst** (its own from 0.9.1; the right favor "Bursting Blue" in 0.8.6–0.9.0). Each lifeblood mask that breaks bursts in a pale blue ring, hurting every enemy within 5 units for twice your nail damage (as a spell hit). Two masks at once, twice the damage. A big blue porcupine. 
+- **The Sage, right: lightning nail arts** (from 0.9.18; it replaced 0.9.14's chain lightning off Vengeful Spirit). As a nail art starts, if you have 33 soul it's spent and the art casts lightning: **Cyclone Slash** strikes every enemy within 4.5 units around you (wider than the spin), **Great Slash** a cone in front (6 units, 35° either side), **Dash Slash** a narrower, longer cone (9 units, 15°). 15, 25 and 25 damage, as spell damage; not through walls. Without the soul, the art is just the art. An art is seen starting when its attack object on the Knight turns on (logged at the first room). The look is the game's own (from 0.9.20): each bolt is the Baldur Shell's crack (from the charm's shield on the Knight) stretched from you to where it lands; where it strikes an enemy, a Charged Lumafly's zap plays with a burst of its electric particles, and its zap sound. The lumafly is preloaded from Uumuu's room. If any of it can't be found, drawn bolts and flashes stand in (logged). 
+- **The Brood, right: Mitosis** (from 0.9.21). Double the hatchlings, double the fun: every companion a charm brings comes in twos. Each Glowing Womb hatchling, each Weaversong weaverling and Grimmchild gets a twin the moment it appears, a copy that behaves just as it does. A hatchling's twin costs no soul and lives and bursts on its own; a weaverling's or Grimmchild's twin follows its original about and goes when it goes (charm taken off). Companions are recognised by name (logged once each: `Brood: Mitosis twins …`); anything hatchling-, weaver- or Grimm-like left alone is logged too, in case the game names one differently.
+- **The Shell, right: riot shield** (from 0.9.4). **Hold Dream Nail** (Y on a pad; not together with Up, which is the Dream Gate return) to brace: the Knight stands still in the Focus pose and the shield assembles from its petals in front of them at arm's length; letting go, it scatters again. It isn't worn otherwise (from 0.9.9). Anything that would hurt the Knight touching the braced shield (an enemy or a projectile), or a blow from in front that gets through, is taken by the shield, not the Knight: it strikes (the Dreamshield's own attack animation and sound), every enemy just in front of it (within 2.5 units) is bashed back 1.5 units (stopping short of walls) and stunned for a second and a half on a single frame (an opening to strike back; while held they're harmless, attack and all), and the shield breaks away like the Dreamshield and is ready again 8 seconds later. Until it's back, there's nothing to brace behind. Its readiness shows under the soul vessel as the Dreamshield charm's icon: bright when ready, dimmed with the seconds left while it recharges, with a swell and the Dreamshield's reform sound when it's back. Braced, it's drawn in front of the Knight but behind foreground scenery, with a warm glow behind it that breathes with the Focus pose and flares on a blow, and streaks of light blowing back off it past the Knight (from 0.9.12). Blows from behind and hazards (spikes, acid) aren't blocked. The look is the game's own Dreamshield, copied from the spawner the Knight carries, with its own behaviour taken out; if it can't be found, the Dreamshield charm's picture stands in (logged). If the Knight has the Dream Nail, holding the button may also start charging it.
+- **The Excess: more charms than you can wear** (from 0.9.23). Every charm shrine and Guardian's Offer shows its usual 3 charms, and the Excess takes **two**: the first leaves the others standing (`Chose … (1 of 2; the rest stay)`), the second makes the last fade. Guardians give only 4 notches in a run, so the bag always outgrows the notches, and overcharming (free of its double damage) is how you get by. Wear your dearest charm last: with one notch free, Kingsoul takes you 4 over. Hidden caches (mask shard or vessel fragment) are still one pick.
+- **The Excess, right: excess pays** (from 0.9.23; was a flat +25% while overcharmed, never built). **+10% damage for every notch you're over the limit**, on everything the Knight hits: nail, nail arts, spells, Grubberfly's beams, Sharp Shadow, and what charms send out (hatchlings, weaverlings, Grimmchild's fireballs, Spore Shroom's and Defender's Crest's clouds, the Dreamshield). 4 over is +40%. Logged when the amount changes (`Excess: 3 notches over the limit, +30% damage`).
 - **The Brood's Grimm fight:** only the Brood can enter Grimm's tent. Starting with Grimmchild leaves Troupe Master Grimm ready to fight from the start; beating him raises Grimmchild to level 3 early. Any other deity that takes Grimmchild from an offer brings the Troupe too, but the tent flap is tied shut.
 
 ## The Dirtmouth hub (in progress)
@@ -221,7 +253,7 @@ Built in stages, each tested before the next:
 2. **Rescues in rooms** (done): one NPC is lost per loop, in the order shuffled from the run's seed (eight NPCs, eight loops). They stand a few units inside the side door of a main-path room past the loop's first third, facing it. Talking to them (their own Listen prompt) plays a few lines in the dialogue box; they fade away and are in Dirtmouth from then on. Rescuing Bretta in her own base-game room, if it turns up in a loop, counts too. The Blessing page lists who's been sent home, and says when someone is lost in the current descent.
 3. **The market** (built): Jiji's door in Dirtmouth (unlocked in a Deity Run) leads to the City of Tears plaza, Ruins2_04, full of its usual enemies. Once every one is dead, the plaza is the market for good: its enemies stay gone, and each rescued vendor trades from their own base-game room behind one of its doors, so their real shops and upgrades work as built. A vendor's door stays shut until they're rescued; until the plaza is cleared, rescued vendors wait on Dirtmouth's street.
 
-   While clearing, the last three enemies are counted at the top right of the screen ("3 enemies left", then 2, then 1); the count goes when the plaza falls quiet or you leave. The "plaza falls quiet" message waits for the last death to play out and the Knight to be standing still on the ground; if it's missed anyway, the next arrival in the plaza says it.
+   While clearing, the last three enemies are counted at the top right of the screen ("3 enemies left", then 2, then 1); the count goes when the plaza falls quiet or you leave. The "plaza falls quiet" message waits for the last death to play out and the Knight to be standing still on the ground; if it's missed anyway, the next arrival in the plaza says it. Enemies whose bodies vanish when they die count as killed (before 0.9.17 one of them stopped the count, so the plaza only opened on the next visit).
 
    Enemies killed while clearing stay dead (by name, in the save), so leaving, reloading or saving and quitting halfway doesn't bring them back to farm. Some doors open by their own scripts (the Pleasure House door, and Jiji's door, which Steel Soul points at Jinn's room), so every trip out of Dirtmouth and the plaza is checked as it starts: Jiji's door goes to the plaza, an open vendor door to their room, and a shut one back into the plaza at that door with a short message. In the market, as in loops, a sealed exit puts you back on the last ground you stood on.
 
@@ -277,6 +309,12 @@ Options > Mods > Deity Run, from the title screen or the pause menu. The menu ha
 | Grant favors | Dev mode only, on the loaded save: Left, Right or Both favors, as if the course were cleared. "Reset challenge rewards" takes them back. |
 | Give course abilities | Dev mode only, on the loaded save: Mothwing Cloak, Mantis Claw (both halves), Crystal Heart, Monarch Wings. Later loops are generated with them. |
 
+## Secrets and Hornet's lead (0.9.0)
+
+- **A secret is found**: the first time in a loop the Knight steps into a side branch's first room, the game's own secret sound plays (`secret_discovered_temp`, the one a hidden area makes) and "A secret is found" rises in the middle of the screen and fades. Once per branch per loop. The sound is the game's clip, found among the loaded ones the first time a room has it; until then the notice shows without it (logged).
+- **Hornet leads the way**: loop 1 always passes Fungus1_02, where Hornet is first seen, before the loop's ability (the Mothwing Cloak), and the exit she runs off through (left1, which needs the cloak there) hides a side branch. The first lesson that side exits are worth coming back to. If twelve tries can't fit it, the loop is made without it (logged); `HornetLeadsTheWay` turns it off. It's skipped (logged) when the cloak isn't loop 1's new ability, or the Knight already has claw or wings (dev mode), since left1 wouldn't be locked.
+- **Hornet in the rest of Greenpath**: she waits in several Greenpath rooms and runs off when the Knight comes in. Everywhere in Greenpath but Fungus1_02 (and the guardians' rooms, where her fight is), she's already gone: her appearance is switched off as the room loads and marked done in the save.
+
 ## Loop report
 
 Back in Dirtmouth after a guardian falls, once the Knight lands: **LOOP N CLEARED**, a letter grade and score, and the loop's numbers (all for that loop only):
@@ -329,12 +367,14 @@ Loop 12's echo guardians aren't built yet; it draws from tier IV. Each tier has 
 
 - **Sealed exits are hazard respawns.** Walls caused a softlock: the room logic assumes every exit leads somewhere, so an area you can only drop into may have a sealed exit as its only way out. If a hazard respawn ever puts you back somewhere stuck, the Dream Gate return gets you out. Visible rubble on side and top exits could come later.
 - **The Dream Gate return has no visual effect yet** while you hold the buttons.
+- **Conversations start where the Knight stands** (from 0.9.0): figures no longer walk the Knight to them first (that walk once went off a ledge during a Nailmaster's rescue). The Knight still turns to face them.
 - **Cache options appear beside where you opened it**, kept away from nearby walls. In a tight spot they may bunch up; report any you can't reach.
 - **Relics have nowhere to sell** until Lemm is rescued and the market is open.
-- **Lost Lemm stands behind his counter;** his fountain pose (whole, no counter) isn't found yet. The scout logs Ruins1_27 when a loop passes through it.
+- **Lost Lemm should now use his fountain pose** (whole, no counter): the scout found him in Ruins1_27 as `Antique Dealer Outside` (0.9.7, untested). If that preload fails, he falls back to standing behind his counter, and the log says so.
 - **Abandoning a loop after picking up its ability** keeps the ability; the replay then has no new ability.
+- **Saving and quitting mid-loop** wakes the Knight on Dirtmouth's bench (the loop is abandoned and replays), unless they rested at a bench in the loop. From 0.9.17 this also holds after fights where the game sets its own respawn spot (Soul Master's arena).
 - **Defeat detection for dead-end and open-room guardians rests on flag and object names written from memory.** Fight-gated arenas don't need it to let you leave.
-- **Some arenas still drop their base-game items:** Soul Master drops Desolate Dive. He's tier III (loops 7–9) and Dive comes in loop 4, so in a normal run you already have it.
+- **Some arenas still drop their base-game items:** Soul Master drops Desolate Dive. With `SpellFirst` on he opens loop 4 for exactly that; with it off he's a tier III guardian (loops 7–9), and you already have Dive from loop 4.
 - **The Brood's Grimmchild leaves Grimm wanting a fight:** ItemChanger's Grimmchild counts the first flames as collected, so Troupe Master Grimm can be fought in his tent at any time, which raises Grimmchild to level 3 outside the guardian rewards.
 - **Nothing ends the run after loop 12 yet:** the well keeps generating loops.
 - **Base-game Geo from bosses stays,** including False Knight's chest. Part of economy calibration.
@@ -344,8 +384,8 @@ Loop 12's echo guardians aren't built yet; it draws from tier IV. Each tier has 
 ## Next milestones
 
 1. **Dirtmouth hub**: in progress, see The Dirtmouth hub.
-2. **Spells as loop rewards** (Vengeful Spirit guaranteed in loop 1). Desolate Dive (loop 4) and Howling Wraiths (loop 8) are already loop abilities; the Sage gets every spell fully upgraded.
-3. **Challenges and favors**: course mechanics built (0.7.0) with a test pair; still to come: the hand-built course for each deity and side, diegetic safe-spot markers, the other deities' right favors (the Blade's and the Shell's are built), and the Excess's second overcharm.
+2. **Spells as loop rewards**: done. Vengeful Spirit opens loop 1 (0.9.15), Desolate Dive opens loop 4 (0.9.16), Howling Wraiths is loop 8's ability, and the Sage gets every spell fully upgraded.
+3. **Challenges and favors**: course mechanics built (0.7.0) with a test pair; still to come: the hand-built course for each deity and side, diegetic safe-spot markers, the other deities' right favors (the Blade's, the Shell's, the Sage's, the Brood's and the Excess's are built), and the Excess's second overcharm (its left favor).
 4. **Economy calibration** once a few more runs are logged.
 5. **The Stag ride home**.
 6. **Art pass**: deity portraits for the cards, and a more visual run-progress section on the Blessing page (kept as plain text for now).

@@ -299,14 +299,29 @@ namespace DeityRun.Hub
                 if (hero != null && hero.cState.transitioning) yield break;   // leaving: unloading isn't killing
                 foreach (HealthManager h in Enemies(Plaza))
                     if (!fallen.Contains(h.name) && !alive.ContainsKey(h.name)) alive[h.name] = h;   // a late arrival
-                foreach (string name in alive.Keys.ToList())
+                // Some enemies' bodies are destroyed when they die (0.9.17: the watcher took a destroyed
+                // one for the room unloading and stopped, so the plaza only opened on the next visit).
+                // The room unloading destroys every one of them at once; a death destroys one.
+                List<string> names = alive.Keys.ToList();
+                int gone = names.Count(n => alive[n] == null);
+                if (gone > 0 && gone == names.Count && names.Count > 1) yield break;   // the room went, not them
+                if (gone > 0)
+                {
+                    // One more frame, in case it's the room going after all (a quit with one left).
+                    yield return null;
+                    hero = HeroController.instance;
+                    if (visit != plazaVisit || GameManager.instance == null || GameManager.instance.sceneName != Plaza
+                        || UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != Plaza
+                        || hero == null || hero.cState.transitioning) yield break;
+                }
+                foreach (string name in names)
                 {
                     HealthManager h = alive[name];
-                    if (h == null) yield break;   // gone with the scene, not killed: this visit is over
-                    if (h.isDead || !h.gameObject.activeInHierarchy)
+                    if (h == null || h.isDead || !h.gameObject.activeInHierarchy)
                     {
                         alive.Remove(name);
                         if (!fallen.Contains(name)) fallen.Add(name);
+                        if (h == null) DeityRunMod.Instance.Log($"Market: {name} fell (its body was removed)");
                     }
                 }
                 if (alive.Count == 0)

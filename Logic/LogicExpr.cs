@@ -121,7 +121,12 @@ namespace DeityRun.Logic
                     return false;
             }
 
-            // State checks ($...), location references (*...) and bench-warp terms (.../):
+            // Casting a spell: the logic's soul bookkeeping asks whether there's soul for it, and the
+            // Knight can always fill up on nearby enemies first (0.9.16). Without this, every quake
+            // floor needed something the mod never granted, and Desolate Dive opened nothing.
+            if (name.StartsWith("$CASTSPELL")) return ctx.Count("SPELLS") > 0;
+
+            // Other state checks ($...), location references (*...) and bench-warp terms (.../):
             // be conservative and treat them as unavailable.
             if (name[0] == '$' || name[0] == '*' || name[name.Length - 1] == '/') return false;
 

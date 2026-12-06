@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -47,6 +48,65 @@ namespace DeityRun
             if (gm.gameState != GlobalEnums.GameState.PLAYING) return false;
             if (inventoryOpen != null && PlayerData.instance != null && (bool)inventoryOpen.GetValue(PlayerData.instance)) return false;
             return true;
+        }
+
+        // The game's screen fader(s): found once by name under GameCameras, so overlays can dim with
+        // the rest of the screen when a room fades out and in (0.9.11).
+        private static List<Renderer> faders;
+        private static GameCameras fadersOf;
+
+        /// <summary>How dark the game's screen fade is right now: 0 clear, 1 black.</summary>
+        public static float ScreenFade()
+        {
+            GameCameras gc = GameCameras.instance;
+            if (gc == null) return 0f;
+            if (faders == null || fadersOf != gc)
+            {
+                fadersOf = gc;
+                faders = gc.GetComponentsInChildren<Renderer>(true)
+                    .Where(r => { string n = r.name.ToLower(); return n.Contains("fader") || n.Contains("blanker"); })
+                    .ToList();
+                DeityRunMod.Instance.Log($"HUD: screen faders under GameCameras: {(faders.Count > 0 ? string.Join(", ", faders.Select(r => r.name)) : "none")}");
+            }
+            // While the Knight is free to move the screen isn't black: anything that reads fully dark
+            // then isn't a screen fade (or is hidden some other way), so it's left out from then on.
+            HeroController hero = HeroController.instance;
+            bool clearNow = hero != null && hero.acceptingInput && !hero.cState.transitioning;
+            float dark = 0f;
+            for (int i = faders.Count - 1; i >= 0; i--)
+            {
+                Renderer r = faders[i];
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                float a = 0f;
+                if (r is SpriteRenderer sr) a = sr.color.a;
+                else
+                {
+                    var tk = r.GetComponent<tk2dBaseSprite>();
+                    if (tk != null) a = tk.color.a;
+                }
+                if (clearNow && a >= 0.99f)
+                {
+                    DeityRunMod.Instance.Log($"HUD: {r.name} reads dark while the Knight can move; not a screen fade, left out");
+                    faders.RemoveAt(i);
+                    continue;
+                }
+                dark = Mathf.Max(dark, a);
+            }
+            return Mathf.Clamp01(dark);
+        }
+
+        /// <summary>
+        /// How visible an overlay should be: hidden off play (paused, inventory, menus), dimmed with the
+        /// screen fade, and faded out while the Knight walks through a door, eased toward over time.
+        /// </summary>
+        public static float Visibility(float current, bool wanted)
+        {
+            HeroController hero = HeroController.instance;
+            bool transitioning = hero != null && hero.cState.transitioning;
+            float target = wanted && Playing() && !transitioning ? 1f - ScreenFade() : 0f;
+            // Fading out quickly and in a little slower, like the room itself.
+            float speed = target < current ? 6f : 3f;
+            return Mathf.MoveTowards(current, target, Time.unscaledDeltaTime * speed);
         }
 
         /// <summary>A screen-space canvas laid out for 1920x1080, kept across rooms.</summary>

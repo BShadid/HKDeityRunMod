@@ -492,7 +492,7 @@ namespace DeityRun.Blessings
             }
             bool blood = BladeFavors.BloodActive;
             int stacks = BladeFavors.ParryActive ? BladeFavors.Stacks : 0;
-            group.alpha = (blood || stacks > 0) && Hud.Playing() ? 1f : 0f;
+            group.alpha = Hud.Visibility(group.alpha, blood || stacks > 0);
             if (group.alpha == 0f) return;
 
             UpdateNail(blood, stacks);

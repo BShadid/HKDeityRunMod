@@ -13,7 +13,7 @@ namespace DeityRun.Guardians
 {
     /// <summary>
     /// A fallen guardian leaves one pickup, together with the guardian's offer (3 charms, one tier
-    /// up; see Caches): +1 charm notch (odd loops and the echo), a Grimmchild level (loops 2 and 4,
+    /// up; see Caches): +1 charm notch (odd loops and the echo; the Excess only loops 1, 5, 9 and the echo), a Grimmchild level (loops 2 and 4,
     /// which take it from level 2 to its highest, 4), or Pale Ore (the other even loops: 6, 8, 10).
     ///
     /// It appears in the arena a moment after the guardian falls. If the Knight leaves without it,
@@ -25,8 +25,17 @@ namespace DeityRun.Guardians
         private const float SettleSeconds = 2.5f;     // let the death animation and Geo burst finish
         private const float MaxGroundWait = 8f;
 
-        public static bool GivesNotch(int loop) => loop % 2 == 1 || loop == Generation.LoopPlans.RunLoops;
-        public static bool GivesGrowth(int loop) => !GivesNotch(loop) && loop <= 4;
+        /// <summary>The usual schedule: odd loops and the echo (7 in a run).</summary>
+        public static bool NormallyGivesNotch(int loop) => loop % 2 == 1 || loop == Generation.LoopPlans.RunLoops;
+
+        /// <summary>
+        /// The Excess gets half (0.9.23): loops 1, 5 and 9 and the echo, 4 in a run. Its other odd
+        /// loops (3, 7, 11) give Pale Ore instead.
+        /// </summary>
+        public static bool GivesNotch(int loop) => Blessings.BlessingRules.Current?.Id == "Excess"
+            ? loop % 4 == 1 || loop == Generation.LoopPlans.RunLoops
+            : NormallyGivesNotch(loop);
+        public static bool GivesGrowth(int loop) => !NormallyGivesNotch(loop) && loop <= 4;
 
         /// <summary>The headline reward, as the log names it.</summary>
         public static string RewardName(int loop) =>
@@ -92,13 +101,16 @@ namespace DeityRun.Guardians
         {
             LocalSettings ls = DeityRunMod.LS;
             Vector3 at = HeroController.instance.transform.position;
+            // In the arena, a fixed spot in the middle of its floor (0.9.17): beside the Knight, the
+            // offer's charms could land in awkward places. At home, beside the Knight as before.
+            if (scene == LoopChain.GuardianScene) at = ArenaCenter(at);
 
             var items = new List<AbstractItem>();
             if (GivesNotch(loop)) items.Add(Finder.GetItem(ItemNames.Charm_Notch));
             else if (GivesGrowth(loop)) items.Add(GrimmchildGrowthItem.Make());
             else items.Add(Finder.GetItem(ItemNames.Pale_Ore));
             if (ls.GuardianOfferByLoop.TryGetValue(loop, out List<string> offer) && offer.Count > 0)
-                items.Add(CacheItem.Make($"L{loop}G", "Guardian's Offer", new List<string>(offer)));
+                items.Add(CacheItem.Make($"L{loop}G", "Guardian's Offer", new List<string>(offer), Blessings.BlessingRules.OfferPicks));
 
             var location = new CoordinateLocation
             {
@@ -147,6 +159,60 @@ namespace DeityRun.Guardians
             float leftRoom = left.collider != null ? left.distance : 6f;
             float x = rightRoom >= leftRoom ? hero.x + Mathf.Min(dx, rightRoom - 0.8f) : hero.x - Mathf.Min(dx, leftRoom - 0.8f);
             Place(placement, items, new Vector3(x, hero.y, hero.z));
+        }
+
+        private const int Terrain = 1 << 8;
+
+        /// <summary>
+        /// The middle of the arena's floor, at the Knight's level. The arena is the camera's lock area
+        /// the Knight stands in (bosses keep the camera inside theirs), the smallest if several; failing
+        /// that, the span of floor between the walls either side of the Knight. The spot must have
+        /// floor under it near the Knight's own floor, or the reward stays beside the Knight.
+        /// </summary>
+        private static Vector3 ArenaCenter(Vector3 hero)
+        {
+            float centerX = hero.x;
+            string how = "beside the Knight";
+            Bounds? arena = null;
+            foreach (CameraLockArea area in Object.FindObjectsOfType<CameraLockArea>())
+            {
+                Collider2D c = area.GetComponent<Collider2D>();
+                if (c == null) continue;
+                Bounds b = c.bounds;
+                if (b.min.x > hero.x || b.max.x < hero.x || b.min.y > hero.y || b.max.y < hero.y) continue;
+                if (arena == null || b.size.x * b.size.y < arena.Value.size.x * arena.Value.size.y) arena = b;
+            }
+            if (arena != null)
+            {
+                centerX = arena.Value.center.x;
+                how = $"the camera's lock area ({arena.Value.min.x:0.0} to {arena.Value.max.x:0.0})";
+            }
+            else
+            {
+                Vector2 waist = new Vector2(hero.x, hero.y);
+                RaycastHit2D right = Physics2D.Raycast(waist, Vector2.right, 40f, Terrain);
+                RaycastHit2D left = Physics2D.Raycast(waist, Vector2.left, 40f, Terrain);
+                if (right.collider != null && left.collider != null)
+                {
+                    centerX = (right.point.x + left.point.x) / 2f;
+                    how = $"the floor between the walls ({left.point.x:0.0} to {right.point.x:0.0})";
+                }
+            }
+
+            // Stand it on the floor at the same height above it as the Knight stands.
+            RaycastHit2D heroFloor = Physics2D.Raycast(hero, Vector2.down, 6f, Terrain);
+            float above = heroFloor.collider != null ? hero.y - heroFloor.point.y : 0.5f;
+            Vector2 from = new Vector2(centerX, hero.y + 1.5f);
+            RaycastHit2D floor = Physics2D.OverlapPoint(from, Terrain) == null
+                ? Physics2D.Raycast(from, Vector2.down, 8f, Terrain) : default;
+            float heroFloorY = heroFloor.collider != null ? heroFloor.point.y : hero.y - above;
+            if (floor.collider == null || Mathf.Abs(floor.point.y - heroFloorY) > 4f)
+            {
+                DeityRunMod.Instance.Log($"Guardian reward: no floor at the middle of the arena (x {centerX:0.0}, from {how}); placed beside the Knight");
+                return hero;
+            }
+            DeityRunMod.Instance.Log($"Guardian reward: placed at the middle of the arena, x {centerX:0.0} (from {how}); the Knight was at x {hero.x:0.0}");
+            return new Vector3(centerX, floor.point.y + above, hero.z);
         }
 
         private static void Place(AbstractPlacement p, IEnumerable<AbstractItem> items, Vector3 at)

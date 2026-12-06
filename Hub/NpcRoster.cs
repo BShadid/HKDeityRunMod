@@ -37,10 +37,10 @@ namespace DeityRun.Hub
             new Npc { Id = "LegEater", Name = "Leg Eater", Scene = "Fungus2_26", Paths = new[] { "Leg Eater" }, SpotX = -15f, FaceRight = true },
             new Npc { Id = "Nailsmith", Name = "The Nailsmith", Scene = "Room_nailsmith", Paths = new[] { "Nailsmith" }, SpotX = -20f, FaceRight = true },
             // Lost Lemm: the Lemm who stands at the City's fountain (Ruins1_27) after a Dreamer falls,
-            // whole and without his counter. His object's name isn't known yet: these are guesses,
-            // and the room's NPC root is searched for anything named like him (0.8.7).
+            // whole and without his counter. The scout's visit (0.9.6) named him "Antique Dealer Outside",
+            // at the room's root; _NPCs is still searched for anything named like him as a fallback.
             new Npc { Id = "Lemm", Name = "Lemm", Scene = "Ruins1_05b", Paths = new[] { "Relic Dealer" }, Props = new[] { "antique_shop/antique_r_0006_a", "antique_shop/antique_r_0007_a" }, SpotX = -26.5f, FaceRight = true,
-                LostScene = "Ruins1_27", LostPaths = new[] { "Relic Dealer", "Lemm", "Fountain Lemm", "Relic Dealer Fountain", "_NPCs" }, LostHint = "relic|lemm|dealer" },
+                LostScene = "Ruins1_27", LostPaths = new[] { "Antique Dealer Outside", "_NPCs" }, LostHint = "relic|lemm|dealer" },
             new Npc { Id = "Mato", Name = "Mato", Scene = "Room_nailmaster", Paths = new[] { "NM Mato NPC" }, SpotX = -33f, FaceRight = true },
             new Npc { Id = "Sheo", Name = "Sheo", Scene = "Room_nailmaster_02", Paths = new[] { "NM Parent/Painting/NM Sheo NPC" }, SpotX = -39f, FaceRight = true },
             new Npc { Id = "Oro", Name = "Oro", Scene = "Room_nailmaster_03", Paths = new[] { "NM Oro NPC" }, SpotX = -45f, FaceRight = true },

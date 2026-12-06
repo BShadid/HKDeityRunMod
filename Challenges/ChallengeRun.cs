@@ -327,6 +327,7 @@ namespace DeityRun.Challenges
             ChallengeCourse c = Current;
             string how = ending ?? "gave up";
             End(how);
+            if (how == "clear" && LS.Deity != "Alone") Blessings.BlessingPane.ShowUnlock(c.Side);
             if (how == "fail")
                 SayWhenSettled(c.OncePerLoop && !DeityRunMod.GS.DevMode
                     ? "You come to in Dirtmouth, aching. The course spat you out.<br>It opens again after your next descent."

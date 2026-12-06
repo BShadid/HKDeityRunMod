@@ -63,6 +63,7 @@ namespace DeityRun.Rewards
             }
 
             ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
+            if (cache.picks > 1) DeityRunMod.LS.CachePicks[cache.cacheId] = cache.picks;
 
             // Spawn this visit's pickups now; ItemChanger handles later visits.
             for (int i = 0; i < placements.Count; i++)
@@ -74,7 +75,8 @@ namespace DeityRun.Rewards
                 shiny.SetActive(true);
             }
 
-            DeityRunMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}");
+            DeityRunMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}" +
+                (cache.picks > 1 ? $" (take {cache.picks})" : ""));
         }
 
         /// <summary>
@@ -123,16 +125,30 @@ namespace DeityRun.Rewards
             return limit;
         }
 
-        /// <summary>When an option is taken, the cache's other options dissolve.</summary>
+        /// <summary>
+        /// When an option is taken, the cache's other options dissolve. A cache that lets more than
+        /// one be taken (the Excess's charm offers) waits until that many are: options only ever
+        /// become obtained by being taken until then, so counting them counts the picks.
+        /// </summary>
         private static void OnAfterGive(ReadOnlyGiveEventArgs args)
         {
             string taken = args.Placement?.Name;
             if (taken == null || !taken.StartsWith(Prefix)) return;
 
             string groupPrefix = taken.Substring(0, taken.LastIndexOf('_') + 1);   // DeityRun_Choice_<id>_
-            foreach (AbstractPlacement other in Ref.Settings.GetPlacements().Where(p => p.Name.StartsWith(groupPrefix)).ToList())
+            string cacheId = groupPrefix.TrimEnd('_').Substring(Prefix.Length);
+            List<AbstractPlacement> group = Ref.Settings.GetPlacements().Where(p => p.Name.StartsWith(groupPrefix)).ToList();
+            int picks = DeityRunMod.LS != null && DeityRunMod.LS.CachePicks.TryGetValue(cacheId, out int n) ? n : 1;
+            int chosen = group.Count(p => p.Items.Count > 0 && p.Items.All(i => i.IsObtained()));
+            if (chosen < picks && chosen < group.Count)
+            {
+                DeityRunMod.Instance.Log($"Chose {args.Item?.name} from {cacheId} ({chosen} of {picks}; the rest stay)");
+                return;
+            }
+            foreach (AbstractPlacement other in group)
             {
                 if (other.Name == taken) continue;
+                if (other.Items.All(i => i.IsObtained())) continue;   // an earlier pick: already taken
                 foreach (AbstractItem item in other.Items)
                 {
                     if (!item.IsObtained()) item.SetObtained();
@@ -143,7 +159,7 @@ namespace DeityRun.Rewards
                 GameObject priced = GameObject.Find(ShinyUtility.GetShinyPrefix(other));
                 if (priced != null) Object.Destroy(priced);
             }
-            DeityRunMod.Instance.Log($"Chose {args.Item?.name} from {groupPrefix.TrimEnd('_').Substring(Prefix.Length)}");
+            DeityRunMod.Instance.Log($"Chose {args.Item?.name} from {cacheId}" + (picks > 1 ? $" ({chosen} of {picks}; the rest fade)" : ""));
         }
     }
 }

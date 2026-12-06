@@ -131,8 +131,14 @@ namespace DeityRun.Blessings
             DeityRunMod.Instance.Log($"  Notch costs changed (charm:base->now): {string.Join(" ", changed)}");
         }
 
-        /// <summary>The number of choices a charm offer shows. The Excess's weakness: 2 instead of 3.</summary>
-        public static int OfferCount(int normal) => Current?.Id == "Excess" ? normal - 1 : normal;
+        /// <summary>
+        /// The number of choices a charm offer shows: always the usual (the Excess showed one fewer
+        /// before 0.9.23).
+        /// </summary>
+        public static int OfferCount(int normal) => normal;
+
+        /// <summary>How many charms can be taken from a shrine or guardian offer: the Excess takes 2 (0.9.23).</summary>
+        public static int OfferPicks => Current?.Id == "Excess" ? 2 : 1;
 
         /// <summary>The Shell's second weakness, for the Nailsmith once he's rescued: nail upgrades cost +50%.</summary>
         public static float NailUpgradeCostMultiplier => Current?.Id == "Shell" ? 1.5f : 1f;

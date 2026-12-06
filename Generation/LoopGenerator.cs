@@ -26,6 +26,8 @@ namespace DeityRun.Generation
     {
         public List<ChainLink> MainPath = new List<ChainLink>();
         public List<Branch> Branches = new List<Branch>();
+        /// <summary>Rooms off the main path that aren't locked branches: loop 1's Ancestral Mound. Null in older saves.</summary>
+        public List<ChainLink> SideRooms = new List<ChainLink>();
         public string AbilityItem;        // ItemChanger item name, or null for a loop with no new ability
         public string AbilityLocation;
         public int AbilityRoom;           // main-path room holding the ability, from 1
@@ -40,7 +42,8 @@ namespace DeityRun.Generation
         public string GuardianExit;       // same as GuardianEntry for a dead end or open room
 
         /// <summary>Every link the rewiring needs: main path and branches.</summary>
-        public List<ChainLink> AllLinks() => MainPath.Concat(Branches.SelectMany(b => b.Links)).ToList();
+        public List<ChainLink> AllLinks() =>
+            MainPath.Concat(Branches.SelectMany(b => b.Links)).Concat(SideRooms ?? new List<ChainLink>()).ToList();
     }
 
     /// <summary>What a loop is built from. LoopPlans.For(loop) gives the plan for each loop.</summary>
@@ -54,6 +57,24 @@ namespace DeityRun.Generation
         public string StartGate = "top1";
         public string GuardianScene = "Crossroads_10";
         public string GuardianEntry = "right1";
+
+        /// <summary>
+        /// A room the main path must pass through before the ability's room, with a locked branch
+        /// behind this exit of it (loop 1: Fungus1_02, where Hornet runs off through left1, which
+        /// needs the Mothwing Cloak). Null for none.
+        /// </summary>
+        public string RequiredScene;
+        public string RequiredLock;
+
+        /// <summary>
+        /// Fixed links ahead of the generated rooms (loop 1: the well's room's left exit into
+        /// Crossroads_11_alt, past its Elder Baldur). When there are any, StartScene and StartGate are
+        /// where the generated part begins, and Length counts only the generated rooms.
+        /// </summary>
+        public List<ChainLink> Opening = new List<ChainLink>();
+
+        /// <summary>Fixed rooms off the opening, not on the way (loop 1: the Ancestral Mound).</summary>
+        public List<ChainLink> SideRooms = new List<ChainLink>();
     }
 
     /// <summary>
@@ -135,6 +156,8 @@ namespace DeityRun.Generation
             expansions = 0;
 
             if (!Dfs(1)) return null;
+            if (plan.RequiredScene != null && !chain.Take(Math.Max(0, abilityRoom - 1)).Any(c => c.Key == plan.RequiredScene))
+                return null;
 
             var layout = new LoopLayout
             {
@@ -145,10 +168,26 @@ namespace DeityRun.Generation
             };
             ChooseShrine(layout);
             if (abilityItem != null) layout.Branches = AddBranches();
+            // The required lock must have its branch, or this loop doesn't do what it's for.
+            if (plan.RequiredScene != null && !layout.Branches.Any(b => b.Links.Count > 0 && b.Links[0].Exit == RequiredLockName))
+                return null;
+
+            if (plan.Opening.Count > 0)
+            {
+                // The fixed rooms come first: room numbers count from the well's room, as always.
+                int shift = plan.Opening.Count;
+                layout.MainPath.InsertRange(0, plan.Opening);
+                if (layout.AbilityRoom > 0) layout.AbilityRoom += shift;
+                if (layout.ShrineRoom > 0) layout.ShrineRoom += shift;
+                foreach (Branch b in layout.Branches) b.FromRoom += shift;
+            }
+            layout.SideRooms = new List<ChainLink>(plan.SideRooms);
             return layout;
         }
 
         private IReadOnlyDictionary<string, int> ItemsFor(int room) => room <= abilityRoom ? before : after;
+
+        private string RequiredLockName => plan.RequiredScene == null ? null : $"{plan.RequiredScene}[{plan.RequiredLock}]";
 
         private bool Dfs(int room)
         {
@@ -159,6 +198,8 @@ namespace DeityRun.Generation
 
             if (room == abilityRoom)
             {
+                // The required room comes before the ability, so its lock is a lock.
+                if (plan.RequiredScene != null && !used.Contains(plan.RequiredScene)) return false;
                 // The ability's room: a pickup reachable without the ability.
                 List<string> spots = State(scene, entry, before).Pickups;
                 if (spots.Count == 0) return false;
@@ -196,6 +237,12 @@ namespace DeityRun.Generation
                 {
                     // Before the ability, prefer rooms with a lock; after it, rooms the ability lets you through.
                     options = options.OrderBy(o => GatedExits(o.Scene, o.Gate).Count == 0).ToList();
+                }
+                if (plan.RequiredScene != null && room + 1 < abilityRoom)
+                {
+                    // The required room first, when it fits here, entered so that its lock is locked.
+                    options = options.OrderBy(o => !(o.Scene == plan.RequiredScene
+                        && GatedExits(o.Scene, o.Gate).Any(g => g.Gate == plan.RequiredLock))).ToList();
                 }
 
                 for (int i = 0; i < options.Count && i < 6; i++)
@@ -255,7 +302,8 @@ namespace DeityRun.Generation
             }
 
             var branches = new List<Branch>();
-            foreach (var c in Shuffled(candidates))
+            // The required lock's branch is tried first.
+            foreach (var c in Shuffled(candidates).OrderBy(c => c.Value.Name != RequiredLockName))
             {
                 if (branches.Count == plan.MaxBranches) break;
                 if (usedGates.Contains(c.Value.Name)) continue;

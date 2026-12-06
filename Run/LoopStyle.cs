@@ -39,7 +39,8 @@ namespace DeityRun.Run
             new Style { Name = "Crystal Peak", Donor = "Mines_02" },
             new Style { Name = "Queen's Gardens", Donor = "Fungus3_04" },
             new Style { Name = "Kingdom's Edge", Donor = "Deepnest_East_03" },
-            new Style { Name = "Ancient Basin", Donor = "Abyss_04" },
+            // Ancient Basin (Abyss_04) was dropped in 0.9.22: its music cue is silent, and a whole loop
+            // with only the ambience felt uncanny. Basin rooms still turn up in loops 10-12 wearing others.
             new Style { Name = "Resting Grounds", Donor = "RestingGrounds_05" },
             new Style { Name = "Howling Cliffs", Donor = "Cliffs_01" },
             new Style { Name = "The Hive", Donor = "Hive_01" },
@@ -77,6 +78,10 @@ namespace DeityRun.Run
                 donors[s.Name] = sm;
             }
             if (donors.Count > 0) DeityRunMod.Instance.Log($"Loop styles ready: {string.Join(", ", donors.Keys)}");
+            // What each style plays, so another silent one can be spotted from the log (0.9.22).
+            if (donors.Count > 0)
+                DeityRunMod.Instance.Log("Loop style music: " + string.Join("; ", donors.Select(d =>
+                    $"{d.Key}: {CueName(d.Value, "musicCue")} / {CueName(d.Value, "atmosCue")}")));
         }
 
         public static void Hook()
@@ -210,6 +215,16 @@ namespace DeityRun.Run
                     if (a != null && SoundActions.Contains(a.GetType().Name)) return a.GetType().Name;
             }
             return null;
+        }
+
+        private static string CueName(Component manager, string field)
+        {
+            try
+            {
+                object v = manager.GetType().GetField(field, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(manager);
+                return v is UnityEngine.Object o && o != null ? o.name : "none";
+            }
+            catch { return "?"; }
         }
 
         private static string PathOf(Transform t) => t.parent == null ? t.name : $"{PathOf(t.parent)}/{t.name}";

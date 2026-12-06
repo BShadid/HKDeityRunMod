@@ -15,7 +15,8 @@ namespace DeityRun.Blessings
     /// Core that grows with each loop. Wild masks still held also survive a bench in the middle of a
     /// loop (the game would wipe them); they're banked only once the Knight is home.
     ///
-    /// Bursting Blue (the Shell's right favor): each lifeblood mask that breaks releases a pulse that
+    /// Bloodburst (the Shell's own too, from 0.9.1; it was the right favor, "Bursting Blue", before):
+    /// each lifeblood mask that breaks releases a pulse that
     /// hurts every enemy within ShellBurstRadius, for ShellBurstNailMultiple times the nail's damage.
     ///
     /// Lifeblood is counted from the save's healthBlue each frame. Wild masks are taken to sit on
@@ -25,7 +26,7 @@ namespace DeityRun.Blessings
     {
         private static bool InRun => DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun;
         public static bool IsShell => InRun && BlessingRules.Current?.Id == "Shell";
-        public static bool BurstActive => IsShell && (DeityRunMod.LS.RightFavor || DeityRunMod.GS.TestRightFavor);
+        public static bool BurstActive => IsShell;
 
         /// <summary>Wild lifeblood picked up this loop and not yet lost. Gone with a quit (so is the lifeblood).</summary>
         private static int wildHeld;
@@ -130,7 +131,7 @@ namespace DeityRun.Blessings
             refilling = false;
         }
 
-        // ---- Bursting Blue ----
+        // ---- Bloodburst ----
 
         private static void OnTakeDamage(On.HeroController.orig_TakeDamage orig, HeroController self,
             GameObject go, GlobalEnums.CollisionSide damageSide, int damageAmount, int hazardType)

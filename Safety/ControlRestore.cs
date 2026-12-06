@@ -29,6 +29,45 @@ namespace DeityRun.Safety
             Restore("arriving home");
         }
 
+        /// <summary>
+        /// Arriving home: a dive carried out of a guardian's arena through its floor (Dung Defender's,
+        /// 0.8.4 and again in 0.9.17) kept the Knight in the spell for a couple of seconds after landing.
+        /// For the first two seconds in Dirtmouth, any spell still under way is set back to idle at
+        /// once, without waiting for the loop's report.
+        /// </summary>
+        public static void CancelDiveOnArrival() => GameManager.instance.StartCoroutine(CancelDive());
+
+        private static IEnumerator CancelDive()
+        {
+            bool logged = false;
+            for (float t = 0f; t < 2f; t += Time.deltaTime)
+            {
+                yield return null;
+                HeroController hero = HeroController.instance;
+                if (hero == null) continue;
+                PlayMakerFSM spell = Fsm(hero, "Spell Control");
+                if (spell == null || spell.ActiveStateName == "Inactive") continue;
+                if (!logged)
+                {
+                    logged = true;
+                    DeityRunMod.Instance.Log($"Control: arrived home mid-{spell.ActiveStateName} ({t:0.00}s in, transitioning: {hero.cState.transitioning}); spells set back to idle");
+                }
+                spell.SetState("Inactive");
+                hero.AffectedByGravity(true);
+                Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+                if (rb != null)
+                {
+                    rb.isKinematic = false;
+                    if (rb.gravityScale < 0.1f) rb.gravityScale = 0.79f;
+                }
+                if (!hero.cState.transitioning)
+                {
+                    hero.StartAnimationControl();
+                    hero.RegainControl();
+                }
+            }
+        }
+
         private static PlayMakerFSM Fsm(HeroController hero, string name)
         {
             foreach (PlayMakerFSM f in hero.GetComponents<PlayMakerFSM>()) if (f.FsmName == name) return f;

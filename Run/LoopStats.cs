@@ -114,7 +114,8 @@ namespace DeityRun.Run
         private static string SceneOf(string named) => named.Substring(0, named.IndexOf('['));
 
         private static IEnumerable<string> RoomsOf(LoopLayout layout) =>
-            layout.MainPath.Concat(layout.Branches.SelectMany(b => b.Links)).Select(l => SceneOf(l.Entry)).Distinct();
+            layout.MainPath.Concat(layout.Branches.SelectMany(b => b.Links)).Concat(layout.SideRooms ?? new List<ChainLink>())
+                .Select(l => SceneOf(l.Entry)).Distinct();
 
         /// <summary>Grub jars in the loop's rooms, from ItemChanger's locations (the room logic doesn't list them).</summary>
         public static (int main, int branches) GrubsIn(LoopLayout layout, bool onlyWaiting = false)

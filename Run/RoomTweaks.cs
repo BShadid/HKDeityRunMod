@@ -60,6 +60,51 @@ namespace DeityRun.Run
 
         private static readonly HashSet<string> loggedRooms = new HashSet<string>();
 
+        // ---- Hornet in Greenpath ----
+
+        /// <summary>
+        /// Hornet waits in several Greenpath rooms and runs off when the Knight comes in, once per
+        /// room. In a run she's seen only in Fungus1_02, the first room she's met in, where she runs
+        /// off through left1 (loop 1 always passes it, with a branch behind that exit). Everywhere else
+        /// in Greenpath her appearance is switched off as the room loads, and marked done in the save.
+        /// Anything of hers that can be hit (her fight) and the guardians' rooms are left alone.
+        /// </summary>
+        private const string HornetFirstSeen = "Fungus1_02";
+
+        public static void Hook()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) =>
+            {
+                try { if (DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun) SendHornetAhead(scene); }
+                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Hornet in {scene.name}: {e.Message}"); }
+            };
+        }
+
+        private static void SendHornetAhead(UnityEngine.SceneManagement.Scene scene)
+        {
+            string name = scene.name;
+            if (!name.StartsWith("Fungus1_") || name.StartsWith(HornetFirstSeen) || Generation.GuardianPool.Scenes.Contains(name)
+                || Generation.GuardianPool.Scenes.Any(g => name.StartsWith(g + "_"))) return;
+            var gone = new List<string>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    GameObject go = t.gameObject;
+                    if (!go.name.ToLower().Contains("hornet")) continue;
+                    if (go.GetComponentInChildren<HealthManager>(true) != null || go.GetComponentInParent<HealthManager>() != null) continue;
+                    if (t.parent != null && t.parent.name.ToLower().Contains("hornet")) continue;   // its parent is handled
+                    foreach (PersistentBoolItem pbi in go.GetComponentsInChildren<PersistentBoolItem>(true))
+                    {
+                        if (pbi.persistentBoolData == null) continue;
+                        pbi.persistentBoolData.activated = true;
+                        SceneData.instance.SaveMyState(pbi.persistentBoolData);
+                    }
+                    go.SetActive(false);
+                    gone.Add(PathOf(t));
+                }
+            if (gone.Count > 0) DeityRunMod.Instance.Log($"Hornet has already gone from {name}: {string.Join(", ", gone)}");
+        }
+
         public static void OnRoomEntered(string scene)
         {
             if (scene == SalubraOutside)

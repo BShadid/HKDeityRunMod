@@ -5,7 +5,7 @@
     <AssemblyName>DeityRun</AssemblyName>
     <RootNamespace>DeityRun</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>0.8.9</Version>
+    <Version>0.9.23</Version>
     <Nullable>disable</Nullable>
     <!-- Your Hollow Knight Managed folder. Override without editing this file:
          dotnet build -p:HollowKnightRefs="D:\Games\Hollow Knight\hollow_knight_Data\Managed" -->
@@ -60,6 +60,16 @@
     <!-- AudioSource: silencing Salubra's laugh (Run/RoomTweaks.cs). -->
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(HollowKnightRefs)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Animator: freezing Mecanim-animated enemies when the riot shield stuns them (Blessings/ShellRiotShield.cs). -->
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- ParticleSystem: the wind of light off the raised riot shield (Blessings/ShellRiotShield.cs). -->
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.ParticleSystemModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- uGUI: the blessing menu's images, text and mouse clicks. -->

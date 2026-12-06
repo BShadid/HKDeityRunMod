@@ -86,6 +86,7 @@ def ev(node, true, items, depth=0):
     if k == '+': return all(ev(n, true, items, depth) for n in node[1])
     name = node[1]
     if name in true or name in ('ANY', 'TRUE'): return True
+    if name.startswith('$CASTSPELL'): return items.get('SPELLS', 0) > 0   # as Logic/LogicExpr.cs (0.9.16)
     if name in ('FALSE', 'NONE') or name[0] in '$*' or name.endswith('/'): return False
     if name.startswith('COMBAT['): return True
     for op in '><=':

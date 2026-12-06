@@ -72,7 +72,7 @@ namespace DeityRun.Generation
                 offered.UnionWith(charms);
                 if (charms.Count > 0)
                 {
-                    Add(placements, spots, layout.ShrineLocation, CacheItem.Make($"L{loop}S", "Charm Shrine", charms));
+                    Add(placements, spots, layout.ShrineLocation, CacheItem.Make($"L{loop}S", "Charm Shrine", charms, Blessings.BlessingRules.OfferPicks));
                     DeityRunMod.Instance.Log($"  Charm shrine in room {layout.ShrineRoom} at {layout.ShrineLocation}: {string.Join(", ", charms)}");
                 }
             }

@@ -56,11 +56,60 @@ namespace DeityRun
         public float ShellBurstRadius = 5f;
         public float ShellBurstNailMultiple = 2f;
 
+        /// <summary>The Shell's riot shield: seconds it takes to reform after a blow, seconds foes are stunned, reach of the stun, and how far foes are bashed back (units).</summary>
+        /// <summary>
+        /// The Sage's lightning nail arts: soul each costs; Cyclone Slash's circle (radius, damage);
+        /// Great Slash's cone and Dash Slash's (reach in units, half-angle in degrees, damage); and
+        /// and the look: the Baldur Shell's and Charged Lumafly's clips used (see SageLightningArts).
+        /// </summary>
+        public int SageArtSoul = 33;
+        public float SageArtCycloneRadius = 4.5f;
+        public int SageArtCycloneDamage = 15;
+        public float SageArtGreatRange = 6f;
+        public float SageArtGreatAngle = 35f;
+        public int SageArtGreatDamage = 25;
+        public float SageArtDashRange = 9f;
+        public float SageArtDashAngle = 15f;
+        public int SageArtDashDamage = 25;
+        public string SageArtBoltClip = "Crack";      // the Baldur Shell's clip each bolt is drawn with
+        public string SageArtHitClip = "Zap";         // the Charged Lumafly's clip where a bolt strikes ("… End" follows)
+        public float SageArtBoltThickness = 1f;       // the stretched crack's height, times its own
+        public float SageArtZapScale = 1f;
+        public bool SageArtDrawnBolts = false;        // also draw the mod's own jagged line under each bolt
+        /// <summary>
+        /// Log the game's own lightning (lumaflies, Uumuu, the Baldur Shell) wherever it's met, in any
+        /// save. Off from 0.9.23: it found what the lightning arts use, and it looks every 1.5 seconds.
+        /// </summary>
+        public bool ScoutLightning = false;
+
+        /// <summary>The Brood's Mitosis: names (parts of) of the companions that come in twos.</summary>
+        public string BroodMitosisNames = "Knight Hatchling, Weaverling, Grimmchild";
+
+        /// <summary>The Excess's right favor: extra damage for each notch over the limit (0.10 = +10%).</summary>
+        public float ExcessDamagePerNotch = 0.10f;
+        /// <summary>The most that favor can add (1 = +100%); 0 for no limit.</summary>
+        public float ExcessDamageMax = 0f;
+
+        public float ShellShieldRecharge = 8f;
+        public float ShellShieldStun = 1.5f;
+        public float ShellShieldReach = 2.5f;
+        public float ShellShieldPush = 1.5f;
+
+        /// <summary>Where the riot shield's icon sits on screen: from the top-left, in 1920x1080 units (the Blade's HUD spot; the two never show together).</summary>
+        public float ShellShieldHudLeft = 95f;
+        public float ShellShieldHudTop = -255f;
+
         /// <summary>The most lifeblood the Shell's Bloodbank holds; 0 for no limit.</summary>
         public int ShellBankMax = 0;
 
-        /// <summary>The Sage's void tendrils at full soul (looks only).</summary>
-        public bool SageTendrils = true;
+        /// <summary>Loop 1 always passes Fungus1_02, with a cloak-locked branch behind the exit Hornet runs through.</summary>
+        public bool HornetLeadsTheWay = true;
+
+        /// <summary>
+        /// Loop 1 opens with the Ancestral Mound (Vengeful Spirit) off the well's room's right exit,
+        /// and its way on past the Elder Baldur in Crossroads_11_alt, off the left exit.
+        /// </summary>
+        public bool SpellFirst = true;
 
         /// <summary>Charm exchanges: the market's machine (2 in, 1 out) and Divine (1 in, 1 out).</summary>
         public int ExchangeMachineFee = 100;
@@ -158,6 +207,9 @@ namespace DeityRun
         /// <summary>Charm trades made at the machine or with Divine; seeds the next trade's draw.</summary>
         public int ExchangesMade = 0;
 
+        /// <summary>Side branches announced as found, "loop:branch index", so each is announced once.</summary>
+        public HashSet<string> SecretsFound = new HashSet<string>();
+
         /// <summary>NPCs rescued this run (Hub/NpcRoster.cs ids). They live in Dirtmouth from then on.</summary>
         public HashSet<string> Rescued = new HashSet<string>();
 
@@ -202,6 +254,9 @@ namespace DeityRun
 
         /// <summary>True once the current loop's guardian has fallen.</summary>
         public bool GuardianDefeated = false;
+
+        /// <summary>Caches whose options can be taken more than once (the Excess's charm offers), by cache id (0.9.23).</summary>
+        public Dictionary<string, int> CachePicks = new Dictionary<string, int>();
 
         /// <summary>Each loop's guardian offer (charm item names), drawn when the loop's items are placed.</summary>
         public Dictionary<int, List<string>> GuardianOfferByLoop = new Dictionary<int, List<string>>();

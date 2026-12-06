@@ -94,6 +94,25 @@ namespace DeityRun.Hub
                 || a.superDash.IsPressed || a.dreamNail.IsPressed || a.quickMap.IsPressed;
         }
 
+        /// <summary>
+        /// npc_control walks the Knight to a set distance from the figure before talking, so the two
+        /// face each other; with the Knight on a ledge, that walk can go off it, out of the player's
+        /// control (a Nailmaster's rescue in a loop room, 0.8.9). The walking states are emptied, so
+        /// the conversation starts where the Knight stands; turning to face the figure stays.
+        /// </summary>
+        private static void StayPut(PlayMakerFSM control, string name)
+        {
+            if (control == null) return;
+            foreach (string walk in new[] { "Move Hero Left", "Move Hero Right" })
+            {
+                FsmState state = control.GetState(walk);
+                if (state == null) continue;
+                // Emptied, a state moves on by FINISHED; one that waits for something else is left as it is.
+                if (state.Transitions.Any(t => t.EventName == "FINISHED")) state.ClearActions();
+                else DeityRunMod.Instance.LogWarn($"Talk: {name}'s {walk} moves on by {string.Join(", ", state.Transitions.Select(t => t.EventName))}, not FINISHED; left as it is");
+            }
+        }
+
         /// <param name="replace">Take out what the figure's own Convo Start does first (it starts the
         /// figure's own conversation, which for a shopkeeper opens the shop).</param>
         public static void Make(GameObject fig, string name, Func<string> text, Action afterwards, bool once = false, bool replace = false)
@@ -101,6 +120,7 @@ namespace DeityRun.Hub
             PlayMakerFSM control = fig.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "npc_control");
             FsmState convoStart = control != null ? control.GetState("Convo Start") : null;
             if (convoStart != null && replace) convoStart.ClearActions();
+            StayPut(control, name);
             var watcher = fig.AddComponent<TalkWatcher>();
             watcher.Name = name;
             watcher.Text = text;

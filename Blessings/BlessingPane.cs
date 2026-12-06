@@ -29,6 +29,128 @@ namespace DeityRun.Blessings
         private const string Weak = "#e0524a";   // the weakness red, as on the cards
         private const string Dim = "#8c909a";    // not yet earned
 
+        /// <summary>
+        /// Each deity's innate perks (what it has from the start; one or two), with placeholder icons:
+        /// game charms that fit each perk. Where a deity's only innate is a charm cost, that's it.
+        /// </summary>
+        private static readonly Dictionary<string, (string Icon, string Text)[]> Innate = new Dictionary<string, (string, string)[]>
+        {
+            { "Blade",  new[] { ("Nailmaster's_Glory", "Nail charms cost 1 less") } },
+            { "Sage",   new[] { ("Spell_Twister", "Spells arrive fully grown: Shade Soul, Descending Dark, Abyss Shriek") } },
+            { "Shell",  new[] { ("Lifeblood_Core", "Bloodbank: lifeblood you bring home is kept, topped up at every bench"),
+                                ("Thorns_of_Agony", "Bloodburst: each lifeblood mask that breaks bursts, hurting foes nearby") } },
+            { "Brood",  new[] { ("Grimmchild2", "Grimmchild from the start, free; the Troupe comes to Dirtmouth") } },
+            { "Excess", new[] { ("Fragile_Heart", "Overcharming doesn't double damage taken"),
+                                ("Fragile_Greed", "Take two charms from every shrine and guardian offer") } },
+            { "Many",   new[] { ("Grubsong", "1-notch charms cost 0") } },
+        };
+
+        /// <summary>Placeholder icons for each deity's left and right challenge perks.</summary>
+        private static readonly Dictionary<string, (string Left, string Right)> ChallengeIcons = new Dictionary<string, (string, string)>
+        {
+            { "Blade",  ("Quick_Slash", "Fragile_Strength") },
+            { "Sage",   ("Flukenest", "Spell_Twister") },
+            { "Shell",  ("Stalwart_Shell", "Dreamshield") },
+            { "Brood",  ("Glowing_Womb", "Weaversong") },
+            { "Excess", ("Unbreakable_Heart", "Unbreakable_Strength") },
+            { "Many",   ("Sprintmaster", "Dashmaster") },
+        };
+
+        private const int MaxPerkRows = 4;   // two innate, left, right
+
+        /// <summary>The perk rows for a deity, in order: innate ones, then left, then right (Side null for innate).</summary>
+        private static List<(string Icon, string Text, string Side)> PerksOf(Deity d)
+        {
+            var rows = new List<(string, string, string)>();
+            if (d == null || d.Id == "Alone" || !Innate.TryGetValue(d.Id, out var innate) || !ChallengeIcons.TryGetValue(d.Id, out var ch))
+                return rows;
+            foreach (var p in innate) rows.Add((p.Icon, p.Text, null));
+            rows.Add((ch.Left, d.LeftFavor, "Left"));
+            rows.Add((ch.Right, d.RightFavor, "Right"));
+            return rows;
+        }
+
+        /// <summary>A challenge perk to show being unlocked the next time the page is open ("Left" or "Right").</summary>
+        private static string pendingReveal;
+
+        /// <summary>
+        /// A challenge is cleared and the Knight is home: once they're standing, the inventory opens
+        /// straight to this page and the side's perk unlocks on it.
+        /// </summary>
+        public static void ShowUnlock(string side)
+        {
+            pendingReveal = side;
+            GameManager.instance.StartCoroutine(OpenWhenSettled());
+        }
+
+        private static System.Collections.IEnumerator OpenWhenSettled()
+        {
+            float waited = 0f;
+            while (waited < 10f)
+            {
+                HeroController h = HeroController.instance;
+                if (h != null && h.acceptingInput && !h.cState.transitioning && h.cState.onGround) break;
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.6f);
+            HeroController hero = HeroController.instance;
+            DeityRunMod.Instance.Log($"Blessing page: opening after {waited:0.0} s (accepting input: {hero?.acceptingInput}, on ground: {hero?.cState.onGround})");
+            PlayMakerFSM inv = OpenToThisPage();
+            if (inv == null) yield break;
+            string before = inv.ActiveStateName;
+            yield return new WaitForSeconds(1f);
+            DeityRunMod.Instance.Log($"Blessing page: the inventory went from {before} to {inv.ActiveStateName}");
+        }
+
+        /// <summary>
+        /// Opens the inventory on the Blessing page. SFCore chooses the page to open with an integer
+        /// switch in the inventory's "Check Current Pane" state; that integer is set to this page's
+        /// number first, then the inventory is opened as the Inventory button would.
+        /// </summary>
+        private static PlayMakerFSM OpenToThisPage()
+        {
+            try
+            {
+                // The state machine "Inventory Control", wherever it is under GameCameras (SFCore finds
+                // it on the "Inventory" object; searching by name could stop at another "Inventory").
+                PlayMakerFSM inv = GameCameras.instance == null ? null : GameCameras.instance
+                    .GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Inventory Control");
+                if (inv == null) { DeityRunMod.Instance.LogWarn("Blessing page: no inventory to open"); return null; }
+
+                HutongGames.PlayMaker.FsmState check = inv.FsmStates.FirstOrDefault(s => s.Name == "Check Current Pane");
+                var sw = check?.Actions.OfType<HutongGames.PlayMaker.Actions.IntSwitch>()
+                    .FirstOrDefault(a => a.sendEvent != null && a.sendEvent.Any(e => e != null && e.Name == EventName));
+                if (sw != null)
+                {
+                    int i = System.Array.FindIndex(sw.sendEvent, e => e != null && e.Name == EventName);
+                    sw.intVariable.Value = sw.compareTo[i].Value;
+                }
+                else DeityRunMod.Instance.LogWarn("Blessing page: couldn't find this page's number; the inventory opens where it last was");
+                // The event the inventory's current state ("Closed") moves on by, as if the Inventory
+                // button were pressed. 0.9.2 sent OPEN and it stayed Closed: Closed listens for the
+                // button itself and goes on by BUTTON PRESSED (most likely), then checks whether it
+                // may open. Whichever of these the state actually has is used; its ways on are logged.
+                HutongGames.PlayMaker.FsmState now = inv.FsmStates.FirstOrDefault(s => s.Name == inv.ActiveStateName);
+                string[] ways = now?.Transitions.Select(t => t.EventName).ToArray() ?? new string[0];
+                DeityRunMod.Instance.Log($"Blessing page: the inventory's {inv.ActiveStateName} goes on by: {string.Join(", ", ways)}");
+                string Open = new[] { "BUTTON PRESSED", "OPEN" }.FirstOrDefault(e => ways.Contains(e));
+                if (Open == null)
+                {
+                    DeityRunMod.Instance.LogWarn("Blessing page: none of those opens it; the page waits to be opened by hand");
+                    return null;
+                }
+                inv.SendEvent(Open);
+                DeityRunMod.Instance.Log($"Blessing page: sent {Open} to {inv.gameObject.name} (state {inv.ActiveStateName}) to show the {pendingReveal} perk unlocking");
+                return inv;
+            }
+            catch (System.Exception e)
+            {
+                DeityRunMod.Instance.LogWarn($"Blessing page: couldn't open the inventory: {e.Message}");
+                return null;
+            }
+        }
+
         public static void Hook()
         {
             InventoryHelper.AddInventoryPage(InventoryPageType.Empty, "Deity Run Blessing", ConvKey, EventName, PaneBool, Build);
@@ -140,6 +262,27 @@ namespace DeityRun.Blessings
                 if (prop != null) prop.SetValue(tmp, (float)prop.GetValue(tmp, null) * factor, null);
             }
 
+            /// <summary>Places the text's left edge, middle height, at a point, wrapping at this width.</summary>
+            public void LeftOn(Vector3 localPoint, float width)
+            {
+                if (Transform is RectTransform rt) rt.pivot = new Vector2(0f, 0.5f);
+                foreach (Component c in Transform.GetComponents<Component>())
+                {
+                    if (c == null || c.GetType().Name != "TextContainer") continue;
+                    var anchorProp = c.GetType().GetProperty("anchorPosition");
+                    try { anchorProp?.SetValue(c, System.Enum.Parse(anchorProp.PropertyType, "Left"), null); }
+                    catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Blessing page: text anchor: {e.Message}"); }
+                    c.GetType().GetProperty("width")?.SetValue(c, width, null);
+                }
+                SetAlignment("Left");
+                Transform.localPosition = localPoint;
+            }
+
+            public float Alpha
+            {
+                set => Set("alpha", value);
+            }
+
             public void SetAlignment(string option)
             {
                 var prop = type?.GetProperty("alignment");
@@ -164,12 +307,25 @@ namespace DeityRun.Blessings
             // assumed, so the card drew 105 px low; CardY is corrected for that. On screen the card
             // now runs from about y 200 to 760, level with the title, and the progress text fits
             // above the bottom ornament.
-            private const float CardX = 520f, CardY = 375f;
-            private const float CardHeightPx = 560f;
+            // 0.9.1: the card is smaller (400 px tall, was 560), its top where it was, leaving more
+            // room for the run's progress under it.
+            private const float CardX = 520f, CardY = 295f;
+            private const float CardHeightPx = 400f;
             private const float FallbackPixelsPerUnit = 64f;
 
             private GameText title, body, progress;
             private SpriteRenderer frame, icon;
+
+            // The three perks, beside the card: innate, left challenge, right challenge.
+            // Screen layout (1920x1080): icons at x 754, rows at y 265, 345, 425; text from x 800.
+            private const float PerkIconX = 754f, PerkTextX = 800f, PerkTextWidthPx = 430f, PerkIconPx = 64f;
+            private static readonly float[] PerkY = { 265f, 345f, 425f, 505f };
+            private readonly SpriteRenderer[] perkIcon = new SpriteRenderer[MaxPerkRows];
+            private readonly SpriteRenderer[] perkLock = new SpriteRenderer[MaxPerkRows];
+            private readonly GameText[] perkText = new GameText[MaxPerkRows];
+            private float unitsPerPixelCached;
+            private string revealSide;     // a perk unlocking on screen right now
+            private float revealT;
             private float cardHeight;
             private float nextRefresh;
             private string shownDeity;
@@ -201,6 +357,23 @@ namespace DeityRun.Blessings
                 frame.sprite = sprites.GetSprite("card_focus");
                 frame.transform.localScale = Vector3.one * (cardHeight / frame.sprite.bounds.size.y);
                 icon = NewRenderer("Icon", card.transform, layer, reference, 1);
+
+                // The perks, between the card and the rules.
+                unitsPerPixelCached = unitsPerPixel;
+                Sprite lockSprite = sprites.GetSprite("lock");
+                for (int i = 0; i < MaxPerkRows; i++)
+                {
+                    var row = new GameObject($"Perk {i + 1}") { layer = layer };
+                    row.transform.SetParent(pane.transform, false);
+                    row.transform.localPosition = At(PerkIconX, PerkY[i]);
+                    perkIcon[i] = NewRenderer("Icon", row.transform, layer, reference, 1);
+                    perkLock[i] = NewRenderer("Lock", row.transform, layer, reference, 2);
+                    perkLock[i].sprite = lockSprite;
+                    if (lockSprite != null) perkLock[i].transform.localScale = Vector3.one * (PerkIconPx * 0.75f * unitsPerPixel / lockSprite.bounds.size.y);
+                    perkText[i] = Copy(textDesc, inv, pane, layer);
+                    perkText[i].ScaleFont(0.62f);
+                    perkText[i].LeftOn(At(PerkTextX, PerkY[i]), PerkTextWidthPx * unitsPerPixel);
+                }
 
                 // Rules on the right, where the Inventory page shows an item's description.
                 body = Copy(textDesc, inv, pane, layer);
@@ -257,6 +430,7 @@ namespace DeityRun.Blessings
 
             private void Update()
             {
+                AnimateReveal();
                 if (Time.unscaledTime < nextRefresh) return;
                 nextRefresh = Time.unscaledTime + 0.5f;
                 Refresh();
@@ -284,6 +458,80 @@ namespace DeityRun.Blessings
                 title.Text = d.Name.ToUpperInvariant();
                 body.Text = Rules(d, ls);
                 progress.Text = Progress(ls);
+                RefreshPerks(d, ls);
+            }
+
+            /// <summary>The perk rows: icon and text when earned, a padlock when not (and nothing for Go Alone).</summary>
+            private void RefreshPerks(Deity d, LocalSettings ls)
+            {
+                var perks = PerksOf(d);
+                if (pendingReveal != null && revealSide == null && perks.Count > 0)
+                {
+                    revealSide = pendingReveal;   // the page is open: play it now
+                    pendingReveal = null;
+                    revealT = 0f;
+                }
+                for (int i = 0; i < MaxPerkRows; i++)
+                {
+                    bool shown = i < perks.Count;
+                    perkIcon[i].gameObject.SetActive(shown);
+                    perkLock[i].gameObject.SetActive(shown);
+                    if (!shown) { perkText[i].Text = ""; continue; }
+
+                    var perk = perks[i];
+                    bool earned = perk.Side == null || (perk.Side == "Left" ? ls.LeftFavor : ls.RightFavor);
+                    Sprite s = CharmSprite(perk.Icon);
+                    if (perkIcon[i].sprite != s)
+                    {
+                        perkIcon[i].sprite = s;
+                        if (s != null) perkIcon[i].transform.localScale = Vector3.one * IconScale(s);
+                    }
+                    if (revealSide != null && perk.Side == revealSide) continue;   // the animation draws this one
+                    perkIcon[i].enabled = earned;
+                    perkLock[i].enabled = !earned;
+                    perkText[i].Alpha = 1f;
+                    perkText[i].Text = earned ? perk.Text : $"<color={Dim}>{perk.Side} challenge: not yet cleared</color>";
+                }
+            }
+
+            private float IconScale(Sprite s) => PerkIconPx * unitsPerPixelCached / Mathf.Max(s.bounds.size.x, s.bounds.size.y);
+
+            /// <summary>
+            /// A challenge perk unlocking: the padlock swells and fades, the perk's icon pops in
+            /// (overshooting a little), then its text fades in. About a second and a half.
+            /// </summary>
+            private void AnimateReveal()
+            {
+                if (revealSide == null) return;
+                Deity d = DeityTable.Get(DeityRunMod.LS?.Deity);
+                var perks = PerksOf(d);
+                int i = perks.FindIndex(p => p.Side == revealSide);
+                if (i < 0) { revealSide = null; return; }
+                if (revealT == 0f) DeityRunMod.Instance.Log($"Blessing page: the {revealSide} perk unlocks");
+                revealT += Time.unscaledDeltaTime;
+
+                float lockK = Mathf.Clamp01(revealT / 0.5f);
+                perkLock[i].enabled = lockK < 1f;
+                perkLock[i].color = new Color(1f, 1f, 1f, 1f - lockK);
+                if (perkLock[i].sprite != null)
+                    perkLock[i].transform.localScale = Vector3.one * (PerkIconPx * 0.75f * unitsPerPixelCached / perkLock[i].sprite.bounds.size.y) * (1f + 0.6f * lockK);
+
+                float popK = Mathf.Clamp01((revealT - 0.35f) / 0.5f);
+                perkIcon[i].enabled = popK > 0f;
+                if (perkIcon[i].sprite != null)
+                {
+                    float overshoot = popK < 1f ? Mathf.Sin(popK * Mathf.PI * 0.75f) / Mathf.Sin(Mathf.PI * 0.75f) : 1f;
+                    perkIcon[i].transform.localScale = Vector3.one * IconScale(perkIcon[i].sprite) * Mathf.Max(0.01f, overshoot);
+                }
+
+                float textK = Mathf.Clamp01((revealT - 0.8f) / 0.6f);
+                perkText[i].Text = perks[i].Text;
+                perkText[i].Alpha = textK;
+                if (revealT >= 1.6f)
+                {
+                    revealSide = null;
+                    nextRefresh = 0f;   // settle into the earned look
+                }
             }
 
             private static string Rules(Deity d, LocalSettings ls)
@@ -295,16 +543,10 @@ namespace DeityRun.Blessings
                     sb.Append("No blessing, and no weakness.\nClearing the right challenge is its own reward.");
                     return sb.ToString();
                 }
-                sb.Append($"{d.Plus}\n<color={Weak}>{d.Minus}</color>\n\n");
-                sb.Append(Favor("Left challenge", d.LeftFavor, ls.LeftFavor));
-                sb.Append('\n');
-                sb.Append(Favor("Right challenge", d.RightFavor, ls.RightFavor));
+                // The challenges' favors are the perks beside the card now.
+                sb.Append($"{d.Plus}\n<color={Weak}>{d.Minus}</color>");
                 return sb.ToString();
             }
-
-            private static string Favor(string challenge, string effect, bool earned) => earned
-                ? $"{challenge}: {effect}"
-                : $"<color={Dim}>{challenge}, not yet cleared: {effect}</color>";
 
             private static string Progress(LocalSettings ls)
             {
