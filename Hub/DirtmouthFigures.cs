@@ -89,9 +89,9 @@ namespace DeityRun.Hub
             ["LegEater"] = "Still unpacking. Nothing for sale yet.<br>Come back later. Keep your legs.",
             ["Nailsmith"] = "The forge isn't hot yet.<br>When it is, bring me that nail. And ore, if you find any.",
             ["Lemm"] = "Relics? Not today. I'm still sorting what I have.<br>Come back when I've set up properly.",
-            ["Mato"] = "Ha! Training will have to wait, little warrior.<br>Soon.",
-            ["Sheo"] = "This town's light is so grey.<br>I'll find a colour for it yet.",
-            ["Oro"] = "...Leave me be.<br>For now.",
+            ["Mato"] = "Ha! Training will have to wait, little warrior.<br>A street's no place for it. Once the City's plaza is quiet, I'll take my old hall again.",
+            ["Sheo"] = "This town's light is so grey.<br>Clear the way through the City's plaza, and I'll paint and teach in my own hut once more.",
+            ["Oro"] = "...Leave me be.<br>When the City's plaza is clear, find me in my hut. Not before.",
         };
 
         // Right of the bench there's level street between the doors for two of them (Mato 14.5 and

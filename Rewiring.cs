@@ -15,10 +15,92 @@ namespace DeityRun
         public static string CurrentScene { get; private set; }
         public static string CurrentReturnGate { get; private set; }
 
+        // 0.9.192: a door's own machine changes scene with the base game's destination, not the
+        // TransitionPoint's: Crossroads_06's door1 went on to the Shaman's temple, and the off-path guard
+        // sent the Knight back into the room. Each chain door's base-game destination is kept here, so
+        // that scene change can be turned to where the loop leads.
+        private static readonly Dictionary<string, Gate> doorWays = new Dictionary<string, Gate>();
+
+        /// <summary>A scene change from this room to (to, entry) is one of its chain doors: where the loop leads instead.</summary>
+        public static bool DoorWay(string from, string to, string entry, out Gate target) =>
+            doorWays.TryGetValue($"{from}|{to}|{entry}", out target) || doorWays.TryGetValue($"{from}|{to}|*", out target)
+            || NearChainDoor(from, out target);
+
+        /// <summary>
+        /// 0.9.193: the destinations didn't match in 0.9.192's test (Crossroads_06's door1 still went for
+        /// the Shaman's temple), so also: the Knight is standing at one of this room's chain doors (within
+        /// a few units of it, the nearest) as the scene changes. The door's details are logged once.
+        /// </summary>
+        private static bool NearChainDoor(string scene, out Gate target)
+        {
+            target = default(Gate);
+            HeroController hero = HeroController.SilentInstance;
+            if (hero == null || !LoopChain.IsChainScene(scene)) return false;
+            TransitionPoint best = null;
+            float bestDistance = 4f;
+            foreach (TransitionPoint tp in ExitsIn(scene))
+            {
+                if (!tp.isADoor || !LoopChain.TryGetTarget(scene, tp.gameObject.name, out _)) continue;
+                Collider2D c = tp.GetComponent<Collider2D>();
+                Vector2 at = c != null && c.enabled ? (Vector2)c.bounds.ClosestPoint(hero.transform.position) : (Vector2)tp.transform.position;
+                float d = Vector2.Distance(at, hero.transform.position);
+                if (d < bestDistance) { bestDistance = d; best = tp; }
+            }
+            if (best == null || !LoopChain.TryGetTarget(scene, best.gameObject.name, out target)) return false;
+            if (!doorLogged)
+            {
+                doorLogged = true;
+                DeityRunMod.Instance.Log($"Doors: by the Knight's place at {scene}[{best.gameObject.name}] ({bestDistance:0.0} away; its TransitionPoint now says {best.targetScene}[{best.entryPoint}]; recorded doors: {string.Join(", ", doorWays.Keys.ToArray())})");
+            }
+            return true;
+        }
+        private static bool doorLogged;
+
+        /// <summary>
+        /// 0.9.194: a door fades the music out as the Knight goes in (the inside of a building has its
+        /// own). A chain door leads on through the same loop, whose music carries on across the rooms,
+        /// so the door's sound changes are switched off: the music actions in its machines and the
+        /// TransitionPoint's own sound snapshots. What was switched off is logged.
+        /// </summary>
+        private static void QuietDoor(string scene, TransitionPoint tp)
+        {
+            var quiet = new List<string>();
+            try
+            {
+                foreach (PlayMakerFSM fsm in tp.GetComponentsInChildren<PlayMakerFSM>(true))
+                    foreach (HutongGames.PlayMaker.FsmState state in fsm.FsmStates)
+                    {
+                        HutongGames.PlayMaker.FsmStateAction[] actions;
+                        try { actions = state.Actions; } catch { continue; }
+                        foreach (HutongGames.PlayMaker.FsmStateAction a in actions)
+                        {
+                            if (a == null) continue;
+                            string type = a.GetType().Name;
+                            if (type != "TransitionToAudioSnapshot" && type != "ApplyMusicCue" && type != "ApplyAtmosCue") continue;
+                            a.Enabled = false;
+                            quiet.Add($"{fsm.FsmName}/{state.Name}/{type}");
+                        }
+                    }
+                foreach (System.Reflection.FieldInfo f in typeof(TransitionPoint).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                {
+                    if (f.FieldType.Name != "AudioMixerSnapshot" || f.GetValue(tp) == null) continue;
+                    f.SetValue(tp, null);
+                    quiet.Add($"TransitionPoint.{f.Name}");
+                }
+            }
+            catch (System.Exception e)
+            {
+                DeityRunMod.Instance.LogWarn($"Doors: couldn't quiet {scene}[{tp.gameObject.name}]: {e.Message}");
+                return;
+            }
+            DeityRunMod.Instance.Log($"Doors: {scene}[{tp.gameObject.name}]'s sound changes switched off: {(quiet.Count > 0 ? string.Join(", ", quiet.ToArray()) : "none found")}");
+        }
+
         public static void Apply(string scene)
         {
             CurrentScene = null;
             CurrentReturnGate = null;
+            doorWays.Clear();
             SafeGround.Reset();
             if (!LoopChain.IsChainScene(scene)) return;
 
@@ -33,6 +115,18 @@ namespace DeityRun
 
                 if (LoopChain.TryGetTarget(scene, gate, out Gate target))
                 {
+                    if (tp.isADoor)
+                    {
+                        // 0.9.194: logged whatever it says (0.9.193's test showed nothing here: its destination was
+                        // empty when the room was set up, the door's machine holds the real one).
+                        DeityRunMod.Instance.Log($"Doors: {scene}[{gate}] went to {(string.IsNullOrEmpty(tp.targetScene) ? "(its machine's destination)" : $"{tp.targetScene}[{tp.entryPoint}]")}; now {target}");
+                        if (!string.IsNullOrEmpty(tp.targetScene))
+                        {
+                            doorWays[$"{scene}|{tp.targetScene}|{tp.entryPoint}"] = target;
+                            doorWays[$"{scene}|{tp.targetScene}|*"] = target;   // its machine may name the way in differently
+                        }
+                        QuietDoor(scene, tp);
+                    }
                     tp.targetScene = target.Scene;
                     tp.entryPoint = target.Name;
                     continue;
@@ -163,7 +257,40 @@ namespace DeityRun
                 if (hero.cState.hazardDeath || hero.cState.hazardRespawning || hero.cState.transitioning) return;
                 if (Time.time - lastRespawn < 0.2f) return;
                 lastRespawn = Time.time;
+                StopSuperdash(hero);   // 0.9.168: Crystal Heart kept carrying the Knight on through, out of the room
                 SafeGround.RespawnFromSealedExit(what.Replace("DeityRun Sealed ", ""));
+            }
+        }
+
+        private static bool superdashLogged;
+
+        /// <summary>
+        /// A Crystal Heart dash into a sealed exit is stopped as if it hit a wall: its machine is sent
+        /// the way out its current state offers for a wall or a cancel (else put in its "Hit Wall" or
+        /// "Regain Control" state), and the dash's own push is taken off the Knight.
+        /// </summary>
+        internal static void StopSuperdash(HeroController hero)
+        {
+            PlayMakerFSM sd = hero.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Superdash");
+            if (sd == null || (!hero.cState.superDashing && (sd.ActiveStateName == "Inactive" || sd.ActiveStateName == "Idle"))) return;
+            string from = sd.ActiveStateName;
+            string how;
+            var state = sd.Fsm.ActiveState;
+            var exit = state?.Transitions.FirstOrDefault(t => t.EventName.Contains("WALL")) ?? state?.Transitions.FirstOrDefault(t => t.EventName.Contains("CANCEL"));
+            if (exit != null) { sd.SendEvent(exit.EventName); how = $"sent {exit.EventName}"; }
+            else
+            {
+                string to = new[] { "Hit Wall", "Regain Control", "Inactive" }.FirstOrDefault(n => sd.FsmStates.Any(x => x.Name == n));
+                if (to != null) sd.SetState(to);
+                how = to != null ? $"set to {to}" : "no way to stop it";
+            }
+            hero.cState.superDashing = false;
+            Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+            if (rb != null) rb.velocity = Vector2.zero;
+            if (!superdashLogged)
+            {
+                superdashLogged = true;
+                DeityRunMod.Instance.Log($"Sealed exit: Crystal Heart stopped from \"{from}\" ({how}); its states: {string.Join(", ", sd.FsmStates.Select(x => x.Name).ToArray())}");
             }
         }
 

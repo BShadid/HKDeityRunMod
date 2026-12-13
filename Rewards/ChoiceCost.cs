@@ -12,9 +12,19 @@ namespace DeityRun.Rewards
         /// <summary>Shown in the prompt instead of the default, e.g. a deity's rules at the shrine.</summary>
         public string text;
 
+        /// <summary>The cache this option came out of, so the prompt can say how many picks are left (0.9.24). Null in older saves.</summary>
+        public string cacheId;
+
         public override bool CanPay() => true;
         public override void OnPay() { }
-        public override string GetCostText() => text ?? "Take this one? The others will fade.";
+        public override string GetCostText()
+        {
+            if (text != null) return text;
+            int left = cacheId == null ? 1 : Caches.PicksLeft(cacheId);
+            // The Excess takes two: the first pick leaves the others where they are.
+            if (left > 1) return left == 2 ? "Take this one? You can take one more after it." : $"Take this one? You can take {left - 1} more after it.";
+            return "Take this one? The others will fade.";
+        }
         public override bool HasPayEffects() => false;
     }
 }

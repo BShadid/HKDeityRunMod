@@ -82,7 +82,8 @@ namespace DeityRun.Blessings
             int filled = 0;
             foreach (int charm in pd.equippedCharms) filled += pd.GetInt($"charmCost_{charm}");
             pd.SetInt(nameof(PlayerData.charmSlotsFilled), filled);
-            pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.GetInt(nameof(PlayerData.charmSlots)));
+            // The notches themselves, not as read (the Excess's second overcharm can show one more at a bench).
+            pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.charmSlots);
         }
 
         /// <summary>Wayward Compass: free in every run, given with the blessing.</summary>

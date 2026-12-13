@@ -149,7 +149,8 @@ namespace DeityRun.Economy
             pd.CountCharms();
             int filled = pd.equippedCharms.Sum(m => pd.GetInt($"charmCost_{m}"));
             pd.SetInt(nameof(PlayerData.charmSlotsFilled), filled);
-            pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.GetInt(nameof(PlayerData.charmSlots)));
+            // The notches themselves, not as read (the Excess's second overcharm can show one more at a bench).
+            pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.charmSlots);
             try { HeroController.instance.CharmUpdate(); } catch (Exception e) { DeityRunMod.Instance.LogWarn($"Exchange: charm update: {e.Message}"); }
             PlayMakerFSM.BroadcastEvent("CHARM INDICATOR CHECK");
             PlayMakerFSM.BroadcastEvent("CHARM EQUIP CHECK");

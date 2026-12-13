@@ -19,8 +19,9 @@ namespace DeityRun.Hub
     ///   door_Ruin_House_03     the Nailsmith Room_nailsmith
     ///   door_Ruin_Elevator     Lemm          Ruins1_05b
     ///   right2                 Jinn          Room_Jinn (no rescue: open as soon as the plaza is)
-    ///   right1                 (the Grubfather, Crossroads_38, with hub stage 5)
-    ///   left1                  sealed (it sits high up: claws needed)
+    ///   right1                 the Charm Exchange machine, a room of its own (Room_Mender_House; 0.9.149)
+    ///                          (right1 was kept for the Grubfather, hub stage 5: he'll need another spot)
+    ///   left1                  Queen's Station and the Nailmasters' dojos (0.9.47, see Dojos; it sits high up: claws needed)
     ///
     /// Jinn lives in Jiji's hut in Steel Soul, and Jiji's door is now the way to the plaza, so she
     /// has moved in through the plaza's lower right exit. She buys Rancid Eggs (the run's egg sink).
@@ -53,10 +54,14 @@ namespace DeityRun.Hub
                     // Dropping in from above lands by his shop; its lever door to the street opens from that side.
                     Exits = new[] { "top1", "left1" }, SealInRoom = new[] { "bot1", "right1" } },
             new Stall { Npc = "Jinn", Door = "right2", HomeScene = "Ruins2_06", HomeGate = "left2", Scene = "Room_Jinn", Gate = "left1", NoRescue = true },
+            // The Charm Exchange machine's own room (0.9.149): it stood in the plaza itself until then.
+            new Stall { Npc = "Exchange", Door = "right1", HomeScene = "Ruins2_06", HomeGate = "left1",
+                Scene = ExchangeSites.MachineRoom, Gate = ExchangeSites.MachineRoomGate, NoRescue = true },
         };
 
         /// <summary>Rooms that belong to the market and are kept out of the loops.</summary>
-        public static readonly string[] Scenes = { Plaza, "Room_Charm_Shop", "Fungus2_26", "Room_nailsmith", "Ruins1_05b", "Room_Jinn", "Crossroads_38" };
+        public static readonly string[] Scenes = new[] { Plaza, "Room_Charm_Shop", "Fungus2_26", "Room_nailsmith", "Ruins1_05b", "Room_Jinn", "Crossroads_38", ExchangeSites.MachineRoom }
+            .Concat(Dojos.Scenes).ToArray();
 
         public static bool Open => DeityRunMod.LS != null && DeityRunMod.LS.MarketOpen;
 
@@ -74,7 +79,7 @@ namespace DeityRun.Hub
         private static string pendingNotice;
 
         /// <summary>Vendors who've moved off the street: rescued, with the market open.</summary>
-        public static bool MovedIn(string npcId) => Open && Stalls.Any(s => s.Npc == npcId && !s.NoRescue);
+        public static bool MovedIn(string npcId) => Open && (Stalls.Any(s => s.Npc == npcId && !s.NoRescue) || Dojos.IsNailmaster(npcId));
 
         public static void Hook()
         {
@@ -174,6 +179,7 @@ namespace DeityRun.Hub
         {
             ScreenNote.Hide();   // the plaza's count, if it was showing
             if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || DeityRunMod.LS.LoopActive) return;
+            Dojos.OnRoomEntered(scene);
 
             if (scene == LoopChain.HubScene)
             {
@@ -224,8 +230,10 @@ namespace DeityRun.Hub
                 if (StallOpen(s)) Point(Plaza, s.Door, s.Scene, s.Gate);
                 else Shut(Plaza, s.Door);
             }
+            // The upper left exit: Queen's Station and the dojos, once the plaza is clear (0.9.47).
+            if (Dojos.StationOpen) Point(Plaza, Dojos.PlazaGate, Dojos.Station, Dojos.StationEntrance);
             foreach (string gate in new[] { "left1", "right1", "right2" })
-                if (!Stalls.Any(s => s.Door == gate && StallOpen(s))) Shut(Plaza, gate);
+                if (!(gate == Dojos.PlazaGate && Dojos.StationOpen) && !Stalls.Any(s => s.Door == gate && StallOpen(s))) Shut(Plaza, gate);
         }
 
         /// <summary>
@@ -234,10 +242,10 @@ namespace DeityRun.Hub
         /// and the new one kept the City's own exits (every way out led back into the plaza). When
         /// two copies are loaded, only the active scene's count.
         /// </summary>
-        private static IEnumerable<TransitionPoint> Exits(string scene) =>
+        internal static IEnumerable<TransitionPoint> Exits(string scene) =>
             Object.FindObjectsOfType<TransitionPoint>().Where(t => SceneObjects.IsLive(t.gameObject, scene));
 
-        private static void Point(string scene, string gate, string toScene, string toGate)
+        internal static void Point(string scene, string gate, string toScene, string toGate)
         {
             TransitionPoint tp = Exits(scene).FirstOrDefault(t => t.name == gate);
             if (tp == null) { DeityRunMod.Instance.LogWarn($"Market: no {scene}[{gate}]"); return; }

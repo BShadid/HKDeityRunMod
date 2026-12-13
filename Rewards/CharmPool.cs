@@ -57,7 +57,7 @@ namespace DeityRun.Rewards
             C("Fragile_Heart", "Shell", Rarity.Uncommon),
             C("Weaversong", "Brood", Rarity.Uncommon),
             C("Glowing_Womb", "Brood", Rarity.Uncommon),
-            C("Dreamshield", "Brood", Rarity.Uncommon),
+            C("Dreamshield", "Shell", Rarity.Uncommon),
             C("Dashmaster", "Mobility", Rarity.Uncommon),
             C("Sharp_Shadow", "Mobility", Rarity.Uncommon),
 

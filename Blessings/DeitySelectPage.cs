@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using DeityRun.Run;
 using ItemChanger;
 using ItemChanger.Internal;
 using ItemChanger.UIDefs;
 using MenuChanger;
+using MenuChanger.Extensions;
 using MenuChanger.MenuElements;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,7 +19,8 @@ namespace DeityRun.Blessings
     /// the one in focus in the center. Left and right slide every card one slot over, wrapping
     /// around, to bring the next deity to the center. Confirming the centered card starts the run
     /// with that blessing; Go Alone, bottom right, starts it with none. The logo below the row,
-    /// selected or hovered, shows what a Deity Run is.
+    /// selected or hovered, shows what a Deity Run is. Under the row, a details panel tells what the
+    /// focused deity changes (0.9.50; see ShowDetails).
     ///
     /// Seven slots are drawn, from three left of center to three right. Each shows the deity that
     /// many places from the focus, so with six deities the same card can show at both edges.
@@ -27,11 +31,16 @@ namespace DeityRun.Blessings
     {
         private const int SideSlots = 3;
         private const float Spacing = 310f;       // between card centers
-        private const float CardY = 95f;          // card center
-        private const float TitleY = 375f;
-        private const float FlavorY = -205f;
-        private const float RulesY = -290f;
-        private const float LogoY = -440f;
+        // 0.9.50: the row moved up to make room for the details panel under it.
+        // 0.9.51: the cards at 0.8 of their drawn size (they were mostly empty), leaving the
+        // panel room to breathe and clear of the logo.
+        private const float CardW = 224f, CardH = 352f;
+        private const float CardY = 222f;         // card center
+        private const float TitleY = 445f;
+        private const float FlavorY = 20f;
+        private const float DetailsY = -195f;     // the details panel's center
+        private const float DetailsW = 1240f, DetailsH = 320f;
+        private const float LogoY = -445f;
         private const float LogoScale = 0.55f;    // of the BigButton's own size
         private const float SideAlpha = 0.4f;
         private const float SideScale = 0.92f;
@@ -44,6 +53,10 @@ namespace DeityRun.Blessings
         private readonly List<Slot> slots = new List<Slot>();
         private readonly SmallButton focusButton;     // the centered card's title: selectable, confirms
         private readonly BigButton about;             // the logo: select or hover it to read what a Deity Run is
+        private readonly SmallButton goAlone;
+        private readonly SmallButton tithesButton;    // above Go Alone: opens the Tithes menu (0.9.80)
+        private readonly SmallButton devoutButton;    // above Tithes: each blessing brings its own tithe (pass 3)
+        private readonly TithePage tithePage;
         private GameObject aboutPanel;
         private CanvasGroup focusGroup;
         private float aboutAlpha;                     // fades the panel in and the cards out
@@ -57,8 +70,8 @@ namespace DeityRun.Blessings
             public GameObject Root;
             public RectTransform Rt;
             public CanvasGroup Group;
-            public Image Frame, Icon, Lock, RulesBox;
-            public MenuLabel Title, Flavor, Rules;
+            public Image Frame, Icon, Lock;
+            public MenuLabel Title, Flavor;
         }
 
         public DeitySelectPage(MenuPage modeMenu, SpriteManager sprites, Action<string> start)
@@ -77,19 +90,54 @@ namespace DeityRun.Blessings
             about = new BigButton(Page, sprites.GetSprite("logo"));
             about.MoveTo(new Vector2(0f, LogoY));
             about.GameObject.transform.localScale *= LogoScale;
-            // With the mouse, moving off the logo closes the panel, as moving off it with a controller does.
-            about.GameObject.AddComponent<HoverExit>().OnExit = () =>
+            // With the mouse (0.9.55; see MouseAbout): hovering the logo opens the panel, clicking
+            // the logo toggles it, holding the click keeps it open until let go, and the pointer
+            // leaving the area round the panel and the logo closes it. A controller works by
+            // selection, as before.
+            var press = about.GameObject.AddComponent<LogoPointer>();
+            press.Entered = () => { mouseMode = true; if (!mouseOpen) OpenByMouse(); };
+            press.Pressed = () =>
             {
-                if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == about.GameObject)
-                    focusButton.Button.Select();
+                mouseMode = true;
+                wasOpenAtPress = mouseOpen;
+                pressedAt = Time.unscaledTime;
+                held = true;
+                if (!mouseOpen) OpenByMouse();
             };
+            press.Released = () =>
+            {
+                if (!held) return;
+                held = false;
+                bool long_ = Time.unscaledTime - pressedAt >= HoldSeconds;
+                // A hold closes on letting go, wherever the pointer is. A click toggles.
+                if (long_ || wasOpenAtPress) CloseByMouse(long_ ? "hold let go" : "clicked");
+            };
+            BuildDetailsPanel();
             BuildAboutPanel();
 
-            var goAlone = new SmallButton(Page, "Go Alone");
+            goAlone = new SmallButton(Page, "Go Alone");
             goAlone.MoveTo(new Vector2(740f, -440f));
             goAlone.OnClick += () => { if (!Reading) start("Alone"); };
 
             Page.backButton.MoveTo(new Vector2(-740f, -440f));
+
+            // Tithes (0.9.80): harder runs, by choice. Above Go Alone, with the run's other choices.
+            tithePage = new TithePage(Page, () => DeityAt(0).Id);
+            tithesButton = new SmallButton(Page, "Tithes");
+            tithesButton.MoveTo(new Vector2(740f, -370f));
+            tithesButton.AddHideAndShowEvent(Page, tithePage.Page);
+
+            // Devout (pass 3): one switch for the blessings' own tithes, shown once any is found.
+            // On, each card lists its blessing's tithe in red, and a run starts with it if found.
+            devoutButton = new SmallButton(Page, "Devout");
+            devoutButton.MoveTo(new Vector2(740f, -300f));
+            devoutButton.OnClick += () =>
+            {
+                if (Reading) return;
+                DeityRunMod.GS.Devout = !DeityRunMod.GS.Devout;
+                DeityRunMod.Instance.Log($"Blessing menu: Devout {(DeityRunMod.GS.Devout ? "on" : "off")}");
+                Refresh();
+            };
 
             // Navigation by hand: left and right on the centered card cycle the row (see Tick),
             // so it has no left or right neighbour. Down from it is the logo.
@@ -99,7 +147,15 @@ namespace DeityRun.Blessings
             about.SetNeighbor(Neighbor.Down, focusButton);
             about.SetNeighbor(Neighbor.Left, Page.backButton);
             about.SetNeighbor(Neighbor.Right, goAlone);
-            goAlone.SetNeighbor(Neighbor.Up, focusButton);
+            goAlone.SetNeighbor(Neighbor.Up, tithesButton);
+            tithesButton.SetNeighbor(Neighbor.Down, goAlone);
+            tithesButton.SetNeighbor(Neighbor.Up, focusButton);   // Devout's, when shown (LinkDevout)
+            tithesButton.SetNeighbor(Neighbor.Left, about);
+            tithesButton.SetNeighbor(Neighbor.Right, Page.backButton);
+            devoutButton.SetNeighbor(Neighbor.Up, focusButton);
+            devoutButton.SetNeighbor(Neighbor.Down, tithesButton);
+            devoutButton.SetNeighbor(Neighbor.Left, about);
+            devoutButton.SetNeighbor(Neighbor.Right, Page.backButton);
             goAlone.SetNeighbor(Neighbor.Down, focusButton);
             goAlone.SetNeighbor(Neighbor.Left, about);
             goAlone.SetNeighbor(Neighbor.Right, Page.backButton);
@@ -112,6 +168,8 @@ namespace DeityRun.Blessings
             {
                 offset = 0f;
                 aboutAlpha = 0f;
+                mouseOpen = false;
+                held = false;
                 Refresh();
                 Layout();
                 focusButton.Button.Select();
@@ -130,10 +188,10 @@ namespace DeityRun.Blessings
             s.Root = new GameObject($"Deity Card {k}");
             s.Root.transform.SetParent(Page.self.transform, false);
             s.Rt = s.Root.AddComponent<RectTransform>();
-            s.Rt.sizeDelta = new Vector2(280f, 440f);
+            s.Rt.sizeDelta = new Vector2(CardW, CardH);
             s.Group = s.Root.AddComponent<CanvasGroup>();
 
-            s.Frame = NewImage("Frame", s.Root.transform, "card", new Vector2(280f, 440f));
+            s.Frame = NewImage("Frame", s.Root.transform, "card", new Vector2(CardW, CardH));
             // Clicking a side card brings it to the center; clicking the centered card confirms it.
             s.Root.AddComponent<CardClick>().OnClicked = () =>
             {
@@ -141,18 +199,14 @@ namespace DeityRun.Blessings
                 if (s.K == 0) ConfirmFocus(); else Cycle(s.K);
             };
 
-            s.Icon = NewImage("Icon", s.Root.transform, null, new Vector2(170f, 170f));
+            s.Icon = NewImage("Icon", s.Root.transform, null, new Vector2(136f, 136f));
             s.Icon.preserveAspect = true;
             s.Icon.raycastTarget = false;
-            s.Lock = NewImage("Lock", s.Root.transform, "lock", new Vector2(90f, 110f));
+            s.Lock = NewImage("Lock", s.Root.transform, "lock", new Vector2(72f, 88f));
             s.Lock.raycastTarget = false;
 
             s.Title = Label(s.Root.transform, new Vector2(300f, 60f), 34, new Vector2(0f, TitleY - CardY));
             s.Flavor = Label(s.Root.transform, new Vector2(300f, 60f), 26, new Vector2(0f, FlavorY - CardY));
-            s.RulesBox = NewImage("Rules Box", s.Root.transform, "rules_box", new Vector2(300f, 90f));
-            s.RulesBox.rectTransform.localPosition = new Vector2(0f, RulesY - CardY);
-            s.RulesBox.raycastTarget = false;
-            s.Rules = Label(s.Root.transform, new Vector2(290f, 84f), 22, new Vector2(0f, RulesY - CardY));
             return s;
         }
 
@@ -191,23 +245,308 @@ namespace DeityRun.Blessings
             "their rewards for those who come back for them.\n\n" +
             "Charms are found, offered and chosen as you go, and your blessing decides which come cheap and " +
             "which come dear. Build around it, or in spite of it.\n\n" +
+            "Some of Hallownest's folk are lost down there. Find them on your travels and send them home: " +
+            "back in Dirtmouth, they will help you in return.\n\n" +
             "Rest in Dirtmouth between descents. You have one life.";
+
+        /// <summary>The way out of a softlock (0.9.56), at the foot of the About text.</summary>
+        private const string AboutFootnote =
+            "Stuck? Hold Dream Nail + Up to re-enter the room the way you came in (not in a guardian's arena), " +
+            "or Save and Quit to wake in Dirtmouth and start the descent over.";
+
+        private const float AboutY = -77f;    // the panel's center: its foot just above the logo (0.9.60: 610 tall, was 520 at -122)
+        private RectTransform aboutBack;
+        private Vector2 lastMouse;
+
+        // ---- The About panel with the mouse (0.9.55) ----
+
+        private const float HoldSeconds = 0.35f;   // a press at least this long is a hold, not a click
+        // The area the pointer may roam with the panel open, in the page's units: from the bottom of
+        // the screen up to just over the panel's top, a little wider than it each side.
+        private const float ZoneHalfWidth = 632f, ZoneTop = 340f;
+        private bool mouseMode;          // the mouse was the last thing used; a controller press clears it
+        private bool mouseOpen;          // the panel is open by the mouse
+        private bool held, wasOpenAtPress;
+        private float pressedAt;
+
+        private void OpenByMouse() => mouseOpen = true;
+
+        private void CloseByMouse(string why)
+        {
+            mouseOpen = false;
+            held = false;
+            if (AboutSelected) focusButton.Button.Select();   // nothing behind it stays blocked
+        }
+
+        /// <summary>The pointer is in the area round the panel and the logo.</summary>
+        private bool PointerInZone()
+        {
+            RectTransform page = Page.self.transform as RectTransform;
+            if (page == null) return true;
+            Canvas canvas = page.GetComponentInParent<Canvas>();
+            Camera cam = canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(page, MousePosition(), cam, out Vector2 at)) return true;
+            return Mathf.Abs(at.x) <= ZoneHalfWidth && at.y <= ZoneTop;
+        }
+
+        /// <summary>The mouse's side of the panel: which device is in use, and the area it may roam.</summary>
+        private void MouseAbout()
+        {
+            Vector2 mouse = MousePosition();
+            if (mouse != lastMouse)
+            {
+                lastMouse = mouse;
+                if (!mouseMode)
+                {
+                    // Taking up the mouse: the panel stays as it was if the pointer is in the area.
+                    mouseMode = true;
+                    mouseOpen = AboutSelected && PointerInZone();
+                }
+            }
+            HeroActions a = InputHandler.Instance != null ? InputHandler.Instance.inputActions : null;
+            if (a != null && (a.up.WasPressed || a.down.WasPressed || a.left.WasPressed || a.right.WasPressed))
+            {
+                // A controller (or the keyboard): back to selection, as it always worked.
+                mouseMode = false;
+                mouseOpen = false;
+                held = false;
+            }
+            if (mouseMode && mouseOpen && !held && !PointerInZone()) CloseByMouse("left the area");
+        }
+
+        /// <summary>The panel is wanted open: by the mouse in mouse mode, by selection otherwise.</summary>
+        private bool AboutWanted => mouseMode ? mouseOpen : AboutSelected;
+
+        /// <summary>
+        /// Where the mouse is, through the UI's own input module (the project doesn't reference
+        /// Unity's input module, where Input lives; 0.9.54 didn't build).
+        /// </summary>
+        private static Vector2 MousePosition()
+        {
+            BaseInputModule module = EventSystem.current != null ? EventSystem.current.currentInputModule : null;
+            return module != null && module.input != null ? module.input.mousePosition : Vector2.zero;
+        }
 
         private void BuildAboutPanel()
         {
             aboutPanel = new GameObject("About Deity Run");
             aboutPanel.transform.SetParent(Page.self.transform, false);
-            aboutPanel.AddComponent<RectTransform>().localPosition = new Vector2(0f, CardY);
+            // Just above the logo it opens from (0.9.54; it stood over the cards before).
+            aboutPanel.AddComponent<RectTransform>().localPosition = new Vector2(0f, AboutY);
             CanvasGroup group = aboutPanel.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.alpha = 0f;
 
-            Image back = NewImage("Panel", aboutPanel.transform, "about_panel", new Vector2(1040f, 520f));
+            Image back = NewImage("Panel", aboutPanel.transform, "about_panel", new Vector2(1040f, 610f));
             back.raycastTarget = false;
-            MenuLabel title = Label(aboutPanel.transform, new Vector2(960f, 60f), 40, new Vector2(0f, 205f));
+            aboutBack = back.rectTransform;
+            MenuLabel title = Label(aboutPanel.transform, new Vector2(960f, 60f), 40, new Vector2(0f, 250f));
             title.Text.text = AboutTitle;
-            MenuLabel body = Label(aboutPanel.transform, new Vector2(920f, 380f), 27, new Vector2(0f, -25f));
+            MenuLabel body = Label(aboutPanel.transform, new Vector2(920f, 430f), 27, new Vector2(0f, -5f));
             body.Text.text = AboutText;
+            MenuLabel foot = Label(aboutPanel.transform, new Vector2(920f, 60f), 22, new Vector2(0f, -250f));
+            foot.Text.text = AboutFootnote;
+            foot.Text.color = new Color(0.66f, 0.66f, 0.69f);
+        }
+
+        // ---- The details panel (0.9.50) ----
+        //
+        // Under the row, for the focused deity (or Go Alone, while its button is selected): which
+        // charms it makes cheaper and dearer, as rows of the charms' own icons with the new cost
+        // under each; what else it does; and what its two challenges can earn, in a few words.
+        // The cards themselves keep only their name, icon and motto.
+
+        private const int MaxIcons = 16;
+        private const float IconSize = 46f, IconStep = 58f;
+        private static readonly Color Weak = new Color(0.88f, 0.32f, 0.29f);
+        private const string WeakHex = "#e0524a";
+
+        private sealed class IconRow
+        {
+            public MenuLabel Heading;
+            public readonly List<Image> Icons = new List<Image>();
+            public readonly List<MenuLabel> Costs = new List<MenuLabel>();
+            public GameObject Root;
+        }
+
+        private GameObject detailsPanel;
+        private CanvasGroup detailsGroup;
+        private IconRow cheaper, dearer;
+        private MenuLabel detailsText, leftFavor, rightFavor;
+        private bool showingAlone;
+
+        private void BuildDetailsPanel()
+        {
+            detailsPanel = new GameObject("Deity Details");
+            detailsPanel.transform.SetParent(Page.self.transform, false);
+            detailsPanel.AddComponent<RectTransform>().localPosition = new Vector2(0f, DetailsY);
+            detailsGroup = detailsPanel.AddComponent<CanvasGroup>();
+            detailsGroup.blocksRaycasts = false;
+
+            // A dark plate with a thin pale frame, like the rules boxes the cards had.
+            Image plate = NewImage("Plate", detailsPanel.transform, null, new Vector2(DetailsW, DetailsH));
+            plate.color = new Color(0.05f, 0.05f, 0.07f, 0.72f);
+            plate.raycastTarget = false;
+            foreach (var (at, size) in new[]
+            {
+                (new Vector2(0f, DetailsH / 2f), new Vector2(DetailsW, 2f)), (new Vector2(0f, -DetailsH / 2f), new Vector2(DetailsW, 2f)),
+                (new Vector2(-DetailsW / 2f, 0f), new Vector2(2f, DetailsH)), (new Vector2(DetailsW / 2f, 0f), new Vector2(2f, DetailsH)),
+            })
+            {
+                Image edge = NewImage("Edge", detailsPanel.transform, null, size);
+                edge.color = new Color(0.85f, 0.85f, 0.88f, 0.55f);
+                edge.raycastTarget = false;
+                edge.rectTransform.localPosition = at;
+            }
+
+            // Cheaper on the left half, Dearer on the right, each a heading over its icons.
+            cheaper = MakeRow("Cheaper", Color.white, -DetailsW / 4f);
+            dearer = MakeRow("Dearer", Weak, DetailsW / 4f);
+            Image divider = NewImage("Divider", detailsPanel.transform, null, new Vector2(2f, 110f));
+            divider.color = new Color(0.85f, 0.85f, 0.88f, 0.25f);
+            divider.raycastTarget = false;
+            divider.rectTransform.localPosition = new Vector2(0f, RowsY);
+            rowsDivider = divider.gameObject;
+            // No text smaller than the randomizer's own menu (about 21): 0.9.51's 15-19 was too small.
+            detailsText = Label(detailsPanel.transform, new Vector2(DetailsW - 60f, 70f), 22, Vector2.zero);
+            leftFavor = Label(detailsPanel.transform, new Vector2(DetailsW / 2f - 40f, 60f), 22, Vector2.zero);
+            rightFavor = Label(detailsPanel.transform, new Vector2(DetailsW / 2f - 40f, 60f), 22, Vector2.zero);
+        }
+
+        private const float RowsY = DetailsH / 2f - 70f;   // the icon rows' middle
+        private const float ColumnW = DetailsW / 2f - 40f;
+        private GameObject rowsDivider;
+
+        private IconRow MakeRow(string heading, Color colour, float x)
+        {
+            var row = new IconRow { Root = new GameObject($"{heading} Row") };
+            row.Root.transform.SetParent(detailsPanel.transform, false);
+            row.Root.AddComponent<RectTransform>().localPosition = new Vector2(x, RowsY);
+            row.Heading = Label(row.Root.transform, new Vector2(200f, 34f), 22, new Vector2(0f, 38f));
+            row.Heading.Text.text = heading;
+            row.Heading.Text.color = colour;
+            for (int i = 0; i < MaxIcons; i++)
+            {
+                Image icon = NewImage("Charm", row.Root.transform, null, new Vector2(IconSize, IconSize));
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                icon.rectTransform.localPosition = new Vector2(0f, 0f);
+                row.Icons.Add(icon);
+                MenuLabel cost = Label(row.Root.transform, new Vector2(IconStep, 26f), 20, new Vector2(0f, -36f));
+                cost.Text.color = colour;
+                row.Costs.Add(cost);
+            }
+            return row;
+        }
+
+        /// <summary>Fills a row with charms and their costs (old -> new); hides it when there are none.</summary>
+        private static void FillRow(IconRow row, List<(string Item, int From, int To)> charms)
+        {
+            row.Root.SetActive(charms.Count > 0);
+            // Centred in its half; closer together and smaller when there are many (The Many's 14).
+            float step = Mathf.Min(IconStep, ColumnW / Mathf.Max(1, charms.Count));
+            float size = Mathf.Min(IconSize, step - 6f);
+            float left = -step * (charms.Count - 1) / 2f;
+            for (int i = 0; i < MaxIcons; i++)
+            {
+                bool shown = i < charms.Count;
+                row.Icons[i].gameObject.SetActive(shown);
+                row.Costs[i].GameObject.SetActive(shown);
+                if (!shown) continue;
+                float x = left + i * step;
+                row.Icons[i].rectTransform.localPosition = new Vector2(x, 0f);
+                row.Icons[i].rectTransform.sizeDelta = new Vector2(size, size);
+                row.Costs[i].GameObject.transform.localPosition = new Vector2(x, -36f);
+                row.Icons[i].sprite = CharmSprite(charms[i].Item);
+                row.Costs[i].Text.text = $"{charms[i].From}\u2192{charms[i].To}";
+            }
+        }
+
+        private void ShowDetails(Deity d)
+        {
+            if (detailsPanel == null || d == null) return;
+            showingAlone = d.Id == "Alone";
+
+            if (d.IsLocked)
+            {
+                FillRow(cheaper, new List<(string, int, int)>());
+                FillRow(dearer, new List<(string, int, int)>());
+                rowsDivider.SetActive(false);
+                Place(detailsText, 20f, "Finish a run to unlock this deity.");
+                Place(leftFavor, -80f, "");
+                Place(rightFavor, -80f, "");
+                return;
+            }
+
+            // Each charm's cost under this deity, against the base game's (before any favor).
+            var down = new List<(string, int, int)>();
+            var up = new List<(string, int, int)>();
+            if (!showingAlone)
+                foreach (var c in DeityTable.BaseCharms)
+                {
+                    int now = DeityTable.Cost(d, c.Number, c.Cost, false);
+                    if (now < c.Cost) down.Add((c.Item, c.Cost, now));
+                    else if (now > c.Cost) up.Add((c.Item, c.Cost, now));
+                }
+
+            FillRow(cheaper, down);
+            FillRow(dearer, up);
+            bool rows = down.Count > 0 || up.Count > 0;
+            rowsDivider.SetActive(down.Count > 0 && up.Count > 0);
+            // The effects sit between the rows and the challenges (or at the top, with no rows).
+            float y = rows ? RowsY - 72f : DetailsH / 2f - 24f;
+
+            var lines = new List<string>();
+            if (DeityTable.Details.TryGetValue(d.Id, out var more))
+            {
+                lines.AddRange(more.Good);
+                lines.AddRange(more.Bad.Select(b => $"<color={WeakHex}>{b}</color>"));
+            }
+            string devout = DevoutLine(d.Id);
+            if (devout != null) lines.Add(devout);
+            string text = string.Join("\n", lines.ToArray());
+            int count = lines.Count;
+            // Four lines over the icon rows (the Shell or the Excess, Devout): a little closer, clear of the challenges.
+            float textH = (rows && count >= 4 ? 26f : 28f) * Mathf.Max(1, count);
+            detailsText.Text.rectTransform.sizeDelta = new Vector2(DetailsW - 60f, textH);
+            Place(detailsText, y - textH / 2f, text);
+
+            // The two challenges, side by side along the bottom.
+            float favorY = -DetailsH / 2f + 42f;
+            if (showingAlone)
+            {
+                Place(leftFavor, favorY, "");
+                Place(rightFavor, favorY, "");
+            }
+            else
+            {
+                // In a few words (0.9.52): how to use them is told once they're earned.
+                // Left is the medium course (practice allowed), right the hard one (death is real).
+                Place(leftFavor, favorY, $"<color=#a8a8b0>Medium challenge reward</color>\n{Named(d.LeftName, d.LeftShort ?? d.LeftFavor)}", -DetailsW / 4f);
+                Place(rightFavor, favorY, $"<color=#a8a8b0>Hard challenge reward</color>\n{Named(d.RightName, d.RightShort ?? d.RightFavor)}", DetailsW / 4f);
+            }
+        }
+
+        /// <summary>
+        /// With Devout on, the blessing's own tithe as one more downside: in red with its weight if
+        /// found (the run starts with it), else locked with its hint, or still to come if unbuilt.
+        /// </summary>
+        private static string DevoutLine(string deityId)
+        {
+            if (!DeityRunMod.GS.Devout || !Tithes.AnyOwnFound()) return null;
+            TitheDef own = Tithes.OwnFor(deityId);
+            if (own == null) return null;
+            if (!own.Built) return $"<color=#8c8c99>Devout: this blessing's tithe is still to come</color>";
+            if (!Tithes.Found(own.Id)) return $"<color=#8c8c99>Devout: locked. {own.Hint}</color>";
+            return $"<color={WeakHex}><b>Devout: {own.Name}</b> ({own.Weight}): {own.Text}</color>";
+        }
+
+        private static string Named(string name, string text) => string.IsNullOrEmpty(name) ? text : $"<b>{name}</b>: {text}";
+
+        private static void Place(MenuLabel label, float y, string text, float x = 0f)
+        {
+            label.GameObject.transform.localPosition = new Vector2(x, y);
+            label.Text.text = text ?? "";
         }
 
         /// <summary>The Modding API's list of installed mods, top left: hidden while this page is up.</summary>
@@ -246,7 +585,7 @@ namespace DeityRun.Blessings
         }
 
         /// <summary>The About panel is open, or still fading: nothing behind it can be chosen.</summary>
-        private bool Reading => aboutAlpha > 0.01f || AboutSelected;
+        private bool Reading => aboutAlpha > 0.01f || AboutWanted;
 
         private bool AboutSelected =>
             EventSystem.current != null && EventSystem.current.currentSelectedGameObject == about.GameObject;
@@ -268,15 +607,27 @@ namespace DeityRun.Blessings
                 bool locked = d.IsLocked;
                 s.Title.Text.text = s.K == 0 ? "" : d.Name.ToUpperInvariant();   // the focus button shows the centered name
                 s.Flavor.Text.text = locked ? "Locked" : d.Flavor;
-                s.Rules.Text.text = locked
-                    ? "Finish a run to unlock"
-                    : $"{d.Plus}\n<color=#e0524a>{d.Minus}</color>";
                 s.Lock.gameObject.SetActive(locked);
                 s.Icon.gameObject.SetActive(!locked);
                 if (!locked) s.Icon.sprite = CharmSprite(d.SpriteCharm);
             }
             Deity center = DeityAt(0);
             focusButton.Text.text = center.Name.ToUpperInvariant();
+            if (tithesButton != null) tithesButton.Text.text = TithePage.ButtonText(center.Id);
+            LinkDevout();
+            ShowDetails(showingAlone ? DeityTable.Get("Alone") : center);
+        }
+
+        /// <summary>The Devout switch: shown once any blessing's tithe is found, gold while on.</summary>
+        private void LinkDevout()
+        {
+            if (devoutButton == null) return;
+            bool shown = Tithes.AnyOwnFound();
+            devoutButton.GameObject.SetActive(shown);
+            devoutButton.Text.text = $"Devout: {(DeityRunMod.GS.Devout ? "On" : "Off")}";
+            devoutButton.Text.color = DeityRunMod.GS.Devout ? new Color(1f, 0.82f, 0.35f) : Color.white;
+            if (shown) tithesButton.SetNeighbor(Neighbor.Up, devoutButton);
+            else tithesButton.SetNeighbor(Neighbor.Up, focusButton);
         }
 
         private static readonly Dictionary<string, Sprite> charmSprites = new Dictionary<string, Sprite>();
@@ -322,12 +673,19 @@ namespace DeityRun.Blessings
                 }
             }
 
-            // Selecting the logo (moving down to it, or hovering it) shows what a Deity Run is.
-            float target = AboutSelected ? 1f : 0f;
+            // Go Alone selected: the panel tells what going alone means; back on the cards, the focused deity.
+            bool alone = EventSystem.current != null && EventSystem.current.currentSelectedGameObject == goAlone.GameObject;
+            if (alone != showingAlone) ShowDetails(alone ? DeityTable.Get("Alone") : DeityAt(0));
+
+            MouseAbout();
+
+            // The logo selected (a controller), or the mouse's rules (MouseAbout): what a Deity Run is.
+            float target = AboutWanted ? 1f : 0f;
             if (aboutAlpha != target)
             {
                 aboutAlpha = Mathf.MoveTowards(aboutAlpha, target, Time.unscaledDeltaTime * 6f);
                 aboutPanel.GetComponent<CanvasGroup>().alpha = aboutAlpha;
+                if (detailsGroup != null) detailsGroup.alpha = 1f - aboutAlpha;
                 Layout();
             }
 
@@ -346,11 +704,13 @@ namespace DeityRun.Blessings
             private void Update() => Owner?.Tick();
         }
 
-        /// <summary>The mouse leaving the logo (see the constructor).</summary>
-        private sealed class HoverExit : MonoBehaviour, IPointerExitHandler
+        /// <summary>The pointer on the logo: entering, pressing and letting go (see the constructor).</summary>
+        private sealed class LogoPointer : MonoBehaviour, IPointerEnterHandler, IPointerDownHandler, IPointerUpHandler
         {
-            public Action OnExit;
-            public void OnPointerExit(PointerEventData eventData) => OnExit?.Invoke();
+            public Action Entered, Pressed, Released;
+            public void OnPointerEnter(PointerEventData eventData) => Entered?.Invoke();
+            public void OnPointerDown(PointerEventData eventData) => Pressed?.Invoke();
+            public void OnPointerUp(PointerEventData eventData) => Released?.Invoke();
         }
 
         /// <summary>Mouse clicks on a card (see MakeSlot).</summary>

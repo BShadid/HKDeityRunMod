@@ -81,12 +81,68 @@ namespace DeityRun.Hub
             DeityRunMod.Instance.Log($"Sly's stock for the run (first five of each list): {string.Join("; ", log)}");
         }
 
+        /// <summary>
+        /// An ability walked past in a loop (0.9.93): Sly sells it, on every visit until it's bought
+        /// (no stock tag, so it's always on show, beside the visit's three). Added to his shop
+        /// mid-run; the shop is put back in place so the new item loads with it.
+        /// </summary>
+        public static bool SellMissed(string itemName, int price)
+        {
+            ShopPlacement sly = ItemChanger.Internal.Ref.Settings.GetPlacements().OfType<ShopPlacement>().FirstOrDefault(p => p.Name == LocationNames.Sly);
+            AbstractItem item = Finder.GetItem(itemName);
+            if (sly == null || item == null)
+            {
+                DeityRunMod.Instance.LogWarn($"Sly: couldn't stock {itemName} ({(sly == null ? "no shop of his" : "no such item")})");
+                return false;
+            }
+            if (sly.Items.Any(i => i.name == itemName && !i.IsObtained())) return true;   // already for sale
+            sly.AddItemWithCost(item, price);
+            ItemChangerMod.AddPlacements(new AbstractPlacement[] { sly }, PlacementConflictResolution.Replace);
+            FitPreviews(sly);
+            DeityRunMod.Instance.Log($"Sly: now sells {itemName}, walked past, for {price} Geo");
+            return true;
+        }
+
+        /// <summary>
+        /// ItemChanger keeps a shop's preview texts in an array sized to its stock the first time
+        /// the shop is shown. An item added later (a walked-past ability, 0.9.100) falls past its end,
+        /// and opening the shop throws (ShopPlacement.OnPreviewBatch). The array grows to fit, its
+        /// texts kept. Also run as a save loads, for a save whose Sly already sells one.
+        /// </summary>
+        public static void FitPreviews(ShopPlacement sly = null)
+        {
+            try
+            {
+                sly = sly ?? ItemChanger.Internal.Ref.Settings?.GetPlacements().OfType<ShopPlacement>().FirstOrDefault(p => p.Name == LocationNames.Sly);
+                MultiPreviewRecordTag record = sly?.GetTag<MultiPreviewRecordTag>();
+                if (record?.previewTexts == null || record.previewTexts.Length >= sly.Items.Count) return;
+                string[] grown = new string[sly.Items.Count];
+                Array.Copy(record.previewTexts, grown, record.previewTexts.Length);
+                record.previewTexts = grown;
+                DeityRunMod.Instance.Log($"Sly: the shop's preview list grown to {grown.Length} for the new stock");
+            }
+            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Sly: couldn't fit the preview list: {e.Message}"); }
+        }
+
         /// <summary>Sly is in his Dirtmouth shop from the start of a Deity Run.</summary>
         public static void Hook()
         {
             Modding.ModHooks.GetPlayerBoolHook += (name, orig) =>
                 name == nameof(PlayerData.slyRescued) && DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun ? true : orig;
+            // 0.9.190: with all three nail arts, the game sends Sly down to his storeroom to wait as a
+            // Nailmaster, and the shop stands empty: a missed ability couldn't be bought. In a Deity Run's
+            // shop he hasn't heard about the arts.
+            Modding.ModHooks.GetPlayerBoolHook += (name, orig) =>
+            {
+                if (!orig || name != nameof(PlayerData.hasAllNailArts) || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return orig;
+                if (GameManager.instance == null || GameManager.instance.sceneName != ShopScene) return orig;
+                if (!storeroomLogged) { storeroomLogged = true; DeityRunMod.Instance.Log("Sly: all three nail arts known, but he keeps the shop (not the storeroom)"); }
+                return false;
+            };
         }
+
+        private const string ShopScene = "Room_shop";
+        private static bool storeroomLogged;
 
         private static readonly List<SlyStockTag> registered = new List<SlyStockTag>();
 

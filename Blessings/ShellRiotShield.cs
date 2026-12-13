@@ -11,7 +11,8 @@ namespace DeityRun.Blessings
     /// <summary>
     /// The Shell's right favor (0.9.4): a riot shield made from the Dreamshield.
     ///
-    /// Holding Dream Nail (Y on a pad; not with Up, which is the Dream Gate return) braces: the
+    /// Holding Dream Nail with Down (Y + Down on a pad; from 0.9.38, as Dream Nail alone is the Shell's
+    /// lifeseed grenade and Dream Nail + Up the Dream Gate return) braces: the
     /// Knight stands still in the Focus pose and the shield assembles in front of them at arm's
     /// length from its scattered petals (its Form animation); letting go, it comes apart again (its
     /// Disappear animation). It isn't worn otherwise (0.9.9: the shield on the back is gone).
@@ -64,6 +65,12 @@ namespace DeityRun.Blessings
         private readonly Dictionary<string, List<AudioClip>> sounds = new Dictionary<string, List<AudioClip>>();
         private Coroutine showing;             // assembling or coming apart
         private ShieldAura aura;               // the glow and the wind off the shield while it's raised
+        // Bulwark's sounds (0.9.56): the Dreamshield's hum while the shield is held out, and its
+        // attack when a blow stuns what's in front.
+        private AudioClip loopClip, attackClip;
+        private AudioSource loopSource;
+        private bool breakingAway;
+        private const string LoopName = "dreamshield_loop", AttackName = "dreamshield_attack";
 
         // Knight-local place, braced: centred on the Knight's head height, at arm's length.
         // The Knight faces -x at a scale of +1.
@@ -110,6 +117,9 @@ namespace DeityRun.Blessings
                 GameObject copy = Instantiate(prefab);
                 copy.SetActive(false);
                 CollectSounds(copy);
+                // The hum is the Dreamshield's own looping audio, before the copy's sources go.
+                loopClip = copy.GetComponentsInChildren<AudioSource>(true).Select(src => src.clip).FirstOrDefault(c => c != null && c.name == LoopName);
+                attackClip = sounds.Values.SelectMany(l => l).FirstOrDefault(c => c != null && c.name == AttackName);
                 shieldAnim = copy.GetComponentsInChildren<tk2dSpriteAnimator>(true).FirstOrDefault();
                 if (shieldAnim != null)
                 {
@@ -147,6 +157,16 @@ namespace DeityRun.Blessings
             // but still behind foreground scenery. (The Dreamshield's own copy drew above everything.)
             foreach (Renderer r in lookRenderers)
                 if (r != null && heroRenderer != null) { r.sortingLayerID = heroRenderer.sortingLayerID; r.sortingOrder = heroRenderer.sortingOrder; }
+            if (loopClip == null) loopClip = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == LoopName);
+            if (attackClip == null) attackClip = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == AttackName);
+            loopSource = holder.gameObject.AddComponent<AudioSource>();
+            loopSource.loop = true;
+            loopSource.playOnAwake = false;
+            loopSource.spatialBlend = 0f;
+            AudioSource heroAudio = hero.GetComponent<AudioSource>();
+            if (heroAudio != null) loopSource.outputAudioMixerGroup = heroAudio.outputAudioMixerGroup;   // the game's sound volume
+            loopSource.volume = DeityRunMod.GS.ShellShieldHumVolume;
+            DeityRunMod.Instance.Log($"Bulwark: hum {(loopClip != null ? loopClip.name : "not found")}, stun sound {(attackClip != null ? attackClip.name : "not found (the Dreamshield's strike sounds stand in)")}");
             string heard = sounds.Count == 0 ? "none" : string.Join("; ", sounds.Select(kv => $"{kv.Key}: {string.Join(", ", kv.Value.Select(c => c.name).Distinct())}"));
             DeityRunMod.Instance.Log($"Riot shield: sounds by state: {heard}; drawn on {(heroRenderer != null ? heroRenderer.sortingLayerName + " " + heroRenderer.sortingOrder : "no Knight renderer")}");
             aura = ShieldAura.Make(holder, heroRenderer, sparkles.Select(g => g.GetComponent<ParticleSystemRenderer>()).FirstOrDefault(r => r != null));
@@ -325,13 +345,21 @@ namespace DeityRun.Blessings
             if (holder == null || builtFor != hero) { holder = null; look = null; shieldAnim = null; Build(hero); }
             holder.gameObject.SetActive(!hero.cState.dead);
 
+            // The hum plays exactly while the shield is held out (braced, and not yet broken away).
+            bool humming = guard == Guard.Braced && !breakingAway && !hero.cState.dead;
+            if (loopSource != null && loopClip != null)
+            {
+                if (humming && !loopSource.isPlaying) { loopSource.clip = loopClip; loopSource.Play(); }
+                else if (!humming && loopSource.isPlaying) loopSource.Stop();
+            }
+
             bool wasReady = Ready;
             charge = Mathf.MoveTowards(charge, 1f, Time.deltaTime / Mathf.Max(0.1f, DeityRunMod.GS.ShellShieldRecharge));
             if (!wasReady && Ready && !striking) { JustReady = true; PlaySound(ReadySounds); }
 
             HeroActions a = InputHandler.Instance != null ? InputHandler.Instance.inputActions : null;
             bool paused = GameManager.instance == null || GameManager.instance.isPaused;
-            bool wantBrace = a != null && !paused && a.dreamNail.IsPressed && !a.up.IsPressed;
+            bool wantBrace = a != null && !paused && a.dreamNail.IsPressed && a.down.IsPressed;   // 0.9.38: Dream Nail + Down (Dream Nail alone is the lifeseed grenade)
 
             if (guard == Guard.Down)
             {
@@ -354,6 +382,7 @@ namespace DeityRun.Blessings
         private void Brace(HeroController hero)
         {
             guard = Guard.Braced;
+            breakingAway = false;
             hero.RelinquishControl();
             hero.StopAnimationControl();
             tk2dSpriteAnimator anim = hero.GetComponent<tk2dSpriteAnimator>();
@@ -437,7 +466,10 @@ namespace DeityRun.Blessings
                 shieldAnim.Play(strikeClip);
                 strikeTime = Mathf.Clamp(Length(shieldAnim, strikeClip), 0.1f, 0.5f);
             }
-            PlaySound(StrikeSounds);
+            // The stun's sound: the Dreamshield's attack (0.9.56), or its strike sounds if that isn't found.
+            AudioSource heroSrc = hero.GetComponent<AudioSource>();
+            if (attackClip != null && heroSrc != null) heroSrc.PlayOneShot(attackClip);
+            else PlaySound(StrikeSounds);
 
             // The bash: everything just in front is knocked back and held still for a moment.
             Vector3 front = holder.position;
@@ -465,11 +497,13 @@ namespace DeityRun.Blessings
             yield return new WaitForSeconds(strikeTime);
 
             // Then it breaks away, as the Dreamshield does, until it's recharged.
+            breakingAway = true;
             PlaySound(BreakSounds);
             yield return ComeApart(Mathf.Clamp(Length(shieldAnim, breakClip), 0.05f, 0.6f));
             Lower(hero, "struck");   // nothing to brace behind until it's back (still striking: no second scatter)
             hero.cState.invulnerable = false;
             striking = false;
+            breakingAway = false;
         }
     }
 

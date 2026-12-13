@@ -17,7 +17,7 @@ namespace DeityRun.Guardians
     /// which take it from level 2 to its highest, 4), or Pale Ore (the other even loops: 6, 8, 10).
     ///
     /// It appears in the arena a moment after the guardian falls. If the Knight leaves without it,
-    /// or the mod missed the fall, it's waiting for them in Dirtmouth instead.
+    /// or the mod missed the fall, it's waiting for them in Dirtmouth instead, right of the well.
     /// </summary>
     internal static class GuardianRewards
     {
@@ -32,14 +32,15 @@ namespace DeityRun.Guardians
         /// The Excess gets half (0.9.23): loops 1, 5 and 9 and the echo, 4 in a run. Its other odd
         /// loops (3, 7, 11) give Pale Ore instead.
         /// </summary>
-        public static bool GivesNotch(int loop) => Blessings.BlessingRules.Current?.Id == "Excess"
+        public static bool GivesNotch(int loop) => loop > Generation.LoopPlans.RunLoops ? false   // past the last: Pale Ore (0.9.70)
+            : Blessings.BlessingRules.Current?.Id == "Excess"
             ? loop % 4 == 1 || loop == Generation.LoopPlans.RunLoops
             : NormallyGivesNotch(loop);
         public static bool GivesGrowth(int loop) => !NormallyGivesNotch(loop) && loop <= 4;
 
         /// <summary>The headline reward, as the log names it.</summary>
         public static string RewardName(int loop) =>
-            GivesNotch(loop) ? "+1 notch" : GivesGrowth(loop) ? "Grimmchild grows" : "Pale Ore";
+            (GivesNotch(loop) ? "+1 notch" : GivesGrowth(loop) ? "Grimmchild grows" : "Pale Ore") + (DreamerSeal.Due(loop) ? ", a Dreamer's seal" : "");
 
         public static void SpawnInArena(int loop)
         {
@@ -47,7 +48,11 @@ namespace DeityRun.Guardians
             GameManager.instance.StartCoroutine(SpawnWhenGrounded(loop, LoopChain.GuardianScene, SettleSeconds));
         }
 
-        /// <summary>Arriving in Dirtmouth at the end of a loop: hand over anything the arena didn't.</summary>
+        /// <summary>
+        /// Arriving in Dirtmouth at the end of a loop: anything the arena didn't hand over waits to
+        /// the right of the well (0.9.62; it used to land beside the Knight as they came up out of it),
+        /// every visit until taken.
+        /// </summary>
         public static void OnReturnHome(int loop)
         {
             // Home without beating it (0.4.4 found a way round False Knight): no reward.
@@ -58,15 +63,20 @@ namespace DeityRun.Guardians
             }
             AbstractPlacement existing = Placement(loop);
             if (!DeityRunMod.LS.GuardianRewardSpawned.Contains(loop) || existing == null)
-            {
-                GameManager.instance.StartCoroutine(SpawnWhenGrounded(loop, LoopChain.HubScene, 0.5f));
-                return;
-            }
+                existing = Make(loop, MissedAbilities.Nowhere, Vector3.zero);
+            else if (SceneOf(existing) == LoopChain.HubScene)
+                return;   // an older save's, made in Dirtmouth: ItemChanger puts it out itself
 
-            List<AbstractItem> left = existing.Items.Where(i => !i.IsObtained()).ToList();
-            if (left.Count == 0) return;
-            DeityRunMod.Instance.Log($"Loop {loop}'s guardian reward was left behind; it followed you home");
-            GameManager.instance.StartCoroutine(Respawn(existing, left));
+            if (existing.Items.All(i => i.IsObtained())) return;
+            MissedAbilities.WaitForGuardian(existing.Name);
+            DeityRunMod.Instance.Log($"Loop {loop}'s guardian reward wasn't taken in the arena; it waits right of the well in Dirtmouth");
+        }
+
+        /// <summary>The scene a placement's location is in, by reflection (null if it can't tell).</summary>
+        private static string SceneOf(AbstractPlacement p)
+        {
+            object location = p.GetType().GetField("Location")?.GetValue(p) ?? p.GetType().GetProperty("Location")?.GetValue(p, null);
+            return (location as AbstractLocation)?.sceneName;
         }
 
         private static IEnumerator SpawnWhenGrounded(int loop, string scene, float settle)
@@ -76,13 +86,6 @@ namespace DeityRun.Guardians
             if (GameManager.instance.sceneName != scene) yield break;   // left first: Dirtmouth has it
             if (DeityRunMod.LS.GuardianRewardSpawned.Contains(loop)) yield break;
             Spawn(loop, scene);
-        }
-
-        private static IEnumerator Respawn(AbstractPlacement placement, List<AbstractItem> items)
-        {
-            yield return new WaitForSeconds(0.5f);
-            yield return WaitForGround();
-            Place(placement, items, HeroController.instance.transform.position);
         }
 
         private static IEnumerator WaitForGround()
@@ -97,18 +100,23 @@ namespace DeityRun.Guardians
             }
         }
 
+        /// <summary>In the arena, a fixed spot in the middle of its floor (0.9.17): beside the Knight, the offer's charms could land in awkward places.</summary>
         private static void Spawn(int loop, string scene)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            Vector3 at = HeroController.instance.transform.position;
-            // In the arena, a fixed spot in the middle of its floor (0.9.17): beside the Knight, the
-            // offer's charms could land in awkward places. At home, beside the Knight as before.
-            if (scene == LoopChain.GuardianScene) at = ArenaCenter(at);
+            Vector3 at = ArenaCenter(HeroController.instance.transform.position);
+            AbstractPlacement p = Make(loop, scene, at);
+            Place(p, p.Items, at);
+        }
 
+        /// <summary>The loop's guardian reward as a placement: its headline item and the guardian's offer.</summary>
+        private static AbstractPlacement Make(int loop, string scene, Vector3 at)
+        {
+            LocalSettings ls = DeityRunMod.LS;
             var items = new List<AbstractItem>();
             if (GivesNotch(loop)) items.Add(Finder.GetItem(ItemNames.Charm_Notch));
             else if (GivesGrowth(loop)) items.Add(GrimmchildGrowthItem.Make());
             else items.Add(Finder.GetItem(ItemNames.Pale_Ore));
+            if (DreamerSeal.Due(loop)) items.Add(DreamerSeal.Make(ls.RunSeed));
             if (ls.GuardianOfferByLoop.TryGetValue(loop, out List<string> offer) && offer.Count > 0)
                 items.Add(CacheItem.Make($"L{loop}G", "Guardian's Offer", new List<string>(offer), Blessings.BlessingRules.OfferPicks));
 
@@ -125,40 +133,9 @@ namespace DeityRun.Guardians
             p.Add(items.Where(i => i != null));
             ItemChangerMod.AddPlacements(new[] { p }, PlacementConflictResolution.Replace);
             ls.GuardianRewardSpawned.Add(loop);
-
-            Place(p, p.Items, at);
             DeityRunMod.Instance.Log($"Guardian reward for loop {loop} in {scene}: {string.Join(", ", p.Items.Select(i => i.name))}" +
                 (offer != null ? $" ({string.Join(", ", offer)})" : ""));
-        }
-
-        /// <summary>
-        /// The loop's ability, if it was walked past (0.4.5: Right Mantis Claw was skipped, and the
-        /// next loops are generated as if you have it). It waits beside you in Dirtmouth, a little
-        /// apart from the guardian's reward, the same way that reward follows you home.
-        /// </summary>
-        public static void AbilityFollowsHome(int loop, string abilityLocation)
-        {
-            if (abilityLocation == null) return;
-            AbstractPlacement p = Ref.Settings.GetPlacements().FirstOrDefault(x => x.Name == abilityLocation);
-            if (p == null) return;
-            List<AbstractItem> left = p.Items.Where(i => !i.IsObtained()).ToList();
-            if (left.Count == 0) return;
-            DeityRunMod.Instance.Log($"Loop {loop}'s ability ({string.Join(", ", left.Select(i => i.name))}) was walked past; it followed you home");
-            GameManager.instance.StartCoroutine(RespawnBeside(p, left, 2.5f));
-        }
-
-        private static IEnumerator RespawnBeside(AbstractPlacement placement, List<AbstractItem> items, float dx)
-        {
-            yield return new WaitForSeconds(0.5f);
-            yield return WaitForGround();
-            Vector3 hero = HeroController.instance.transform.position;
-            // Toward open floor: whichever side has more room before a wall.
-            RaycastHit2D right = Physics2D.Raycast(hero, Vector2.right, 6f, 1 << 8);
-            RaycastHit2D left = Physics2D.Raycast(hero, Vector2.left, 6f, 1 << 8);
-            float rightRoom = right.collider != null ? right.distance : 6f;
-            float leftRoom = left.collider != null ? left.distance : 6f;
-            float x = rightRoom >= leftRoom ? hero.x + Mathf.Min(dx, rightRoom - 0.8f) : hero.x - Mathf.Min(dx, leftRoom - 0.8f);
-            Place(placement, items, new Vector3(x, hero.y, hero.z));
+            return p;
         }
 
         private const int Terrain = 1 << 8;
@@ -215,9 +192,10 @@ namespace DeityRun.Guardians
             return new Vector3(centerX, floor.point.y + above, hero.z);
         }
 
-        private static void Place(AbstractPlacement p, IEnumerable<AbstractItem> items, Vector3 at)
+        internal static void Place(AbstractPlacement p, IEnumerable<AbstractItem> items, Vector3 at, Cost cost = null)
         {
-            var info = new ContainerInfo(Container.Shiny, p, items, FlingType.DirectDeposit);
+            // A cost (a walked-past ability's price, 0.9.92) makes the pickup ask before it gives.
+            var info = new ContainerInfo(Container.Shiny, p, items, FlingType.DirectDeposit, cost);
             GameObject shiny = ShinyUtility.MakeNewMultiItemShiny(info);
             shiny.transform.position = new Vector3(at.x, at.y, shiny.transform.position.z);
             shiny.SetActive(true);
@@ -227,17 +205,237 @@ namespace DeityRun.Guardians
             Ref.Settings.GetPlacements().FirstOrDefault(p => p.Name == Prefix + loop);
 
         /// <summary>
-        /// Grimmchild's level: 2 when first found (ItemChanger's Grimmchild2), +1 for each of loops 2
-        /// and 4's guardians beaten, up to 4. Levels earned before finding Grimmchild apply when it's found.
-        /// Called on every room change, so it catches up whenever Grimmchild arrives.
+        /// The Grimmchild by the Knight, made again so it reads its new level now (0.9.94): a copy of it
+        /// in its place, the old one gone. Mitosis twins are left be (they go at the next room).
         /// </summary>
-        public static void ApplyGrimmchild()
+        public static void RemakeGrimmchild()
+        {
+            foreach (PlayMakerFSM fsm in Object.FindObjectsOfType<PlayMakerFSM>())
+            {
+                GameObject g = fsm?.gameObject;
+                if (g == null || fsm.FsmName != "Control" || !g.name.StartsWith("Grimmchild") || g.name.Contains("Mitosis")) continue;
+                GameObject copy = Object.Instantiate(g, g.transform.parent);
+                copy.name = g.name;
+                copy.transform.position = g.transform.position;
+                Object.Destroy(g);
+                DeityRun.Blessings.DevouringSwarm.OnMade(copy, 0);   // asleep, it stays out of sight (0.9.128)
+                DeityRunMod.Instance.Log($"Grimmchild grows now: {g.name} made again at level {PlayerData.instance.GetInt(nameof(PlayerData.grimmChildLevel))}");
+                return;
+            }
+            DeityRunMod.Instance.Log("Grimmchild grows: no Grimmchild by the Knight to remake (it'll be grown in the next room)");
+        }
+
+        /// <summary>
+        /// The run's Grimmchild level: 2 when first found (ItemChanger's Grimmchild2), +1 for each of
+        /// loops 2 and 4's guardians beaten, up to 4 (+1 for Troupe Master Grimm); under Devouring
+        /// Swarm, while any Grimmchild is starved, at least the best they reached before starving.
+        /// </summary>
+        internal static int FullLevel()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            int full = Mathf.Min(4, 2 + ls.GrimmchildGrowth + TroupeBonus());
+            if (DeityRun.Blessings.DevouringSwarm.Active && ls.SwarmGrimmLost > 0)
+                full = Mathf.Max(full, Mathf.Min(4, ls.SwarmGrimmBest));
+            return full;
+        }
+
+        /// <summary>
+        /// One Grimmchild's level (0.9.113): 0 the one by the Knight, 1 its Mitosis twin. Each starving
+        /// takes a level of its own while it has one to spare (0.9.128: down to 2, the last that
+        /// hunts; starving there it curls up asleep instead), the other keeping its own.
+        /// </summary>
+        internal static int ChildLevel(int slot)
+        {
+            int full = FullLevel();
+            if (!DeityRun.Blessings.DevouringSwarm.Active) return full;
+            return Mathf.Max(Mathf.Min(2, full), full - DeityRun.Blessings.DevouringSwarm.Down(slot));
+        }
+
+        /// <summary>The save's level: the Grimmchild by the Knight's.</summary>
+        internal static int TargetLevel() => ChildLevel(0);
+
+        /// <summary>
+        /// Troupe Master Grimm beaten in his tent (0.9.109): Grimmchild grows a level for it, as in
+        /// the base game, on top of the guardians' growth (still no higher than 4). Beat him early and
+        /// the child is stronger early. From 0.9.120 by the run's own record of his fall
+        /// (`TroupeMasterBeaten`, Hub.GrimmTent): the game marks him killed as his fight begins.
+        /// </summary>
+        internal static int TroupeBonus() => DeityRunMod.LS != null && DeityRunMod.LS.TroupeMasterBeaten ? 1 : 0;
+
+        /// <summary>Troupe Master Grimm has just fallen: Grimmchild grows there and then.</summary>
+        internal static void TroupeMasterFell()
+        {
+            if (!ApplyGrimmchild()) return;
+            DeityRunMod.Instance.Log("Grimmchild grows with Troupe Master Grimm's fall");
+            RemakeGrimmchild();
+        }
+
+        /// <summary>
+        /// Grimmchild's level, set to the run's (TargetLevel). Called on every room change, so it
+        /// catches up whenever Grimmchild arrives. From 0.9.108 the run owns the level outright, down
+        /// as well as up: 0.9.107's save held 5 (Carefree Melody's number, set by the game, not the
+        /// mod), which the child's machine doesn't know; it flew as level 1 and shot flameballs of 0
+        /// damage, never hungered, and loop 2's growth was skipped. Returns whether it changed.
+        /// </summary>
+        public static bool ApplyGrimmchild()
         {
             PlayerData pd = PlayerData.instance;
-            if (pd == null || !pd.GetBool(nameof(PlayerData.gotCharm_40))) return;
-            int target = Mathf.Min(4, 2 + DeityRunMod.LS.GrimmchildGrowth);
-            if (pd.GetInt(nameof(PlayerData.grimmChildLevel)) < target)
-                pd.SetInt(nameof(PlayerData.grimmChildLevel), target);
+            if (pd == null || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || !pd.GetBool(nameof(PlayerData.gotCharm_40))) return false;
+            int now = pd.GetInt(nameof(PlayerData.grimmChildLevel));
+            int target = TargetLevel();
+            if (now == target) return false;
+            settingLevel = true;
+            try { pd.SetInt(nameof(PlayerData.grimmChildLevel), target); }
+            finally { settingLevel = false; }
+            if (now > 4 || now < 1) DeityRunMod.Instance.LogWarn($"Grimmchild: its level read {now}; set to the run's {target}");
+            else DeityRunMod.Instance.Log($"Grimmchild: level {now} -> {target} (growth {DeityRunMod.LS.GrimmchildGrowth}" +
+                (TroupeBonus() > 0 ? ", +1 for Troupe Master Grimm" : "") + (target < FullLevel() ? ", a level down for hunger" : "") + ")");
+            return true;
+        }
+
+        /// <summary>
+        /// The Grimmchild by the Knight reads its level only as it's made: once settled ("Follow"),
+        /// if the level it flies at isn't the save's, it's made again (0.9.108; so a level put right
+        /// on a room change shows at once, whichever came first, the change or the child).
+        /// </summary>
+        public static void CheckGrimmchild()
+        {
+            PlayerData pd = PlayerData.instance;
+            if (pd == null || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || HeroController.instance == null) return;
+            if (!pd.GetBool(nameof(PlayerData.equippedCharm_40))) return;
+            int level = pd.GetInt(nameof(PlayerData.grimmChildLevel));
+            // The one found last time, while it lasts (0.9.131: every machine in the room was looked
+            // through once a second for it).
+            if (knownChild == null || !knownChild.gameObject.activeInHierarchy)
+            {
+                knownChild = null;
+                foreach (PlayMakerFSM fsm in Object.FindObjectsOfType<PlayMakerFSM>())
+                {
+                    if (fsm == null || fsm.FsmName != "Control") continue;
+                    string n = fsm.gameObject.name;
+                    if (n.StartsWith("Grimmchild") && !n.Contains("Mitosis")) { knownChild = fsm; break; }
+                }
+            }
+            foreach (PlayMakerFSM fsm in knownChild != null ? new[] { knownChild } : new PlayMakerFSM[0])
+            {
+                GameObject g = fsm.gameObject;
+                if (fsm.ActiveStateName != "Follow") return;
+                HutongGames.PlayMaker.FsmInt flying = fsm.FsmVariables.IntVariables.FirstOrDefault(v => v.Name == "Grimm Level");
+                if (flying == null || flying.Value == level) return;
+                // Never round and round: if a remake doesn't take (something answering for the
+                // save with another level), it's said once and left.
+                string scene = GameManager.instance != null ? GameManager.instance.sceneName : "";
+                if (remakeScene != scene) { remakeScene = scene; remakes = 0; }
+                if (++remakes > 2)
+                {
+                    if (remakes == 3) DeityRunMod.Instance.LogWarn($"Grimmchild: still flying at level {flying.Value} after being made again at {level}; left as it is in {scene}");
+                    return;
+                }
+                DeityRunMod.Instance.Log($"Grimmchild: flying at level {flying.Value}, the save says {level}; made again");
+                RemakeGrimmchild();
+                return;
+            }
+        }
+
+        private static PlayMakerFSM knownChild;
+        private static string remakeScene;
+        private static int remakes;
+        private static bool settingLevel;
+        private static readonly HashSet<string> levelTold = new HashSet<string>();
+
+        /// <summary>
+        /// In a Deity Run, nothing but the run sets Grimmchild's level (0.9.108): anything else that
+        /// tries (the Troupe's tent, another mod) is kept to the run's level, and logged once with
+        /// where it came from, so whatever set 5 in 0.9.107's save can be found.
+        /// </summary>
+        public static void HookGrimmLevel()
+        {
+            Modding.ModHooks.SetPlayerIntHook += (name, value) =>
+            {
+                if (name != nameof(PlayerData.grimmChildLevel) || settingLevel) return value;
+                PlayerData pd = PlayerData.instance;
+                LocalSettings ls = DeityRunMod.LS;
+                if (pd == null || ls == null || !ls.IsDeityRun || !pd.GetBool(nameof(PlayerData.gotCharm_40))) return value;
+                int want = TargetLevel();
+                if (value == want) return value;
+                string scene = GameManager.instance != null ? GameManager.instance.sceneName : "?";
+                if (levelTold.Add($"{value}@{scene}"))
+                    DeityRunMod.Instance.LogWarn($"Grimmchild: something set its level to {value} in {scene}; kept at the run's {want}. From: {Caller()}");
+                return want;
+            };
+        }
+
+        /// <summary>The methods that led here, past the hook itself, for the log.</summary>
+        private static string Caller()
+        {
+            try
+            {
+                var frames = new System.Diagnostics.StackTrace(1, false).GetFrames() ?? new System.Diagnostics.StackFrame[0];
+                var names = frames.Select(f => f.GetMethod()).Where(m => m != null && m.DeclaringType != null)
+                    .Select(m => $"{m.DeclaringType.Name}.{m.Name}")
+                    .Where(n => !n.StartsWith("GuardianRewards") && !n.StartsWith("ModHooks") && !n.StartsWith("<"))
+                    .Take(6);
+                return string.Join(" < ", names.ToArray());
+            }
+            catch { return "?"; }
+        }
+    }
+
+    /// <summary>
+    /// A Dreamer's seal (0.9.114): left by one guardian partway through the run (GS.DreamerLoop, loop
+    /// 6 of 12), with its usual reward. Breaking it infects the Crossroads, as the first Dreamer does
+    /// in the base game: more and fiercer foes there for the rest of the run, the well's room
+    /// included. Which Dreamer is drawn from the run's seed. Only the Dreamer's own flags and the
+    /// infection are set, not the rest of ItemChanger's Dreamer (Lemm leaving his shop for the
+    /// fountain would empty his market stall; the count of Dreamers moves other things along).
+    /// </summary>
+    public class DreamerSeal : AbstractItem
+    {
+        public string dreamer;
+
+        private static readonly string[] Dreamers = { "Lurien", "Monomon", "Herrah" };
+
+        public static bool Due(int loop)
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            int at = DeityRunMod.GS.DreamerLoop;
+            return ls != null && at > 0 && loop == at && loop <= Generation.LoopPlans.RunLoops && ls.DreamerTaken == null;
+        }
+
+        public static DreamerSeal Make(int runSeed)
+        {
+            string who = Dreamers[new System.Random(unchecked(runSeed * 13 + 0xD4EA)).Next(Dreamers.Length)];
+            UIDef ui = Finder.GetItem(who)?.UIDef?.Clone();
+            if (ui is BigUIDef big)
+            {
+                big.descOne = new BoxedString("A seal is broken.");
+                big.descTwo = new BoxedString("The Infection spreads through the Crossroads.");
+            }
+            return new DreamerSeal
+            {
+                name = "DeityRun_Dreamer",
+                dreamer = who,
+                UIDef = ui ?? new MsgUIDef
+                {
+                    name = new BoxedString(who),
+                    shopDesc = new BoxedString("The Infection spreads through the Crossroads."),
+                    sprite = new ItemChangerSprite("ShopIcons.Geo"),
+                },
+            };
+        }
+
+        public override void GiveImmediate(GiveInfo info)
+        {
+            PlayerData pd = PlayerData.instance;
+            switch (dreamer)
+            {
+                case "Lurien": pd.SetBool(nameof(PlayerData.lurienDefeated), true); pd.SetBool(nameof(PlayerData.maskBrokenLurien), true); break;
+                case "Monomon": pd.SetBool(nameof(PlayerData.monomonDefeated), true); pd.SetBool(nameof(PlayerData.maskBrokenMonomon), true); break;
+                case "Herrah": pd.SetBool(nameof(PlayerData.hegemolDefeated), true); pd.SetBool(nameof(PlayerData.maskBrokenHegemol), true); break;
+            }
+            pd.SetBool(nameof(PlayerData.crossroadsInfected), true);
+            DeityRunMod.LS.DreamerTaken = dreamer;
+            DeityRunMod.Instance.Log($"Dreamer: {dreamer}'s seal broken; the Crossroads are infected from the next room on");
         }
     }
 
@@ -263,7 +461,11 @@ namespace DeityRun.Guardians
         public override void GiveImmediate(GiveInfo info)
         {
             DeityRunMod.LS.GrimmchildGrowth++;
+            int before = PlayerData.instance.GetInt(nameof(PlayerData.grimmChildLevel));
             GuardianRewards.ApplyGrimmchild();
+            // Grown now, in the arena (0.9.94): the Grimmchild by the Knight reads its level only as
+            // it's made, so it's made again, a fresh copy in its place.
+            if (PlayerData.instance.GetInt(nameof(PlayerData.grimmChildLevel)) > before) GuardianRewards.RemakeGrimmchild();
             DeityRunMod.Instance.Log($"Grimmchild growth now {DeityRunMod.LS.GrimmchildGrowth}" +
                 (PlayerData.instance.GetBool(nameof(PlayerData.gotCharm_40)) ? "" : " (applies once Grimmchild is found)"));
         }

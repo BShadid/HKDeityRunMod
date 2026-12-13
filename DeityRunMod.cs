@@ -52,7 +52,7 @@ namespace DeityRun
         }
 
         /// <summary>The rescuable NPCs, loaded from their home rooms so they can stand in Dirtmouth.</summary>
-        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).ToList();
+        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).ToList();
 
         public override void Initialize(Dictionary<string, Dictionary<string, UnityEngine.GameObject>> preloadedObjects)
         {
@@ -65,6 +65,16 @@ namespace DeityRun
             catch (Exception e) { LogError($"Sage: couldn't keep the preloaded Charged Lumafly: {e}"); }
             try { ExchangeSites.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Exchange: couldn't keep the machine: {e}"); }
+            try { ShadeAlly.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Shade: couldn't keep Soul Master's thunder: {e}"); }
+            try { ShellGrenade.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Shell: couldn't keep the preloaded lifeseed: {e}"); }
+            try { SwarmScout.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Swarm: couldn't find Divine's eating: {e}"); }
+            try { BladeIai.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Blade: the webbed Knight: {e.Message}"); }
+            try { CarapaceBench.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Heavy Carapace: couldn't keep the broken bench: {e.Message}"); }
             // Fully qualified: the game has its own global SceneManager class that would win otherwise.
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnSceneChanged;
             // Mid-loop, only a bench can be where the Knight wakes (0.9.17): the game sets its own
@@ -79,6 +89,11 @@ namespace DeityRun
                     IsDeityRun = DeityRunModeConstructor.Starting,
                     Deity = DeityRunModeConstructor.Starting ? DeityRunModeConstructor.ChosenDeity : null,
                 };
+                if (LS.IsDeityRun && DeityRunModeConstructor.ChosenTithes != null)
+                {
+                    LS.Tithes = new HashSet<string>(DeityRunModeConstructor.ChosenTithes);
+                    if (LS.Tithes.Count > 0) Log($"Tithes for this run: {Tithes.Names(LS.Tithes)} (weight {Tithes.Weight(LS.Tithes)})");
+                }
                 DeityRunModeConstructor.Starting = false;
                 LoopChain.SetLayout(null);
                 if (LS.IsDeityRun) Log("New Deity Run");
@@ -97,6 +112,7 @@ namespace DeityRun
             ReturnToEntrance.Hook();
             SafeGround.Hook();
             OffPathGuard.Hook();
+            Tithes.Hook();   // before LoopStats: both change or count the damage taken
             LoopStats.Hook();
             GuardianTracker.Hook();
             BlessingRules.Hook();
@@ -104,18 +120,35 @@ namespace DeityRun
             SageSpells.Hook();
             SageLightningArts.Hook();
             BroodMitosis.Hook();
+            Hitches.Hook();
+            WombSoul.Hook();
+            // SwarmScout's look-and-log is no longer hooked (0.9.122): its findings are in, and logging a
+            // whole Grimmchild with its machines on first sight cost a stutter. Its Divine preload stays.
+            DevouringSwarm.Hook();
+            GuardianRewards.HookGrimmLevel();
+            ChildAim.Hook();
+            ShadeAlly.Hook();
             ExcessFavors.Hook();
+            AreaTitles.Hook();
+            SoundScout.Hook();
+            CharmScreenScout.Hook();
+            HudOvercharm.Hook();
             RoomTweaks.Hook();
             SecretFound.Hook();
             ShellLifeblood.Hook();
             ShellRiotShield.Hook();
+            ShellGrenade.Hook();
             DirtmouthFigures.Hook();
             SlyShop.Hook();
             Market.Hook();
+            Dojos.Hook();
             GrimmTent.Hook();
             Stags.Hook();
             Letters.Hook();
+            Wanderers.Hook();
             Challenges.ChallengeRun.Hook();
+            Finale.Hook();
+            Endless.Hook();
             Log("Initialized");
         }
 
@@ -143,6 +176,57 @@ namespace DeityRun
                 if (s.ShellShieldStun == 1f) s.ShellShieldStun = 1.5f;   // 0.9.11: a longer opening after a bash
                 s.SettingsVersion = 4;
             }
+            if (s.SettingsVersion < 5)
+            {
+                s.ScoutLightning = false;   // 0.9.23/24: the lightning scouting's job is done
+                s.SettingsVersion = 5;
+            }
+            if (s.SettingsVersion < 6)
+            {
+                s.ScoutCharmScreen = false;   // 0.9.27: the charm screen's look was taken
+                s.SettingsVersion = 6;
+            }
+            if (s.SettingsVersion < 7)
+            {
+                s.ScoutHudOvercharm = false;   // 0.9.31: the HUD's streak was found
+                s.SettingsVersion = 7;
+            }
+            if (s.SettingsVersion < 8)
+            {
+                // 0.9.34: the Shade a little slower, its card a second longer.
+                if (s.ShadeAllySpeed == 22f) s.ShadeAllySpeed = 18f;
+                if (s.ShadeAllyAttackPause == 0.3f) s.ShadeAllyAttackPause = 0.45f;
+                if (s.ShadeAllyAnimSpeed == 1.6f) s.ShadeAllyAnimSpeed = 1.4f;
+                if (s.ShadeAllyTitleHold == 2.5f) s.ShadeAllyTitleHold = 3.5f;
+                s.SettingsVersion = 8;
+            }
+            if (s.SettingsVersion < 9)
+            {
+                // 0.9.37: Soul Master's reveal found (mage_lord_onscreen_appear); the sound scouting's job is done.
+                if (string.IsNullOrEmpty(s.ShadeAllyShakeSound)) s.ShadeAllyShakeSound = "mage_lord_onscreen_appear";
+                if (s.ScoutSoundsIn == "Ruins1_24, GG_Soul_Master") s.ScoutSoundsIn = "";
+                s.SettingsVersion = 9;
+            }
+            if (s.SettingsVersion < 10)
+            {
+                // 0.9.41: the lifeseed smaller in the Knight's hand; the lifeblood hit has been scouted.
+                if (s.ShellGrenadeHeldScale == 0.6f) s.ShellGrenadeHeldScale = 0.3f;
+                s.ScoutLifebloodHit = false;
+                s.SettingsVersion = 10;
+            }
+            if (s.SettingsVersion < 11)
+            {
+                // 0.9.91: The Hunt's Shade starts at half the speed and quickens a third as fast.
+                if (s.HuntStartSpeed == 4.5f) s.HuntStartSpeed = 2.25f;
+                if (s.HuntQuicken == 0.03f) s.HuntQuicken = 0.01f;
+                s.SettingsVersion = 11;
+            }
+            if (s.SettingsVersion < 12)
+            {
+                // 0.9.96: the plaza sign's picture points left, so it was turned the wrong way.
+                s.PlazaSignPointsRight = false;
+                s.SettingsVersion = 12;
+            }
             GS = s;
         }
         public GlobalSettings OnSaveGlobal() => GS;
@@ -160,6 +244,14 @@ namespace DeityRun
             checkReloadedLoop = true;
             ItemChangerSetup.ResetRoomFixCheck();   // this save's own profile gets checked on its first room
             Challenges.ChallengeRun.OnLoad();
+            Finale.OnLoad();
+            if (LS != null && LS.IsDeityRun)
+            {
+                try { BaseGameReplacements.NoCityCrest(); }
+                catch (Exception e) { LogError($"City Crest: {e.Message}"); }
+                SlyShop.FitPreviews();
+            }
+            Endless.OnLoad();
         }
 
         public LocalSettings OnSaveLocal() => LS;
@@ -188,6 +280,14 @@ namespace DeityRun
 
         private void OnSceneChanged(Scene from, Scene to)
         {
+            // Timed (0.9.142): the arrival's cost, for the hitch log's "Arriving in …" line.
+            Stopwatch whole = Stopwatch.StartNew();
+            try { SceneChanged(from, to); }
+            finally { Hitches.Cost("Deity Run's room setup", whole.Elapsed.TotalMilliseconds); }
+        }
+
+        private void SceneChanged(Scene from, Scene to)
+        {
             // A boss scene loading on top of the room (e.g. Crossroads_10_boss) isn't a new room.
             // A room re-entering itself (a sealed exit sending you back) is, and must be rewired.
             try { SceneScout.Log(to); }
@@ -210,7 +310,12 @@ namespace DeityRun
             }
 
             // Parse the room logic while the player is in Dirtmouth, so dropping down the well doesn't stall.
-            if (scene == LoopChain.HubScene && !LS.LoopActive) PreloadLogic();
+            if (scene == LoopChain.HubScene && !LS.LoopActive)
+            {
+                Stopwatch logic = Stopwatch.StartNew();
+                PreloadLogic();
+                Hitches.Cost("room logic", logic.Elapsed.TotalMilliseconds);
+            }
 
             // The run's blessing: takes effect in the first room, then keeps costs current.
             BlessingRules.OnRoomEntered();
@@ -218,8 +323,10 @@ namespace DeityRun
             // Rescued NPCs live in Dirtmouth.
             if (scene == LoopChain.HubScene)
             {
+                Stopwatch figures = Stopwatch.StartNew();
                 try { DirtmouthFigures.OnTown(); }
                 catch (Exception e) { LogError($"Hub: couldn't place the Dirtmouth figures: {e}"); }
+                finally { Hitches.Cost("Dirtmouth's figures", figures.Elapsed.TotalMilliseconds); }
             }
 
             // Dropping down the well starts a loop.
@@ -227,8 +334,18 @@ namespace DeityRun
                 StartLoop();
 
             // Leaving the guardian's arena back to Dirtmouth ends it.
-            if (LS.LoopActive && previous == LoopChain.GuardianScene && scene == LoopChain.HubScene)
+            // (Not after a death in a dream past the last loop: that ends the run, 0.9.73.)
+            if (LS.LoopActive && previous == LoopChain.GuardianScene && scene == LoopChain.HubScene && !Endless.Fell)
                 EndLoop();
+
+            // Abilities walked past wait beside the bench, every visit until taken.
+            if (scene == LoopChain.HubScene)
+            {
+                try { PlazaSign.OnTown(); }
+                catch (Exception e) { LogError($"Plaza sign: {e}"); }
+                try { MissedAbilities.OnTown(); }
+                catch (Exception e) { LogError($"Missed abilities: {e}"); }
+            }
 
             if (LS.LoopActive)
             {
@@ -238,6 +355,10 @@ namespace DeityRun
                 catch (Exception e) { LogError($"Secrets: {e}"); }
                 Rewiring.Apply(scene);
                 LostNpcs.OnRoomEntered(scene);
+                try { RoomFoes.OnRoomEntered(scene); }
+                catch (Exception e) { LogError($"Foes: {e.Message}"); }
+                try { TitheEffects.OnRoomEntered(scene); }
+                catch (Exception e) { LogError($"Tithes: Infected: {e}"); }
             }
             try { Letters.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Letters: {e}"); }
@@ -248,7 +369,18 @@ namespace DeityRun
             try { Challenges.ChallengeRun.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Challenge: {e}"); }
             GuardianTracker.OnRoomEntered(scene);
+            try { Finale.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Finale: {e}"); }
+            try { Endless.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Endless: {e}"); }
+            // Before Grimmchild's level: a save's mark of Troupe Master Grimm's fall is read here (0.9.121).
+            try { GrimmTent.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Grimm's tent: {e.Message}"); }
             GuardianRewards.ApplyGrimmchild();
+            // TitheScout no longer runs (0.9.122): its findings are in the 0.9.118 log, and searching
+            // every loaded sound in each room for "step" cost time on every room change.
+            try { GrimmNursery.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Nursery: {e.Message}"); }
             try { RoomTweaks.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Room tweaks: {e.Message}"); }
 
@@ -260,7 +392,10 @@ namespace DeityRun
         internal static void EnsureRunSeed()
         {
             if (LS.RunSeed == 0)
+            {
                 LS.RunSeed = GS.FixedSeed != 0 ? GS.FixedSeed : new Random().Next(1, int.MaxValue);
+                LS.DoorExits = GS.LoopDoors;   // 0.9.191: a run's rooms keep the rules it began with
+            }
         }
 
         private void StartLoop()
@@ -269,7 +404,9 @@ namespace DeityRun
             EnsureRunSeed();
 
             LoopLayout layout = null;
-            if (LS.PendingLayout != null && LS.PendingLoop == loop)
+            // (A layout made early as a world loop isn't used for a dream loop, or the other way round:
+            // dev mode's "Dream loops now" can change which it is, 0.9.73.)
+            if (LS.PendingLayout != null && LS.PendingLoop == loop && LS.PendingLayout.Dream == Endless.IsDreamLoop(loop))
             {
                 if (LS.PendingAbilities == AbilitySignature()) { layout = LS.PendingLayout; Log($"Loop {loop}: using the layout generated early (for Cornifer's letter)"); }
                 else Log($"Loop {loop}: abilities changed since it was generated early; generating it again");
@@ -285,15 +422,19 @@ namespace DeityRun
             LS.PaidEnemies.Clear();
             loopStartTime = UnityEngine.Time.time;
             LS.LoopStartGeo = PlayerData.instance.geo;
+            LS.LettersThisLoop.Clear();
             LS.LoopRoomsEntered = 0;
             LoopStats.OnLoopStart();
+            Run.Wanderers.OnLoopStart();   // Tiso moves on from the well (0.9.182)
 
             Log($"Loop {loop} started with {LS.LoopStartGeo} Geo. Style: {LoopStyle.For(loop)?.Name ?? "the rooms' own"}. Main path:");
             for (int i = 0; i < layout.MainPath.Count; i++)
             {
                 ChainLink link = layout.MainPath[i];
                 string note = i + 1 == layout.AbilityRoom ? $"   <- {layout.AbilityItem} at {layout.AbilityLocation}" : "";
-                Log($"  {i + 1,2}. {link.Exit} -> {link.Entry}{note}");
+                string entered = link.Entry.Split('[')[0];
+                string foes = entered == layout.GuardianScene ? "" : RoomFoes.Note(entered, RoomFoes.Infected);
+                Log($"  {i + 1,2}. {link.Exit} -> {link.Entry}{note}{foes}");
             }
             foreach (ChainLink link in layout.SideRooms ?? new List<ChainLink>())
                 Log($"  Off the way: {link.Exit} -> {link.Entry}");
@@ -314,6 +455,11 @@ namespace DeityRun
 
             try { LoopPlacements.Place(layout, loop, LS.RunSeed); }
             catch (Exception e) { LogError($"Couldn't place the loop's items: {e}"); }
+            TheHunt.OnLoopStart(loop);
+            try { TitheEffects.OnLoopStart(loop); }
+            catch (Exception e) { LogError($"Tithes: Brittle: {e}"); }
+            try { BaseGameReplacements.NoCityCrest(); }   // guardians' own drops kept empty each loop (0.9.165)
+            catch (Exception e) { LogError($"Guardians' drops: {e.Message}"); }
         }
 
         private static string AbilitySignature() =>
@@ -326,10 +472,14 @@ namespace DeityRun
         internal LoopLayout PeekNextLoop()
         {
             int loop = LS.LoopsCompleted + 1;
-            if (loop > LoopPlans.RunLoops) return null;
-            if (LS.PendingLayout != null && LS.PendingLoop == loop && LS.PendingAbilities == AbilitySignature()) return LS.PendingLayout;
+            if (loop > LoopPlans.RunLoops && !Run.Finale.Beaten) return null;
+            if (LS.PendingLayout != null && LS.PendingLoop == loop && LS.PendingAbilities == AbilitySignature()
+                && LS.PendingLayout.Dream == Endless.IsDreamLoop(loop)) return LS.PendingLayout;
             if (LS.RunSeed == 0)
+            {
                 LS.RunSeed = GS.FixedSeed != 0 ? GS.FixedSeed : new Random().Next(1, int.MaxValue);
+                LS.DoorExits = GS.LoopDoors;   // 0.9.191: a run's rooms keep the rules it began with
+            }
             LoopLayout layout = GenerateLayout(loop);
             LS.PendingLayout = layout;
             LS.PendingLoop = loop;
@@ -371,7 +521,10 @@ namespace DeityRun
 
                 // The guardian, fixed the first time the loop is generated: beatable with what the
                 // Knight has by the end of the loop, and not one already fought this run.
-                GuardianPick pick = PickGuardian(loop, data, after);
+                // Past the last loop in a won save (0.9.73), the loop ends in a Godhome dream instead; it's
+                // still shaped around a world guardian's way in, any one that fits.
+                GuardianInfo dream = Endless.IsDreamLoop(loop) ? Endless.ArenaFor(loop, LS.RunSeed) : null;
+                GuardianPick pick = dream != null ? ShapeFor(loop, data, after) : PickGuardian(loop, data, after);
                 GuardianInfo guardian = GuardianPool.Get(pick.Id);
                 GuardianRoute route = new GuardianRoute { Entry = pick.Entry, Exit = pick.Exit };
                 // Hornet's lead needs the cloak to be this loop's new ability, and left1 locked without it.
@@ -379,6 +532,11 @@ namespace DeityRun
                     || before.TryGetValue("LEFTCLAW", out int lc) && lc > 0 || before.TryGetValue("WINGS", out int w) && w > 0
                     || before.TryGetValue("LEFTDASH", out int ld) && ld > 0;
                 LoopPlan plan = LoopPlans.For(loop, GS.LoopLength, guardian, route, leftWayOpen);
+                plan.AllowDoors = LS.DoorExits;   // 0.9.191: doors in the paths, for runs begun with them
+                bool infected = RoomFoes.Infected;
+                plan.NoFoes = s => RoomFoes.Empty(s, infected);
+                // Abilities the room logic leans on most can't be walked past (0.9.61).
+                plan.AbilityRequired = key != null && AbilitySchedule.Required(key);
                 if (loop == 1 && leftWayOpen && GS.HornetLeadsTheWay)
                     Log("Loop 1: no Hornet's lead (the cloak isn't this loop's new ability, or claw or wings already get past Fungus1_02's left exit)");
 
@@ -388,6 +546,18 @@ namespace DeityRun
                 for (int attempt = 0; attempt < 20; attempt++)
                 {
                     int seed = unchecked(LS.RunSeed * 31 + loop * 1009 + attempt);
+                    if (attempt == 15 && plan.LateSideRoom != null)
+                    {
+                        // No late room could take it: back off the well, where it always fits.
+                        Log($"Loop {loop}: couldn't hang {plan.LateSideRoom} off a room near the end; it's off the well instead");
+                        plan.LateSideRoom = null;
+                        if (plan.LateFallback != null) plan.SideRooms.Add(plan.LateFallback);
+                    }
+                    if (attempt == 16 && plan.AbilityRequired)
+                    {
+                        Log($"Loop {loop}: couldn't make {key.Item} needed to finish the loop; it can be walked past this time (it waits in Dirtmouth if it is)");
+                        plan.AbilityRequired = false;
+                    }
                     if (attempt == 12 && plan.RequiredScene != null)
                     {
                         // Twelve tries couldn't fit the required room and its branch: do without.
@@ -410,13 +580,14 @@ namespace DeityRun
                         fallback = fallback ?? layout;
                         continue;
                     }
-                    Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {attempt + 1}) in {timer.ElapsedMilliseconds} ms");
-                    return WithGuardian(layout, pick, guardian);
+                    Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {attempt + 1}) in {timer.ElapsedMilliseconds} ms" +
+                        (plan.AbilityRequired ? $"; {key.Item} is needed to finish it" : ""));
+                    return Dreamed(WithGuardian(layout, pick, guardian), dream);
                 }
                 if (fallback != null)
                 {
                     Log($"Generated loop {loop} with no locked branch");
-                    return WithGuardian(fallback, pick, guardian);
+                    return Dreamed(WithGuardian(fallback, pick, guardian), dream);
                 }
                 LogError($"Couldn't generate loop {loop} in 20 attempts");
             }
@@ -428,15 +599,18 @@ namespace DeityRun
             // The fallback chain ends at False Knight.
             LogWarn("Using the fallback chain (no ability or branches, False Knight as guardian)");
             var fk = new GuardianPick { Id = "False_Knight", Entry = "right1", Exit = "left1" };
-            LS.GuardianByLoop[loop] = fk;
-            return WithGuardian(new LoopLayout { MainPath = LoopChain.Fallback() }, fk, GuardianPool.Get(fk.Id));
+            if (!Endless.IsDreamLoop(loop)) LS.GuardianByLoop[loop] = fk;   // a dream loop keeps its dream
+            LoopLayout fkLayout = WithGuardian(new LoopLayout { MainPath = LoopChain.Fallback() }, fk, GuardianPool.Get(fk.Id));
+            return Endless.IsDreamLoop(loop) ? Endless.IntoDream(fkLayout, Endless.ArenaFor(loop, LS.RunSeed)) : fkLayout;
         }
 
         private GuardianPick PickGuardian(int loop, LogicData data, IReadOnlyDictionary<string, int> items)
         {
-            if (LS.GuardianByLoop.TryGetValue(loop, out GuardianPick saved) && GuardianPool.Get(saved.Id) != null)
+            if (LS.GuardianByLoop.TryGetValue(loop, out GuardianPick saved) && GuardianPool.Get(saved.Id) != null && Endless.Get(saved.Id) == null)
                 return saved;
 
+            // Past the last loop (a won save going on, 0.9.70) the guardians not yet fought come first,
+            // from any tier (Choose falls back to lower tiers once a tier is used up).
             var fought = LS.GuardianByLoop.Where(kv => kv.Key < loop).Select(kv => kv.Value.Id).ToList();
             fought.AddRange(LoopPlans.OpeningGuardians());   // Soul Master opens loop 4
             var chosen = GuardianPool.Choose(loop, LS.RunSeed, data, items, fought);
@@ -460,6 +634,19 @@ namespace DeityRun
             }
             LS.GuardianByLoop[loop] = pick;
             return pick;
+        }
+
+        private static LoopLayout Dreamed(LoopLayout layout, GuardianInfo dream) =>
+            dream != null ? Endless.IntoDream(layout, dream) : layout;
+
+        /// <summary>A loop past the last: any world guardian's way in that fits, fought or not, to shape it around.</summary>
+        private GuardianPick ShapeFor(int loop, LogicData data, IReadOnlyDictionary<string, int> items)
+        {
+            var chosen = GuardianPool.Choose(loop, LS.RunSeed, data, items, new List<string>());
+            if (chosen.HasValue)
+                return new GuardianPick { Id = chosen.Value.guardian.Id, Entry = chosen.Value.route.Entry, Exit = chosen.Value.route.Exit };
+            Log($"Loop {loop}: no world guardian's way in fits to shape it around; False Knight's");
+            return new GuardianPick { Id = "False_Knight", Entry = "right1", Exit = "left1" };
         }
 
         private static LoopLayout WithGuardian(LoopLayout layout, GuardianPick pick, GuardianInfo guardian)
@@ -494,8 +681,12 @@ namespace DeityRun
             // Straight from PlayerData: this runs while a save is loading, before the HUD's Geo counter
             // exists, and going through HeroController.TakeGeo threw there (0.0.18), which left the
             // loop half-abandoned. The HUD reads the new total when it appears.
+            // 0.9.193: back to exactly what the Knight had at the well, Geo spent in it (Cornifer's letters)
+            // included; the letters themselves are taken back, and the loop's Geo rocks made whole.
             int gained = PlayerData.instance.geo - LS.LoopStartGeo;
-            if (gained > 0) PlayerData.instance.geo = System.Math.Max(0, PlayerData.instance.geo - gained);
+            PlayerData.instance.geo = System.Math.Max(0, LS.LoopStartGeo);
+            Hub.Letters.UndoLoop(LS);
+            Run.RoomTweaks.RespawnGeoRocks();
 
             LS.LoopActive = false;
             LS.PaidEnemies.Clear();
@@ -506,7 +697,7 @@ namespace DeityRun
             loopStartTime = null;
 
             Log($"Loop {LS.LoopsCompleted + 1} abandoned: the game loaded in {loadedIn}, outside the loop. " +
-                $"Took back {System.Math.Max(gained, 0)} Geo earned in it; the next drop down the well replays it.");
+                $"Geo back to {LS.LoopStartGeo} ({(gained >= 0 ? "took back " + gained : "gave back " + (-gained))}); the next drop down the well replays it.");
         }
 
         /// <summary>
@@ -525,25 +716,27 @@ namespace DeityRun
         }
 
         /// <summary>
-        /// During a loop, a respawn spot that isn't a bench (the game's own hard save after a fight,
-        /// which wakes the Knight lying on the floor) is moved to Dirtmouth's bench: saving and quitting
-        /// then wakes the Knight at home, as anywhere else in a loop without a bench. A bench sat on in
-        /// the loop is still kept, so the Knight resumes there.
+        /// During a loop, every respawn spot is moved to Dirtmouth's bench as the game saves: saving and
+        /// quitting wakes the Knight at home, and the loop counts as abandoned (its Geo taken back, the
+        /// same loop replayed). From 0.9.89 that includes a bench sat on in the loop, which used to be
+        /// kept so the Knight resumed there; before, only the game's own hard save after a fight was moved.
         /// </summary>
         private void KeepRespawnOnBench()
         {
             if (LS == null || !LS.IsDeityRun || !LS.LoopActive) return;
             PlayerData pd = PlayerData.instance;
-            if (pd == null || pd.respawnType == 1 || pd.respawnScene == LoopChain.HubScene) return;
-            Log($"Respawn: {pd.respawnScene}[{pd.respawnMarkerName}] (type {pd.respawnType}) isn't a bench; the Knight will wake on Dirtmouth's bench instead");
+            if (pd == null || pd.respawnScene == LoopChain.HubScene) return;
+            Log($"Respawn: {pd.respawnScene}[{pd.respawnMarkerName}] (type {pd.respawnType}) is in the loop; a reload wakes the Knight on Dirtmouth's bench instead");
             RespawnAtHomeBench();
         }
 
         private void EndLoop()
         {
             Safety.ControlRestore.CancelDiveOnArrival();   // a dive out of the arena's floor comes along
+            bool feeDue = Tithes.IsOn(Tithes.Quota);   // asked while the loop is still on (a trial counts)
             LS.LoopActive = false;
             LS.LoopsCompleted++;
+            LS.LettersThisLoop.Clear();   // a finished loop's letters are kept
             ShellLifeblood.BankOnReturn();   // before anything else can touch the Knight's lifeblood
             RespawnAtHomeBench();
             LoopPlacements.ExpireLeftovers(LS.LoopsCompleted);
@@ -561,25 +754,45 @@ namespace DeityRun
             Log($"Loop {LS.LoopsCompleted} complete: {time}, " +
                 $"{LS.LoopRoomsEntered} rooms entered, net Geo {geo:+#;-#;0}");
 
-            // Anything the guardian left that the Knight didn't pick up waits in Dirtmouth,
-            // and so does the loop's ability if it was walked past.
+            // Anything the guardian left that the Knight didn't pick up waits in Dirtmouth, and so
+            // does an ability walked past: beside the bench, named on the report (0.9.61).
             GuardianRewards.OnReturnHome(LS.LoopsCompleted);
-            try { GuardianRewards.AbilityFollowsHome(LS.LoopsCompleted, LS.Layout?.AbilityLocation); }
-            catch (Exception e) { LogError($"Couldn't bring the ability home: {e.Message}"); }
+            string titheFound = null;
+            try { titheFound = Tithes.AtLoopEnd(LS.LoopsCompleted); }
+            catch (Exception e) { LogError($"Tithes: couldn't settle the trial: {e.Message}"); }
+            int feePaid = 0;
+            try { feePaid = Tithes.CollectFee(LS.LoopsCompleted, feeDue); }
+            catch (Exception e) { LogError($"Tithes: couldn't collect the fee: {e.Message}"); }
+            List<string> missed = new List<string>();
+            try { missed = MissedAbilities.AtLoopEnd(LS.LoopsCompleted, LS.Layout?.AbilityLocation); }
+            catch (Exception e) { LogError($"Couldn't bring the missed ability home: {e.Message}"); }
 
             // The loop's report: saved with the run and shown once the Knight lands.
             try
             {
                 LoopReport report = LoopStats.Report(LS.LoopsCompleted, LS.Layout, seconds);
+                report.Missed = missed;
+                report.TitheFound = titheFound;
+                report.TithePaid = feePaid;
+                try { report.Feat = Blessings.BladeFeats.OnLoopComplete(LS.LoopsCompleted); }
+                catch (Exception e) { LogError($"Blade feats: {e.Message}"); }
                 LS.LoopReports.Add(report);
+                if (feePaid < 0)
+                {
+                    // Tithe, unpaid: no report; the deity is displeased and the run ends here.
+                    Tithes.Displeased(LS.LoopsCompleted);
+                    return;
+                }
                 Log($"Loop {report.Loop} report: grade {report.Grade} ({report.Score}); {report.Rooms}/{report.RoomTotal} rooms, " +
                     $"{report.Secrets}/{report.SecretTotal} secrets, {report.Grubs}/{report.GrubTotal} grubs, {report.Geo} Geo collected, " +
-                    $"{report.MasksLost} masks lost in {report.Hits} hits, lost: {report.Lost ?? "nobody"}{(report.Lost != null ? (report.Rescued ? " (rescued)" : " (not rescued)") : "")}");
+                    $"{report.MasksLost} masks lost in {report.Hits} hits, lost: {report.Lost ?? "nobody"}{(report.Lost != null ? (report.Rescued ? " (rescued)" : " (not rescued)") : "")}" +
+                    (report.Missed.Count > 0 ? $", missed: {string.Join(", ", report.Missed)}" : ""));
                 LoopReportScreen.Show(report);
             }
             catch (Exception e)
             {
                 LogError($"Couldn't make the loop report: {e}");
+                if (feePaid < 0) { Tithes.Displeased(LS.LoopsCompleted); return; }
                 Safety.ControlRestore.AfterArriving();
             }
         }
@@ -596,7 +809,7 @@ namespace DeityRun
             var (main, branches) = LoopStats.CountWaitingGrubs(layout);
             int already = allMain + allBranches - main - branches;
             Log($"  Grubs: {main} on the main path, {branches} behind branches" +
-                (already > 0 ? $" ({already} more in these rooms, freed in earlier loops)" : "") +
+                (already > 0 ? $" ({already} more in these rooms, freed in earlier descents)" : "") +
                 $"; {PlayerData.instance.GetInt(nameof(PlayerData.grubsCollected))} freed so far this run");
         }
 }

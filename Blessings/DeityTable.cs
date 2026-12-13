@@ -19,6 +19,10 @@ namespace DeityRun.Blessings
         public string Minus;         // the weakness, shown in red
         public string LeftFavor;     // what clearing the left challenge adds
         public string RightFavor;    // what clearing the right challenge adds
+        public string LeftHow;       // how to use the left favor, when it isn't obvious: shown when it's earned
+        public string LeftShort, RightShort;   // the favors in a few words, for the blessing menu (0.9.52)
+        public string LeftName, RightName;     // the favors' names, shown in bold before them (0.9.53)
+        public string RightHow;
         public string SpriteCharm;   // ItemChanger item whose icon stands in for the deity
         public string Strength;      // category made cheaper, if any
         public string Weakness;      // category made dearer, if any
@@ -33,17 +37,19 @@ namespace DeityRun.Blessings
     {
         public static readonly List<Deity> All = new List<Deity>
         {
-            new Deity { Id = "Blade", Name = "The Blade", Flavor = "The nail is enough", Plus = "Nail charms cost 1 less", Minus = "Spell charms cost 1 more", Strength = "Blade", Weakness = "Sage", SpriteCharm = "Fury_of_the_Fallen", LeftFavor = "Each parry: +3% attack speed, up to +30%, until you Focus or rest", RightFavor = "Bleeding foes fill a blood meter at full soul; the fuller it is, the harder you hit", FavorIsFloor = false,
+            new Deity { Id = "Blade", LeftName = "Restless", LeftShort = "Parries quicken your nail; the bonus resets when you heal", RightName = "Deep Cut", RightShort = "Each cut makes a foe take more from the next", Name = "The Blade", Flavor = "The nail is enough", Plus = "Nail charms cost 1 less", Minus = "Spell and soul charms cost 1 more", Strength = "Blade", Weakness = "Sage", SpriteCharm = "Fury_of_the_Fallen", LeftFavor = "Each parry adds +3% attack speed, up to +30%; the bonus resets when you Focus or rest", RightFavor = "Nail hits wound bleeding foes, up to +60% nail damage on one; deep wounds close fast, so keep hitting", FavorIsFloor = false,
                 Prompt = "Nail charms cost 1 less. Spell and soul charms cost 1 more." },
-            new Deity { Id = "Sage", Name = "The Sage", Flavor = "Power drawn from soul", Plus = "Spell charms cost 1 less\nSpells arrive fully grown", Minus = "Nail charms cost 1 more", Strength = "Sage", Weakness = "Blade", SpriteCharm = "Shaman_Stone", LeftFavor = "Spell charms can cost nothing", RightFavor = "Nail arts cast lightning, for soul",
+            new Deity { Id = "Sage", LeftName = "Learned", LeftShort = "Spell and soul charms that cost 1 become free", RightName = "Stormblade", RightShort = "Nail arts call down lightning, for soul", Name = "The Sage", Flavor = "Power drawn from soul", Plus = "Spell and soul charms cost 1 less", Minus = "Nail charms cost 1 more", Strength = "Sage", Weakness = "Blade", SpriteCharm = "Shaman_Stone", LeftFavor = "Spell and soul charms that cost 1 notch become free", RightFavor = "With 33 soul, a nail art also calls down lightning on nearby foes, spending the soul",
                 Prompt = "Spell and soul charms cost 1 less. Nail charms cost 1 more." },
-            new Deity { Id = "Shell", Name = "The Shell", Flavor = "Endure, and endure", Plus = "Defense charms cost 1 less\nLifeblood you bring home is kept, and bursts when it breaks", Minus = "Nail charms +1, upgrades +50%", Strength = "Shell", Weakness = "Blade", SpriteCharm = "Baldur_Shell", LeftFavor = "Defense charms can cost nothing", RightFavor = "Riot shield: hold Dream Nail to brace; a blow on it stuns the foes in front",
+            new Deity { Id = "Shell", LeftName = "Lifeseed Grenade", LeftShort = "Pull a lifeseed from a lifeblood mask and throw it", RightName = "Bulwark", RightShort = "Brace behind a shield that stuns what strikes it", Name = "The Shell", Flavor = "Endure, and endure", Plus = "Defense charms cost 1 less", Minus = "Nail charms cost 1 more; nail upgrades cost 50% more", Strength = "Shell", Weakness = "Blade", SpriteCharm = "Baldur_Shell", LeftFavor = "Press Dream Nail to pull a lifeseed from a lifeblood mask and again to throw it; attack to put it back", FavorIsFloor = false,
+                RightFavor = "Hold Dream Nail + Down to brace behind a shield; a blow on it stuns the foes in front",
                 Prompt = "Defense charms cost 1 less. Nail charms cost 1 more, and nail upgrades half again as much." },
-            new Deity { Id = "Brood", Name = "The Brood", Flavor = "Never fight alone", Plus = "Brood charms cost 1 less\nStart with Grimmchild, free", Minus = "Mobility charms cost 1 more", Strength = "Brood", Weakness = "Mobility", SpriteCharm = "Glowing_Womb", LeftFavor = "Brood charms can cost nothing", RightFavor = "Mitosis: hatchlings, weaverlings and Grimmchild come in twos",
+            new Deity { Id = "Brood", LeftName = "Broodmother", LeftShort = "Brood charms that cost 1 become free", RightName = "Mitosis", RightShort = "All companions come in twos", Name = "The Brood", Flavor = "Never fight alone", Plus = "Brood charms cost 1 less", Minus = "Mobility charms cost 1 more", Strength = "Brood", Weakness = "Mobility", SpriteCharm = "Glowing_Womb", LeftFavor = "Brood charms that cost 1 notch become free", RightFavor = "Hatchlings, weaverlings and Grimmchild come in twos",
                 Prompt = "Brood charms cost 1 less. Start with Grimmchild, which costs nothing (the Grimm Troupe comes to Dirtmouth with it). Mobility charms cost 1 more." },
-            new Deity { Id = "Excess", Name = "The Excess", Flavor = "More than you can bear", Plus = "Overcharm without double damage; take 2 charms from every offer", Minus = "Guardians give half the notches (4, not 7)", SpriteCharm = "Fragile_Strength", LeftFavor = "You can overcharm a second time", RightFavor = "+10% damage for every notch you're over the limit",
+            new Deity { Id = "Excess", LeftName = "Unbearable", LeftShort = "Overcharm a second time", RightName = "Excess Pays", RightShort = "More damage for every notch you're over", Name = "The Excess", Flavor = "More than you can bear", Plus = "", Minus = "Guardians give 4 notches in a run, not 7", SpriteCharm = "Fragile_Strength", LeftFavor = "Already overcharmed? At a bench, one more charm still goes on, though no notch is free",
+                RightFavor = "+10% damage for every notch you're over the limit, on everything you hit",
                 Prompt = "Overcharming no longer doubles damage taken. Take 2 charms from every shrine and guardian offer, but guardians give only 4 notches in a run." },
-            new Deity { Id = "Many", Name = "The Many", Flavor = "Small things, gathered", Plus = "1-notch charms cost nothing", Minus = "Charms of 3+ notches cost 1 more", SpriteCharm = "Gathering_Swarm", Locked = true, LeftFavor = "2-notch charms cost 1", RightFavor = "+1 soul per nail hit for each equipped charm",
+            new Deity { Id = "Many", LeftName = "Small Mercies", LeftShort = "2-notch charms cost 1", RightName = "Hoard", RightShort = "Soul per hit for each charm worn", Name = "The Many", Flavor = "Small things, gathered", Plus = "1-notch charms cost nothing", Minus = "Charms of 3+ notches cost 1 more", SpriteCharm = "Gathering_Swarm", Locked = true, LeftFavor = "2-notch charms cost 1", RightFavor = "+1 soul per nail hit for each equipped charm",
                 Prompt = "1-notch charms cost nothing. Charms costing 3 or more cost 1 more." },
             new Deity { Id = "Alone", Name = "Go Alone", Flavor = "The purist's path", SpriteCharm = "Wayward_Compass",
                 Prompt = "No blessing. No help. The purist's path." },
@@ -69,12 +75,50 @@ namespace DeityRun.Blessings
             // Shell: staying alive
             { 4, "Shell" }, { 5, "Shell" }, { 7, "Shell" }, { 8, "Shell" }, { 9, "Shell" },
             { 23, "Shell" }, { 27, "Shell" }, { 28, "Shell" }, { 29, "Shell" }, { 34, "Shell" },
+            { 38, "Shell" },   // Dreamshield (0.9.53; it was Brood): it reads as a shield
             // Brood: damage that happens without you attacking
-            { 10, "Brood" }, { 12, "Brood" }, { 17, "Brood" }, { 22, "Brood" }, { 38, "Brood" }, { 39, "Brood" }, { 40, "Brood" },
+            { 10, "Brood" }, { 12, "Brood" }, { 17, "Brood" }, { 22, "Brood" }, { 39, "Brood" }, { 40, "Brood" },
             // Mobility: how you move
             { 16, "Mobility" }, { 31, "Mobility" }, { 37, "Mobility" },
             // Neutral: same cost for every deity
             { 1, "Neutral" }, { 24, "Neutral" }, { 30, "Neutral" },
+        };
+
+        /// <summary>
+        /// The base game's charms by number (0.9.50, for the blessing menu, which shows before any
+        /// save exists): ItemChanger item name and base notch cost. Wayward Compass (2, free in every
+        /// run) and Dream Wielder (30, no Dream Nail in a run) are left off the menu.
+        /// </summary>
+        public static readonly (int Number, string Item, int Cost)[] BaseCharms =
+        {
+            (1, "Gathering_Swarm", 1), (3, "Grubsong", 1), (4, "Stalwart_Shell", 2), (5, "Baldur_Shell", 2),
+            (6, "Fury_of_the_Fallen", 2), (7, "Quick_Focus", 3), (8, "Lifeblood_Heart", 2), (9, "Lifeblood_Core", 3),
+            (10, "Defender's_Crest", 1), (11, "Flukenest", 3), (12, "Thorns_of_Agony", 1), (13, "Mark_of_Pride", 3),
+            (14, "Steady_Body", 1), (15, "Heavy_Blow", 2), (16, "Sharp_Shadow", 2), (17, "Spore_Shroom", 1),
+            (18, "Longnail", 2), (19, "Shaman_Stone", 3), (20, "Soul_Catcher", 2), (21, "Soul_Eater", 4),
+            (22, "Glowing_Womb", 2), (23, "Fragile_Heart", 2), (24, "Fragile_Greed", 2), (25, "Fragile_Strength", 3),
+            (26, "Nailmaster's_Glory", 1), (27, "Joni's_Blessing", 4), (28, "Shape_of_Unn", 2), (29, "Hiveblood", 4),
+            (31, "Dashmaster", 2), (32, "Quick_Slash", 3), (33, "Spell_Twister", 2), (34, "Deep_Focus", 4),
+            (35, "Grubberfly's_Elegy", 3), (36, "Kingsoul", 5), (37, "Sprintmaster", 1), (38, "Dreamshield", 3),
+            (39, "Weaversong", 2), (40, "Grimmchild2", 2),
+        };
+
+        /// <summary>
+        /// What else a deity does, beyond notch costs, for the blessing menu's details panel (0.9.50):
+        /// good things, then costs (shown in red). The Shade's egg is a secret and isn't listed.
+        /// </summary>
+        public static readonly Dictionary<string, (string[] Good, string[] Bad)> Details = new Dictionary<string, (string[], string[])>
+        {
+            // Kept short (0.9.52): the Blessing page and the challenges' clears explain the rest.
+            ["Blade"] = (new string[0], new string[0]),
+            ["Sage"] = (new[] { "<b>Prodigy</b>: Spells arrive fully upgraded" }, new string[0]),
+            ["Shell"] = (new[] { "<b>Bloodbank</b>: Wild lifeblood you rest with is kept", "<b>Bloodburst</b>: Breaking lifeblood hurts foes nearby" },
+                         new[] { "Nail upgrades cost 50% more" }),
+            ["Brood"] = (new[] { "<b>Firstborn</b>: Start with Grimmchild, free; the Grimm Troupe is in Dirtmouth from the start" }, new string[0]),
+            ["Excess"] = (new[] { "<b>Thick Skin</b>: Overcharming doesn't double damage taken", "<b>Second Helping</b>: Take two charms from every offer" },
+                          new[] { "Guardians give 4 notches, not 7" }),
+            ["Many"] = (new string[0], new string[0]),
+            ["Alone"] = (new[] { "Every charm at its usual cost" }, new[] { "Challenges give no favors" }),
         };
 
         public const int WaywardCompass = 2;

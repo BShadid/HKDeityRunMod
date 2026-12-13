@@ -34,7 +34,7 @@ namespace DeityRun.Hub
         public static readonly List<Npc> All = new List<Npc>
         {
             new Npc { Id = "Salubra", Name = "Salubra", Scene = "Room_Charm_Shop", Paths = new[] { "Charm Slug" }, SpotX = -10f, FaceRight = true },
-            new Npc { Id = "LegEater", Name = "Leg Eater", Scene = "Fungus2_26", Paths = new[] { "Leg Eater" }, SpotX = -15f, FaceRight = true },
+            new Npc { Id = "LegEater", Name = "Leg Eater", Scene = "Fungus2_26", Paths = new[] { "Leg Eater" }, Props = new[] { "leg_eater_scenery_0004_a" }, SpotX = -15f, FaceRight = true },
             new Npc { Id = "Nailsmith", Name = "The Nailsmith", Scene = "Room_nailsmith", Paths = new[] { "Nailsmith" }, SpotX = -20f, FaceRight = true },
             // Lost Lemm: the Lemm who stands at the City's fountain (Ruins1_27) after a Dreamer falls,
             // whole and without his counter. The scout's visit (0.9.6) named him "Antique Dealer Outside",

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Modding;
 using UnityEngine;
@@ -9,11 +10,11 @@ namespace DeityRun.Blessings
     /// The Shell and lifeblood: a big blue porcupine.
     ///
     /// Bloodbank (the Shell's own, from the start): lifeblood picked up in the wild during a loop
-    /// (cocoons, mostly) that's still on the Knight when they come home is banked for good. Every
+    /// (cocoons, mostly) that's still on the Knight when they sit at any bench (0.9.46; coming home
+    /// before) is banked for good, with a notice saying what every bench now gives. Every
     /// bench sit then tops the Knight's lifeblood up to the charms' own (Lifeblood Heart, Lifeblood
     /// Core, Joni's Blessing) plus the bank, the way Lifeblood Core does: a charm-free Lifeblood
-    /// Core that grows with each loop. Wild masks still held also survive a bench in the middle of a
-    /// loop (the game would wipe them); they're banked only once the Knight is home.
+    /// Core that grows with each loop. Wild masks still held when a loop ends are banked too.
     ///
     /// Bloodburst (the Shell's own too, from 0.9.1; it was the right favor, "Bursting Blue", before):
     /// each lifeblood mask that breaks releases a pulse that
@@ -32,19 +33,37 @@ namespace DeityRun.Blessings
         private static int wildHeld;
         private static int lastBlue = -1;
         private static bool refilling;
+        // Masks a lifeseed is putting back (0.9.38): not wild pickups, though the bar grows.
+        private static int returning;
+        private static float returningUntil;
+        // Hiveblood with Joni's Blessing (0.9.43): a Joni mask lost (to a blow or to a lifeseed)
+        // grows back in its slot on the HUD. Until it has, a lifeseed put back waits, so its mask
+        // doesn't land in the slot that's still growing; and the grown mask isn't a wild pickup.
+        private static bool hiveGrowing;
+        private static float hiveSince;
+        private static readonly List<bool> waitingReturns = new List<bool>();
+        private static bool HiveJoni(PlayerData pd) =>
+            pd != null && pd.GetBool("equippedCharm_29") && pd.GetBool("equippedCharm_27");
 
         public static void Hook()
         {
             ModHooks.HeroUpdateHook += Watch;
-            ModHooks.SavegameLoadHook += _ => { wildHeld = 0; lastBlue = -1; };
-            ModHooks.NewGameHook += () => { wildHeld = 0; lastBlue = -1; };
+            ModHooks.SavegameLoadHook += _ => Forget();
+            ModHooks.NewGameHook += Forget;
             ModHooks.SetPlayerBoolHook += (name, value) =>
             {
+                if (name == nameof(PlayerData.atBench) && value) hiveGrowing = false;
+                if (name == nameof(PlayerData.atBench) && value && IsShell) { ReleaseWaiting("a bench"); BankAtBench(); }
                 if (name == nameof(PlayerData.atBench) && value && IsShell && !refilling)
                     GameManager.instance.StartCoroutine(Refill());
                 return value;
             };
             On.HeroController.TakeDamage += OnTakeDamage;
+        }
+
+        private static void Forget()
+        {
+            wildHeld = 0; lastBlue = -1; hiveGrowing = false; waitingReturns.Clear();
         }
 
         // ---- Bloodbank ----
@@ -55,7 +74,24 @@ namespace DeityRun.Blessings
             if (pd == null || !IsShell) { lastBlue = -1; return; }
             int blue = pd.healthBlue;
             if (lastBlue < 0 || refilling || pd.atBench) { lastBlue = blue; return; }
-            if (blue > lastBlue && DeityRunMod.LS.LoopActive)
+            if (blue > lastBlue && returning > 0 && Time.time < returningUntil)
+            {
+                int back = Mathf.Min(returning, blue - lastBlue);
+                returning -= back;
+                int rest = blue - lastBlue - back;
+                if (rest > 0 && DeityRunMod.LS.LoopActive) wildHeld += rest;
+            }
+            else if (blue > lastBlue && hiveGrowing)
+            {
+                // Hiveblood's mask grown back: a Joni mask, not a wild one. A lifeseed waiting
+                // to be put back goes on now, after it.
+                hiveGrowing = false;
+                int rest = blue - lastBlue - 1;
+                if (rest > 0 && DeityRunMod.LS.LoopActive) wildHeld += rest;
+                DeityRunMod.Instance.Log($"Shell: Hiveblood grew a Joni mask back after {Time.time - hiveSince:0.0}s");
+                if (waitingReturns.Count > 0) GameManager.instance.StartCoroutine(ReleaseSoon());
+            }
+            else if (blue > lastBlue && DeityRunMod.LS.LoopActive)
             {
                 wildHeld += blue - lastBlue;
                 DeityRunMod.Instance.Log($"Shell: wild lifeblood picked up ({wildHeld} held this loop)");
@@ -65,6 +101,86 @@ namespace DeityRun.Blessings
                 wildHeld = Mathf.Max(0, wildHeld - (lastBlue - blue));
             }
             lastBlue = blue;
+
+            // Hiveblood gave up (taken off, or far longer than it takes): don't keep a mask waiting.
+            if (hiveGrowing && (!HiveJoni(pd) || Time.time - hiveSince > DeityRunMod.GS.ShellHiveWait))
+            {
+                hiveGrowing = false;
+                ReleaseWaiting("Hiveblood didn't grow it back in time");
+            }
+            else if (!hiveGrowing && waitingReturns.Count > 0 && !releasing) ReleaseWaiting("nothing growing");
+        }
+
+        private static bool releasing;
+
+        private static IEnumerator ReleaseSoon()
+        {
+            releasing = true;
+            yield return new WaitForSeconds(0.5f);   // the grown mask's own pop first
+            releasing = false;
+            ReleaseWaiting("Hiveblood's mask grew back");
+        }
+
+        private static void ReleaseWaiting(string why)
+        {
+            if (waitingReturns.Count == 0) return;
+            DeityRunMod.Instance.Log($"Shell: the waiting lifeseed mask{(waitingReturns.Count > 1 ? "s go" : " goes")} back on the bar ({why})");
+            foreach (bool wild in waitingReturns.ToList()) PutBackNow(wild);
+            waitingReturns.Clear();
+        }
+
+        /// <summary>
+        /// A lifeblood mask spent on a lifeseed grenade: off the bar (the HUD is told the way a blow
+        /// tells it), without a Bloodburst. Returns whether it was a wild one (taken first, as a blow would).
+        /// </summary>
+        internal static bool SpendForGrenade()
+        {
+            PlayerData pd = PlayerData.instance;
+            bool wild = wildHeld > 0;
+            if (wild) wildHeld--;
+            bool joniMask = HiveJoni(pd) && pd.healthBlue <= pd.joniHealthBlue;
+            pd.healthBlue = Mathf.Max(0, pd.healthBlue - 1);
+            lastBlue = pd.healthBlue;
+            EventRegister.SendEvent("HERO DAMAGED");
+            if (joniMask) { hiveGrowing = true; hiveSince = Time.time; }
+            return wild;
+        }
+
+        /// <summary>
+        /// A lifeseed put back: its mask returns to the bar, wild again if it was. While Hiveblood is
+        /// still growing a Joni mask back, it waits until that one's back (0.9.43): the HUD would put
+        /// it in the growing mask's slot, the two drawn over each other.
+        /// </summary>
+        internal static void ReturnFromGrenade(bool wasWild)
+        {
+            if (hiveGrowing && HiveJoni(PlayerData.instance))
+            {
+                waitingReturns.Add(wasWild);
+                DeityRunMod.Instance.Log("Shell: the lifeseed's mask waits for Hiveblood to grow its Joni mask back");
+                return;
+            }
+            PutBackNow(wasWild);
+        }
+
+        private static void PutBackNow(bool wasWild)
+        {
+            if (wasWild) wildHeld++;
+            returning++;
+            returningUntil = Time.time + 2f;
+            EventRegister.SendEvent("ADD BLUE HEALTH");
+        }
+
+        /// <summary>
+        /// Sitting at any bench (0.9.46; it was only on coming home before): the wild lifeblood still
+        /// held goes into the bank for good, and the bench's refill tops up to it at once, with a
+        /// notice saying what every bench now gives.
+        /// </summary>
+        private static void BankAtBench()
+        {
+            if (wildHeld <= 0) return;
+            int held = Mathf.Min(wildHeld, Mathf.Max(0, lastBlue) + returning);
+            wildHeld = 0;
+            Bank(held, "rested with at a bench");
         }
 
         /// <summary>Called as a loop ends: the wild lifeblood brought home goes into the bank.</summary>
@@ -79,10 +195,22 @@ namespace DeityRun.Blessings
                 DeityRunMod.Instance.Log($"Shell: no wild lifeblood brought home (bank stays {DeityRunMod.LS.ShellBankedBlue})");
                 return;
             }
+            Bank(brought, "brought home");
+        }
+
+        /// <summary>Banked masks not yet announced: the next bench's refill shows the notice.</summary>
+        private static int toAnnounce;
+
+        private static void Bank(int masks, string how)
+        {
+            if (masks <= 0) return;
             int max = DeityRunMod.GS.ShellBankMax;
             int before = DeityRunMod.LS.ShellBankedBlue;
-            DeityRunMod.LS.ShellBankedBlue = max > 0 ? Mathf.Min(max, before + brought) : before + brought;
-            DeityRunMod.Instance.Log($"Shell: {brought} wild lifeblood brought home; bank {before} -> {DeityRunMod.LS.ShellBankedBlue}");
+            DeityRunMod.LS.ShellBankedBlue = max > 0 ? Mathf.Min(max, before + masks) : before + masks;
+            int added = DeityRunMod.LS.ShellBankedBlue - before;
+            toAnnounce += added;
+            DeityRunMod.Instance.Log($"Shell: {masks} wild lifeblood {how}; bank {before} -> {DeityRunMod.LS.ShellBankedBlue}" +
+                (added < masks ? $" (the bank holds {max} at most)" : ""));
         }
 
         /// <summary>What the charms give at a bench, as the game counts it.</summary>
@@ -129,6 +257,44 @@ namespace DeityRun.Blessings
             }
             lastBlue = pd.healthBlue;
             refilling = false;
+            if (toAnnounce > 0)
+            {
+                int added = toAnnounce;
+                toAnnounce = 0;
+                GameManager.instance.StartCoroutine(BloodbankNotice(added, DeityRunMod.LS.ShellBankedBlue));
+            }
+        }
+
+        /// <summary>
+        /// "Bloodbank +2" in lifeblood blue in the middle of the screen, and under it what that
+        /// means: every bench now gives that much more lifeblood. Rises a little and fades.
+        /// </summary>
+        private static IEnumerator BloodbankNotice(int added, int total)
+        {
+            DeityRunMod.Instance.Log($"Shell: notice: Bloodbank +{total} ({added} just banked)");
+            GameObject canvas = Hud.Canvas("DeityRun Bloodbank", 70, out CanvasGroup group);
+            UnityEngine.UI.Text big = Hud.Label(canvas.transform, "Bank", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 200f), 54, TextAnchor.MiddleCenter);
+            big.text = $"Bloodbank +{total}";
+            big.color = new Color(0.55f, 0.85f, 1f);
+            UnityEngine.UI.Text small = Hud.Label(canvas.transform, "Means", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 140f), 30, TextAnchor.MiddleCenter);
+            small.text = added >= total
+                ? $"Banked for good: every bench now gives {total} more lifeblood"
+                : $"{added} more banked: every bench now gives {total} more lifeblood";
+            small.rectTransform.sizeDelta = new Vector2(1400f, 60f);
+            big.rectTransform.sizeDelta = new Vector2(1000f, 80f);
+            Vector2 bigStart = big.rectTransform.anchoredPosition, smallStart = small.rectTransform.anchoredPosition;
+            const float fadeIn = 0.5f, hold = 3f, fadeOut = 1.2f;
+            for (float t = 0f; t < fadeIn + hold + fadeOut; t += Time.unscaledDeltaTime)
+            {
+                if (canvas == null) yield break;
+                float a = t < fadeIn ? t / fadeIn : t < fadeIn + hold ? 1f : 1f - (t - fadeIn - hold) / fadeOut;
+                group.alpha = Hud.Playing() ? Mathf.Clamp01(a) : 0f;
+                Vector2 rise = Vector2.up * 14f * Mathf.Clamp01(t / (fadeIn + hold));
+                big.rectTransform.anchoredPosition = bigStart + rise;
+                small.rectTransform.anchoredPosition = smallStart + rise;
+                yield return null;
+            }
+            if (canvas != null) Object.Destroy(canvas);
         }
 
         // ---- Bloodburst ----
@@ -137,18 +303,63 @@ namespace DeityRun.Blessings
             GameObject go, GlobalEnums.CollisionSide damageSide, int damageAmount, int hazardType)
         {
             int before = PlayerData.instance != null ? PlayerData.instance.healthBlue : 0;
+            HashSet<int> shown = before > 0 && BurstActive && DeityRunMod.GS.ScoutLifebloodHit && !scoutedHit ? ActiveNow() : null;
             orig(self, go, damageSide, damageAmount, hazardType);
             if (!BurstActive || PlayerData.instance == null) return;
             int broken = before - PlayerData.instance.healthBlue;
-            if (broken > 0) Burst(self, broken);
+            if (broken > 0) ShellGrenade.LookForSplatAgain();
+            // A blow on the Joni masks with Hiveblood on starts it growing one back (or over again).
+            if (broken > 0 && HiveJoni(PlayerData.instance) && before - broken < PlayerData.instance.joniHealthBlue)
+            { hiveGrowing = true; hiveSince = Time.time; }
+            if (broken > 0 && shown != null)
+            {
+                scoutedHit = true;
+                GameManager.instance.StartCoroutine(ScoutHit(shown));
+            }
+            if (broken > 0) BurstAt(self.transform.position, broken, self.gameObject,
+                DeityRunMod.GS.ShellBurstRadius, DeityRunMod.GS.ShellBurstNailMultiple, "lifeblood");
         }
 
-        private static void Burst(HeroController hero, int masks)
+        // ---- Scouting the game's own lifeblood break (0.9.40), for the grenade's look ----
+
+        private static bool scoutedHit;
+
+        private static HashSet<int> ActiveNow() =>
+            new HashSet<int>(Object.FindObjectsOfType<Transform>().Select(t => t.GetInstanceID()));
+
+        private static string PathOf(Transform t) => t.parent == null ? t.name : $"{PathOf(t.parent)}/{t.name}";
+
+        /// <summary>What turned up in the moments after a lifeblood mask broke, and what it sounded like.</summary>
+        private static IEnumerator ScoutHit(HashSet<int> before)
+        {
+            var seen = new HashSet<int>(before);
+            var lines = new List<string>();
+            for (int i = 0; i < 3; i++)
+            {
+                yield return new WaitForSeconds(0.05f + i * 0.1f);
+                foreach (Transform t in Object.FindObjectsOfType<Transform>())
+                {
+                    if (t == null || !seen.Add(t.GetInstanceID())) continue;
+                    if (lines.Count >= 80) continue;
+                    string parts = string.Join(", ", t.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c => c.GetType().Name));
+                    tk2dSpriteAnimator a = t.GetComponent<tk2dSpriteAnimator>();
+                    string clip = a != null && a.CurrentClip != null ? $" playing {a.CurrentClip.name} ({a.Library?.name})" : "";
+                    lines.Add($"{PathOf(t)} ({t.gameObject.scene.name}): {parts}{clip}");
+                }
+            }
+            var sounds = Object.FindObjectsOfType<AudioSource>().Where(a => a != null && a.isPlaying && a.clip != null && !a.loop)
+                .Select(a => $"{a.clip.name} from {PathOf(a.transform)}").Distinct();
+            DeityRunMod.Instance.Log("Shell scouting: a lifeblood mask broke; what appeared:\n    " + string.Join("\n    ", lines) +
+                "\n  playing: " + string.Join("; ", sounds));
+        }
+
+        /// <summary>A lifeblood burst: Bloodburst at the Knight, or a lifeseed grenade where it lands.</summary>
+        internal static void BurstAt(Vector2 at, int masks, GameObject source, float reach, float nailMultiple, string what)
         {
             PlayerData pd = PlayerData.instance;
-            float radius = Mathf.Max(0.5f, DeityRunMod.GS.ShellBurstRadius);
-            int damage = Mathf.Max(1, Mathf.RoundToInt(pd.nailDamage * DeityRunMod.GS.ShellBurstNailMultiple)) * masks;
-            Vector2 at = hero.transform.position;
+            if (pd == null || GameManager.instance == null) return;
+            float radius = Mathf.Max(0.5f, reach);
+            int damage = Mathf.Max(1, Mathf.RoundToInt(pd.nailDamage * nailMultiple)) * masks;
             string scene = GameManager.instance.sceneName;
 
             int struck = 0;
@@ -159,7 +370,7 @@ namespace DeityRun.Blessings
                 if (to.magnitude > radius) continue;
                 h.Hit(new HitInstance
                 {
-                    Source = hero.gameObject,
+                    Source = source,
                     AttackType = AttackTypes.Spell,
                     DamageDealt = damage,
                     Multiplier = 1f,
@@ -170,7 +381,7 @@ namespace DeityRun.Blessings
                 });
                 struck++;
             }
-            DeityRunMod.Instance.Log($"Shell: {masks} lifeblood burst for {damage}, {struck} enemies within {radius:0.0}");
+            DeityRunMod.Instance.Log($"Shell: {masks} {what} burst for {damage}, {struck} enemies within {radius:0.0}");
             BlueRing.Play(at, radius);
         }
     }

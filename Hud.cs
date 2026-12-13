@@ -47,6 +47,34 @@ namespace DeityRun
             if (gm.sceneName == null || gm.sceneName.StartsWith("Menu_") || gm.sceneName == "Quit_To_Menu") return false;
             if (gm.gameState != GlobalEnums.GameState.PLAYING) return false;
             if (inventoryOpen != null && PlayerData.instance != null && (bool)inventoryOpen.GetValue(PlayerData.instance)) return false;
+            if (InventoryShowing()) return false;
+            return true;
+        }
+
+        // The inventory's own state machine. 0.9.41: the charm screen opened from a bench left
+        // isInventoryOpen false, so overlays (the riot shield's icon) stayed on top of it. Whatever
+        // way the inventory opens, its "Inventory Control" leaves "Closed" (0.9.42).
+        private static PlayMakerFSM inventoryFsm;
+        private static GameCameras inventoryOf;
+        private static readonly HashSet<string> openStatesSeen = new HashSet<string>();
+
+        /// <summary>The inventory (charms, map, journal, the Blessing page...) is on screen or on its way.</summary>
+        public static bool InventoryShowing()
+        {
+            GameCameras gc = GameCameras.instance;
+            if (gc == null) return false;
+            if (inventoryFsm == null || inventoryOf != gc)
+            {
+                inventoryOf = gc;
+                inventoryFsm = gc.GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Inventory Control");
+                if (inventoryFsm == null) return false;
+            }
+            string state = inventoryFsm.ActiveStateName;
+            if (string.IsNullOrEmpty(state) || state == "Closed" || state == "Init") return false;
+            // Which states count as open, logged once each, so a stray idle state would show up.
+            if (openStatesSeen.Count < 40 && openStatesSeen.Add(state))
+                DeityRunMod.Instance.Log($"HUD: overlays hide while the inventory is in \"{state}\"" +
+                    (inventoryOpen != null && PlayerData.instance != null && !(bool)inventoryOpen.GetValue(PlayerData.instance) ? " (isInventoryOpen is false here)" : ""));
             return true;
         }
 
@@ -99,13 +127,60 @@ namespace DeityRun
         /// How visible an overlay should be: hidden off play (paused, inventory, menus), dimmed with the
         /// screen fade, and faded out while the Knight walks through a door, eased toward over time.
         /// </summary>
+        private static Font japanese;
+        private static bool japaneseLooked;
+
+        /// <summary>
+        /// A font with Japanese in it (0.9.192, for the finisher's report): one the game has loaded whose
+        /// name says so, else one of the computer's own (Yu Gothic, Meiryo, MS Gothic...). Null if none.
+        /// </summary>
+        public static Font JapaneseFont
+        {
+            get
+            {
+                if (japanese != null || japaneseLooked) return japanese;
+                japaneseLooked = true;
+                var all = Resources.FindObjectsOfTypeAll<Font>();
+                string[] hints = { "jp", "ja", "japan", "cjk", "noto", "gothic", "mincho", "meiryo" };
+                japanese = all.FirstOrDefault(f => f != null && hints.Any(h => f.name.ToLowerInvariant().Contains(h)));
+                string how = japanese != null ? $"the game's {japanese.name}" : null;
+                if (japanese == null)
+                {
+                    try
+                    {
+                        japanese = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Noto Sans CJK JP", "Hiragino Sans", "Noto Sans JP" }, 40);
+                        if (japanese != null) how = "the computer's own (Yu Gothic, Meiryo or MS Gothic)";
+                    }
+                    catch (System.Exception) { }
+                }
+                DeityRunMod.Instance.Log($"Japanese text: {how ?? "no font found"}; the game's fonts: {string.Join(", ", all.Where(f => f != null).Select(f => f.name).Distinct().ToArray())}");
+                return japanese;
+            }
+        }
+
+        /// <summary>Something of the mod's own has the screen to itself (0.9.190: the finisher): overlays hide at once.</summary>
+        public static bool Hidden => Time.unscaledTime < HiddenUntil;
+        /// <summary>Until when (real time; it runs out by itself, so an interrupted finisher can't leave the overlays hidden).</summary>
+        public static float HiddenUntil;
+
+        private static System.Reflection.FieldInfo hudCameraField;
+
+        /// <summary>The game's own HUD is drawn (its camera on): ours goes with it.</summary>
+        private static bool GameHudShown()
+        {
+            if (GameCameras.instance == null) return true;
+            hudCameraField = hudCameraField ?? typeof(GameCameras).GetField("hudCamera");
+            Camera hud = hudCameraField?.GetValue(GameCameras.instance) as Camera;
+            return hud == null || hud.enabled;
+        }
+
         public static float Visibility(float current, bool wanted)
         {
             HeroController hero = HeroController.instance;
             bool transitioning = hero != null && hero.cState.transitioning;
-            float target = wanted && Playing() && !transitioning ? 1f - ScreenFade() : 0f;
+            float target = wanted && Playing() && !transitioning && !Hidden && GameHudShown() ? 1f - ScreenFade() : 0f;
             // Fading out quickly and in a little slower, like the room itself.
-            float speed = target < current ? 6f : 3f;
+            float speed = Hidden ? 1000f : target < current ? 6f : 3f;
             return Mathf.MoveTowards(current, target, Time.unscaledDeltaTime * speed);
         }
 

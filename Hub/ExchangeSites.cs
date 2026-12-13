@@ -9,8 +9,8 @@ namespace DeityRun.Hub
     /// <summary>
     /// Where the charm exchanges stand.
     ///
-    /// The machine: in the market (the plaza, once it's clear), a few steps in from the way in from
-    /// Dirtmouth. It's the Crossroads lift's toll machine (Crossroads_49b, "Toll Machine Lift"),
+    /// The machine: in its own room off the market's right1 (Room_Mender_House, from 0.9.149; the
+    /// plaza itself until then), once the plaza is clear, in the middle of the room. It's the Crossroads lift's toll machine (Crossroads_49b, "Toll Machine Lift"),
     /// its own scripts taken out; if that can't be preloaded, a large floating charm stands in.
     ///
     /// Divine: in her tent (Grimm_Divine), a few steps from her toward the way in, marked with a
@@ -18,6 +18,9 @@ namespace DeityRun.Hub
     /// </summary>
     internal static class ExchangeSites
     {
+        /// <summary>The machine's own room, off the plaza's right1 (0.9.149): a small hut, just for it.</summary>
+        public const string MachineRoom = "Room_Mender_House";
+        public const string MachineRoomGate = "left1";
         private const string MachineScene = "Crossroads_49b";
         private const string MachinePath = "Toll Machine Lift";
         private const string DivineTent = "Grimm_Divine";
@@ -44,30 +47,40 @@ namespace DeityRun.Hub
         {
             LocalSettings ls = DeityRunMod.LS;
             if (ls == null || !ls.IsDeityRun || ls.LoopActive) return;
-            if (scene == Market.Plaza && Market.Open) GameManager.instance.StartCoroutine(PlaceMachine(scene));
+            if (scene == MachineRoom && Market.Open)
+            {
+                GameManager.instance.StartCoroutine(PlaceMachine(scene));
+                GameManager.instance.StartCoroutine(ClearRoom(scene));
+            }
             if (scene == DivineTent) GameManager.instance.StartCoroutine(PlaceDivine(scene));
         }
 
-        /// <summary>Once the plaza opens while the Knight is in it.</summary>
-        public static void OnMarketOpened()
-        {
-            if (GameManager.instance.sceneName == Market.Plaza) GameManager.instance.StartCoroutine(PlaceMachine(Market.Plaza));
-        }
+        /// <summary>Once the plaza opens while the Knight is in it: the machine's room opens with it (nothing to place here).</summary>
+        public static void OnMarketOpened() { }
 
         private static IEnumerator PlaceMachine(string scene)
         {
-            yield return new WaitForSeconds(0.5f);
+            yield return null;   // 0.9.182: a frame, not half a second, so it's there as the room appears
             if (GameManager.instance.sceneName != scene) yield break;
             if (Object.FindObjectsOfType<ExchangePoint>().Any(p => p.Kind == CharmExchange.Kind.Machine)) yield break;
 
-            TransitionPoint door = Object.FindObjectsOfType<TransitionPoint>()
-                .FirstOrDefault(t => t.name == Market.Entrance && SceneObjects.IsLive(t.gameObject, scene));
-            if (door == null) { DeityRunMod.Instance.LogWarn($"Exchange: no {scene}[{Market.Entrance}] to stand the machine by"); yield break; }
+            var doors = Object.FindObjectsOfType<TransitionPoint>().Where(t => SceneObjects.IsLive(t.gameObject, scene)).ToList();
+            TransitionPoint door = doors.FirstOrDefault(t => t.name == MachineRoomGate) ?? doors.FirstOrDefault();
+            if (door == null) { DeityRunMod.Instance.LogWarn($"Exchange: no way into {scene} to stand the machine by"); yield break; }
+            if (door.name != MachineRoomGate)
+                DeityRunMod.Instance.LogWarn($"Exchange: {scene} has no {MachineRoomGate}; its exits are {string.Join(", ", doors.Select(t => t.name).ToArray())}");
             Vector3 d = door.respawnMarker != null ? door.respawnMarker.transform.position : door.transform.position;
-            float inward = door.name.StartsWith("left") ? 1f : -1f;
-            float step = DeityRunMod.GS.ExchangeMachineSteps;
-            float? floor = FigureBuilder.FloorBelow(new Vector2(d.x + inward * step, d.y + 2f), 14f);
-            Vector3 at = new Vector3(d.x + inward * step, floor ?? d.y, 0f);
+            // Its own room (0.9.149): in the middle of it, on the floor; else a few steps in from the door.
+            float width = GameManager.instance.sceneWidth;
+            float x = width > 4f ? width / 2f : d.x + (door.name.StartsWith("left") ? 1f : -1f) * DeityRunMod.GS.ExchangeMachineSteps;
+            float? floor = FigureBuilder.FloorBelow(new Vector2(x, d.y + 4f), 20f);
+            if (!floor.HasValue)
+            {
+                x = d.x + (door.name.StartsWith("left") ? 1f : -1f) * DeityRunMod.GS.ExchangeMachineSteps;
+                floor = FigureBuilder.FloorBelow(new Vector2(x, d.y + 2f), 14f);
+            }
+            float step = Mathf.Abs(x - d.x);
+            Vector3 at = new Vector3(x, floor ?? d.y, 0f);
 
             GameObject look;
             if (machineTemplate != null)
@@ -85,12 +98,53 @@ namespace DeityRun.Hub
             var p = point.AddComponent<ExchangePoint>();
             p.Kind = CharmExchange.Kind.Machine;
             p.Prompt = $"Up: charm exchange (2 for 1, {CharmExchange.Fee(CharmExchange.Kind.Machine)} Geo)";
-            DeityRunMod.Instance.Log($"Exchange: the machine stands in {scene} at ({at.x:0.0}, {at.y:0.0}), {step:0.#} in from {Market.Entrance}{(floor.HasValue ? "" : " (no floor found)")}");
+            DeityRunMod.Instance.Log($"Exchange: the machine stands in {scene} at ({at.x:0.0}, {at.y:0.0}), {step:0.#} in from {door.name}{(floor.HasValue ? "" : " (no floor found)")}");
+        }
+
+        // What doesn't belong in the machine's room (0.9.150): the Menderbug's diary on its desk, and its glow.
+        // 0.9.182: and the shine left over its spot (a sparkle that isn't part of the diary itself).
+        private static readonly string[] Unwanted = { "diary", "journal", "mender", "shiny", "glint", "sparkle" };
+        private static bool clearLogged;
+
+        private static IEnumerator ClearRoom(string scene)
+        {
+            yield return null;   // the room's own scripts have started
+            if (GameManager.instance.sceneName != scene) yield break;
+            UnityEngine.SceneManagement.Scene room = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var all = room.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Select(t => t.gameObject).ToList();
+            var gone = new List<string>();
+            GameObject diary = all.FirstOrDefault(g => g != null && g.name.ToLowerInvariant().Contains("diary"));
+            Vector3? diaryAt = diary != null ? diary.transform.position : (Vector3?)null;
+            foreach (GameObject g in all)
+            {
+                if (g == null || g.transform.parent != null && gone.Contains(g.transform.parent.name)) continue;
+                string n = g.name.ToLowerInvariant();
+                if (!Unwanted.Any(n.Contains) || n.Contains("house") || n.Contains("scene")) continue;
+                if (g.GetComponent<TransitionPoint>() != null) continue;
+                g.SetActive(false);
+                gone.Add(g.name);
+            }
+            if (!clearLogged || gone.Count == 0)
+            {
+                clearLogged = true;
+                if (gone.Count > 0) DeityRunMod.Instance.Log($"Exchange: cleared from the machine's room: {string.Join(", ", gone.ToArray())}");
+                if (diaryAt.HasValue)
+                {
+                    // Anything still glowing near where the diary lay, to name it if a shine is left.
+                    var near = all.Where(g => g != null && g.activeInHierarchy && Vector2.Distance(g.transform.position, diaryAt.Value) < 2.5f
+                            && (g.GetComponent<ParticleSystem>() != null || g.GetComponent<SpriteRenderer>() != null || g.GetComponent<MeshRenderer>() != null))
+                        .Select(g => $"{g.name} [{(g.GetComponent<ParticleSystem>() != null ? "particles" : "picture")}] ({g.transform.position.x - diaryAt.Value.x:0.0}, {g.transform.position.y - diaryAt.Value.y:0.0})").ToArray();
+                    DeityRunMod.Instance.Log($"Exchange: still showing within 2.5 of the diary's spot: {(near.Length > 0 ? string.Join("; ", near) : "nothing")}");
+                }
+                else DeityRunMod.Instance.LogWarn("Exchange: nothing named for the diary in the machine's room; its scripted objects: " +
+                    string.Join("; ", all.Where(g => g.GetComponent<PlayMakerFSM>() != null)
+                        .Select(g => $"{g.name} ({string.Join(", ", g.GetComponents<PlayMakerFSM>().Select(f => f.FsmName).ToArray())})").ToArray()));
+            }
         }
 
         private static IEnumerator PlaceDivine(string scene)
         {
-            yield return new WaitForSeconds(0.5f);
+            yield return null;
             if (GameManager.instance.sceneName != scene) yield break;
             if (Object.FindObjectsOfType<ExchangePoint>().Any(p => p.Kind == CharmExchange.Kind.Divine)) yield break;
 

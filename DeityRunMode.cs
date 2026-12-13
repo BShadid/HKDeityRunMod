@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DeityRun.Blessings;
 using ItemChanger.Internal;
 using MenuChanger;
@@ -19,6 +20,9 @@ namespace DeityRun
 
         /// <summary>The deity chosen on the blessing menu, for the new save.</summary>
         public static string ChosenDeity;
+
+        /// <summary>The tithes switched on for the new save (0.9.80), from the Tithes menu.</summary>
+        public static HashSet<string> ChosenTithes;
 
         /// <summary>Set until the new game's first load, which puts the Knight on the Dirtmouth bench (see ItemChangerSetup).</summary>
         public static bool BenchStart;
@@ -52,6 +56,7 @@ namespace DeityRun
             Starting = true;
             BenchStart = true;
             ChosenDeity = deity;
+            ChosenTithes = TithePage.ForRun(deity);
             DeityRunMod.Instance.Log($"Starting a Deity Run: {DeityTable.Get(deity)?.Name ?? deity}");
             MenuChangerMod.HideAllMenuPages();
             // A Deity Run is a Steel Soul run: death is permanent. SteelSoul=false is for testing.

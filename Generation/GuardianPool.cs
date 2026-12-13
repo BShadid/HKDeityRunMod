@@ -53,6 +53,13 @@ namespace DeityRun.Generation
         /// </summary>
         public bool SpawnsAfterFall;
 
+        /// <summary>
+        /// 0.9.195: the bodies of the fight's last phase, for the finisher only (start of the name). The
+        /// killing blow on the last of them standing is the final blow. For a guardian that bows rather
+        /// than dies, with no BossObjects (the Mantis Lords: the two sisters of the second phase).
+        /// </summary>
+        public string[] FinalBodies = new string[0];
+
         /// <summary>How many of BossObjects must die (the Watcher Knights are six).</summary>
         public int BossCount = 1;
 
@@ -98,7 +105,7 @@ namespace DeityRun.Generation
             // Tier II: loops 4-6
             new GuardianInfo { Id = "Mantis_Lords", Name = "Mantis Lords", Tier = 2, Scene = "Fungus2_15",
                 Routes = { R("right1", "left1"), R("top3", "left1") },
-                Flags = new[] { "defeatedMantisLords" } },
+                Flags = new[] { "defeatedMantisLords" }, FinalBodies = new[] { "Mantis Lord S" } },
             new GuardianInfo { Id = "Dung_Defender", Name = "Dung Defender", Tier = 2, Scene = "Waterways_05",
                 Routes = { R("bot1", "right1") },
                 Flags = new[] { "defeatedDungDefender" }, BossObjects = new[] { "Dung Defender" } },
@@ -147,7 +154,7 @@ namespace DeityRun.Generation
 
         private static readonly Dictionary<string, GuardianInfo> byId = All.ToDictionary(g => g.Id);
 
-        public static GuardianInfo Get(string id) => id != null && byId.TryGetValue(id, out var g) ? g : null;
+        public static GuardianInfo Get(string id) => id != null && byId.TryGetValue(id, out var g) ? g : Run.Endless.Get(id);   // or a dream past the last loop
 
         /// <summary>Guardian rooms are never ordinary loop rooms.</summary>
         public static IEnumerable<string> Scenes => All.Select(g => g.Scene);

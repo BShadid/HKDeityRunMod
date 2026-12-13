@@ -4,6 +4,7 @@ using System.Linq;
 using DeityRun.Rewards;
 using ItemChanger;
 using ItemChanger.Locations;
+using ItemChanger.Placements;
 
 namespace DeityRun.Generation
 {
@@ -91,6 +92,27 @@ namespace DeityRun.Generation
                 Add(placements, spots, layout.Branches[i].RewardLocation,
                     CacheItem.Make($"L{loop}B{i}", "Hidden Cache", new List<string>(BranchOptions)));
 
+            // A tithe's tablet (0.9.80), at most one a loop, past the main path's middle. Its own
+            // draw, so the offers above stay as they were.
+            if (layout.TabletLocation != null && !spots.Contains(layout.TabletLocation))
+            {
+                string tithe = Run.Tithes.TabletFor(loop, new Random(unchecked(runSeed * 31 + loop * 104729)));
+                if (tithe != null)
+                {
+                    Add(placements, spots, layout.TabletLocation, Run.TitheTablet.Make(loop, tithe));
+                    AbstractPlacement tablet = placements.LastOrDefault();
+                    if (tablet != null && tablet.Items.Any(i => i is Run.TitheTablet))
+                    {
+                        // The Yes/No prompt that says what the trial asks; a chest or other container
+                        // that can't take a cost gives the tablet without asking.
+                        if (tablet is ISingleCostPlacement priced) priced.Cost = new ChoiceCost { text = Run.Tithes.TrialPrompt(tithe) };
+                        ls.TabletByLoop[loop] = tithe;
+                        DeityRunMod.Instance.Log($"  A tithe's tablet in room {layout.TabletRoom} at {layout.TabletLocation}: {Run.Tithes.Get(tithe)?.Name}" +
+                            (tablet is ISingleCostPlacement ? "" : " (no prompt: the spot takes no cost)"));
+                    }
+                }
+            }
+
             // Replace: these spots may hold the 100 Geo that replaced a base-game pickup.
             ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
             ls.LocationsByLoop[loop] = spots;
@@ -120,7 +142,7 @@ namespace DeityRun.Generation
                 {
                     AbstractPlacement p = placements.FirstOrDefault(x => x.Name == spot);
                     if (p == null) continue;
-                    bool opened = p.Items.Any(i => !(i is CacheItem) || i.WasEverObtained());
+                    bool opened = p.Items.Any(i => !(i is CacheItem || i is Run.TitheTablet) || i.WasEverObtained());
                     if (opened)
                     {
                         if (ls.SpentSpots.Add(spot)) spent.Add(spot);

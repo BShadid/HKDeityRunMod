@@ -26,7 +26,52 @@ namespace DeityRun.Guardians
         private const float GateDelaySeconds = 3f;
 
         private static GuardianInfo current;
+        private static bool finale;   // the Pure Vessel's fight (0.9.65): its fall ends the run, not a loop
+        private static bool dream;    // a Godhome dream past the last loop (0.9.73): no exits to open, its reward waits at home
+
+        /// <summary>The guardian whose arena the Knight is in, or null.</summary>
+        public static GuardianInfo Current => current;
+
+        /// <summary>One of the guardian's own bodies (by name), in its arena.</summary>
+        public static bool IsBoss(HealthManager h) =>
+            h != null && current != null && InArena(h.gameObject, arenaScene) && current.BossObjects.Any(b => h.name.StartsWith(b));
         private static string arenaScene;
+
+        /// <summary>
+        /// The blow that ends the guardian (0.9.187, for the Passing Cut's finisher): one of its bodies,
+        /// and the last of them still to fall, before it's counted beaten. (Its health is checked by the caller.)
+        /// </summary>
+        public static bool IsFinalBlow(HealthManager h)
+        {
+            if (h == null || current == null || DeityRunMod.LS == null || DeityRunMod.LS.GuardianDefeated) return false;
+            if (current.FinalBodies.Length > 0) return LastStanding(h);
+            if (!current.BossObjects.Any(b => h.name.StartsWith(b))) return false;
+            // 0.9.188: the body may live in the room's boss scene (Flukemarm in Waterways_12_boss), which
+            // IsBoss leaves out for guardians with a flag; the egg didn't fire on her. Not for those whose
+            // body falls at each phase (False Knight's armour, Failed Champion's).
+            string scene = h.gameObject.scene.name;
+            bool here = scene == arenaScene || (scene != null && arenaScene != null && scene.StartsWith(arenaScene + "_"));
+            if (!here || current.Name == "False Knight" || current.Name == "Failed Champion") return false;
+            return bossDeaths >= Mathf.Max(1, current.BossCount) - 1;
+        }
+        /// <summary>
+        /// 0.9.195: the Mantis Lords never counted (no BossObjects; they bow, and the flag ends the fight).
+        /// Here the blow is final when it falls on one of the last phase's bodies and no other of them
+        /// is still standing (in play, alive, with health left). Logged, as it's only asked on a killing blow.
+        /// </summary>
+        private static bool LastStanding(HealthManager h)
+        {
+            if (!current.FinalBodies.Any(b => h.name.StartsWith(b))) return false;
+            string scene = h.gameObject.scene.name;
+            if (!(scene == arenaScene || (scene != null && arenaScene != null && scene.StartsWith(arenaScene + "_")))) return false;
+            var standing = UnityEngine.Object.FindObjectsOfType<HealthManager>()
+                .Where(o => o != h && o.gameObject.activeInHierarchy && !o.isDead && o.hp > 0
+                    && current.FinalBodies.Any(b => o.name.StartsWith(b)))
+                .Select(o => $"{o.name} ({o.hp} hp)").ToList();
+            DeityRunMod.Instance.Log($"Finisher check: {h.name} in {current.Name}'s last phase; others standing: {(standing.Count > 0 ? string.Join(", ", standing.ToArray()) : "none, so it's the final blow")}");
+            return standing.Count == 0;
+        }
+
         private static readonly List<string> watchedFlags = new List<string>();
         private static float nextPoll;
         private static int bossDeaths;
@@ -70,6 +115,8 @@ namespace DeityRun.Guardians
         public static void OnRoomEntered(string scene)
         {
             current = null;
+            finale = false;
+            dream = false;
             arenaScene = null;
             watchedFlags.Clear();
             bossDeaths = 0;
@@ -81,6 +128,7 @@ namespace DeityRun.Guardians
             LocalSettings ls = DeityRunMod.LS;
             current = GuardianPool.Get(ls.Layout?.GuardianId) ?? GuardianPool.Get("False_Knight");
             arenaScene = scene;
+            dream = ls.Layout != null && ls.Layout.Dream;
             int loop = ls.LoopsCompleted + 1;
 
             if (ls.GuardianDefeated)
@@ -104,6 +152,8 @@ namespace DeityRun.Guardians
 
             DeityRunMod.Instance.Log($"Entered the arena of {current.Name} (loop {loop}); " +
                 $"way home: {(LoopChain.GuardianIsArena ? "back the way you came, once it falls" : $"{LoopChain.GuardianExit}, past it")}");
+            Blessings.ShadeAlly.OnArena();
+            Blessings.BladeFeats.OnArenaEntered();
         }
 
         private static void Poll()
@@ -117,6 +167,10 @@ namespace DeityRun.Guardians
                     Defeated($"flag {flag}");
                     return;
                 }
+
+            // A dream's fight is seen by the arena's own word, or its boss's death: its walls and
+            // stragglers aren't a guardian room's.
+            if (dream) return;
 
             // A guardian with no flag (the Watcher Knights): once one has fallen, none left standing
             // for 3 seconds ends it. 0.8.8 saw five of the six knights die and missed the last, so
@@ -172,6 +226,28 @@ namespace DeityRun.Guardians
             else DeityRunMod.Instance.Log($"  {bossDeaths} of {current.BossCount} down");
         }
 
+        /// <summary>
+        /// The finale's arena (0.9.65): watched like a guardian's (its fall, the Shade's Easter egg),
+        /// but its fall goes to Finale.Won, with no reward and no exits to rewire.
+        /// </summary>
+        public static void EnterFinale(GuardianInfo boss, string scene)
+        {
+            current = boss;
+            arenaScene = scene;
+            finale = true;
+            DeityRunMod.LS.GuardianDefeated = false;
+            DeityRunMod.Instance.Log($"Entered the finale's arena: {boss.Name} in {scene}");
+            Blessings.ShadeAlly.OnArena();
+            Blessings.BladeFeats.OnArenaEntered();
+        }
+
+        /// <summary>A Godhome arena's own word that its bosses are dead (BossSceneController.OnBossesDead).</summary>
+        public static void ArenaSaysDead()
+        {
+            if (current == null || DeityRunMod.LS.GuardianDefeated) return;
+            Defeated("the arena says its bosses are dead");
+        }
+
         /// <summary>Dev mode: the guardian counts as fallen, if the Knight is in its arena and it hasn't.</summary>
         public static void EndByHand()
         {
@@ -189,6 +265,25 @@ namespace DeityRun.Guardians
             ls.GuardianDefeated = true;
             int loop = ls.LoopsCompleted + 1;
             DeityRunMod.Instance.Log($"{current.Name} has fallen ({how})");
+            if (how != "already beaten earlier")
+            {
+                try { Blessings.BladeFeats.OnGuardianDefeated(current.Name); }
+                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Blade feats: {e.Message}"); }
+            }
+            // Brittle's charm is whole again, the build put back as it was (0.9.83).
+            try { Run.TitheEffects.Mend(); }
+            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Tithes: Brittle: couldn't mend the charm: {e.Message}"); }
+            if (finale)
+            {
+                Run.Finale.Won(how);
+                return;
+            }
+            if (dream)
+            {
+                // No exits to open and no reward in the arena: it waits right of the well at home.
+                Run.Endless.Won(how);
+                return;
+            }
 
             // Every way out now leads home: the planned one (an arena's way in, a fight-gated room's
             // sealed exit) and the rest, which may be the only ones the Knight can reach.

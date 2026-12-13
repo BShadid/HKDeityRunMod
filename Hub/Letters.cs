@@ -27,6 +27,56 @@ namespace DeityRun.Hub
 
         public static void Hook() { }
 
+        /// <summary>ItemChanger's placements, by name (reached by reflection: its internal settings).</summary>
+        private static System.Collections.IDictionary Placements()
+        {
+            try
+            {
+                System.Type refType = typeof(ItemChangerMod).Assembly.GetType("ItemChanger.Internal.Ref");
+                const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                object settings = refType?.GetProperty("Settings", any)?.GetValue(null, null) ?? refType?.GetField("Settings", any)?.GetValue(null);
+                if (settings == null) return null;
+                System.Type st = settings.GetType();
+                return (st.GetField("Placements", any)?.GetValue(settings) ?? st.GetProperty("Placements", any)?.GetValue(settings, null)) as System.Collections.IDictionary;
+            }
+            catch (System.Exception) { return null; }
+        }
+
+        internal static string PlacementOf(AbstractItem item)
+        {
+            var all = Placements();
+            if (all == null) return null;
+            foreach (System.Collections.DictionaryEntry kv in all)
+                if (kv.Value is AbstractPlacement p && p.Items.Contains(item)) return kv.Key as string;
+            return null;
+        }
+
+        /// <summary>
+        /// A loop abandoned (0.9.193): its letters are unbought. They come off the unread count, and their
+        /// placements' letters are marked as not obtained (ItemChanger's RefreshObtained), so Cornifer
+        /// sells them again when the loop is replayed. The Geo spent comes back with the loop's Geo.
+        /// </summary>
+        public static void UndoLoop(LocalSettings ls)
+        {
+            if (ls == null || ls.LettersThisLoop.Count == 0) return;
+            int bought = ls.LettersThisLoop.Count;
+            ls.UnreadLetters = Mathf.Max(0, ls.UnreadLetters - bought);
+            var all = Placements();
+            var undone = new List<string>();
+            foreach (string name in ls.LettersThisLoop)
+            {
+                if (all == null || !all.Contains(name) || !(all[name] is AbstractPlacement p)) continue;
+                foreach (AbstractItem item in p.Items)
+                {
+                    if (!(item is LetterItem)) continue;
+                    var refresh = item.GetType().GetMethod("RefreshObtained", System.Type.EmptyTypes);
+                    if (refresh != null) { refresh.Invoke(item, null); undone.Add(name); }
+                }
+            }
+            DeityRunMod.Instance.Log($"Letters: the abandoned loop's {bought} letter{(bought == 1 ? "" : "s")} taken back; for sale again: {(undone.Count > 0 ? string.Join(", ", undone.ToArray()) : "none (couldn't refresh them)")}");
+            ls.LettersThisLoop.Clear();
+        }
+
         /// <summary>New run: every one of Cornifer's spots sells a letter instead of a map.</summary>
         public static void Apply()
         {
@@ -48,7 +98,7 @@ namespace DeityRun.Hub
             if (scene != IseldaRoom || ls == null || !ls.IsDeityRun || ls.LoopActive) return;
             GameManager.instance.StartCoroutine(QuietShop());
             if (ls.UnreadLetters <= 0 || ls.TranslatedForLoop == ls.LoopsCompleted + 1) return;
-            if (ls.LoopsCompleted + 1 > LoopPlans.RunLoops) return;
+            if (ls.LoopsCompleted + 1 > LoopPlans.RunLoops && !Run.Finale.Beaten) return;
             GameManager.instance.StartCoroutine(WaitForIselda());
         }
 
@@ -151,7 +201,7 @@ namespace DeityRun.Hub
             LocalSettings ls = DeityRunMod.LS;
             if (layout == null || !ls.RescueByLoop.TryGetValue(loop, out RescueSpot spot) || DirtmouthFigures.IsRescued(spot.Id))
             {
-                ls.LettersNews = $"Loop {loop}: nobody lost";
+                ls.LettersNews = $"Descent {loop}: nobody lost";
                 DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: nobody is lost");
                 ls.LastLetterNews = "Mostly he goes on about the tunnels. Oh, and he says it's quiet down there this time.<br>" +
                                     "Nobody wandering about that he could see.";
@@ -162,7 +212,7 @@ namespace DeityRun.Hub
             int room = layout.MainPath.FindIndex(l => l.Entry.StartsWith(spot.Scene + "[")) + 1;
             string area = Logic.RandoDataLoader.Load().MapAreaOfScene.TryGetValue(spot.Scene, out string a) ? a : null;
             string where = room > 0 && room <= Ordinals.Length ? $"the {Ordinals[room - 1]} room past the well" : "somewhere along the way";
-            ls.LettersNews = $"Loop {loop}: {who}, {(area != null ? area + ", " : "")}room {room}";
+            ls.LettersNews = $"Descent {loop}: {who}, {(area != null ? area + ", " : "")}room {room}";
             DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {who} in {spot.Scene} (room {room}, {area})");
             ls.LastLetterNews = $"He says he spotted {who} wandering {(area != null ? "in " + area : "below")}, looking very lost.<br>" +
                                 $"On your next trip down, that'll be {where}.";
@@ -191,7 +241,14 @@ namespace DeityRun.Hub
 
         public override void GiveImmediate(GiveInfo info)
         {
-            if (DeityRunMod.LS != null) DeityRunMod.LS.UnreadLetters++;
+            LocalSettings ls = DeityRunMod.LS;
+            if (ls == null) return;
+            ls.UnreadLetters++;
+            if (ls.LoopActive)
+            {
+                string where = Letters.PlacementOf(this);
+                if (where != null) ls.LettersThisLoop.Add(where);
+            }
         }
     }
 }

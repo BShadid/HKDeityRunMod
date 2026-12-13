@@ -16,10 +16,10 @@ namespace DeityRun.Blessings
     /// bonus adds to Quick Slash's (about +64% attack rate), it doesn't multiply it, and the swing's
     /// animation speeds up with it.
     ///
-    /// Right (blood meter): while soul is full (the reserve vessels too), each nail hit that lands on
-    /// an enemy that bleeds adds blood to a meter of 100, more for a harder hit, which drains
-    /// BladeBloodDrain a second. The fuller the meter, the harder the nail hits: +1 for each ninth
-    /// of the meter, +BladeBloodMaxDamage (9) when full.
+    /// Right (Deep Cut): while soul is full (the reserve vessels too), each nail hit that lands on
+    /// an enemy that bleeds cuts that enemy (0.9.151: its own meter of 100, not the Knight's), more
+    /// for a harder hit, draining faster the deeper it is. The deeper its wounds, the harder the
+    /// nail hits that enemy, up to 60% of the nail's damage (0.9.158). See DeepCutWounds.
     ///
     /// Numbers are in the global settings (Blade…), so they can be tuned without a new build.
     /// </summary>
@@ -34,6 +34,12 @@ namespace DeityRun.Blessings
         private static bool loggedHeal;
         private static PlayMakerFSM spellControl;
         private static readonly Dictionary<string, string> effectByEnemy = new Dictionary<string, string>();
+        private static readonly HashSet<string> noCut = new HashSet<string>();
+        private static string Clean(string name)
+        {
+            int i = name.IndexOf(" (");
+            return i > 0 ? name.Substring(0, i) : name;
+        }
 
         // The hero's base attack timings, recorded the first time the hero is seen.
         private static HeroController timedHero;
@@ -53,9 +59,8 @@ namespace DeityRun.Blessings
         {
             get
             {
-                if (!BloodActive) return 0;
-                int max = Mathf.Max(0, DeityRunMod.GS.BladeBloodMaxDamage);
-                return Mathf.Clamp(Mathf.FloorToInt(Blood / 100f * max + 0.0001f), 0, max);
+                // The wounds are each enemy's own from 0.9.151 (DeepCutWounds): no bonus that goes everywhere.
+                return 0;
             }
         }
 
@@ -70,6 +75,8 @@ namespace DeityRun.Blessings
                 return value;
             };
             BladeHud.Install();
+            BladeFeats.Hook();
+            DeepCutWounds.Install();
         }
 
         // ---- Parry stacks ----
@@ -103,37 +110,39 @@ namespace DeityRun.Blessings
                 return;
             }
 
-            bool soulFull = SoulFull();
             int hpBefore = self.hp;
             // What the hit was worth, not what the enemy had left: a killing blow on a nearly dead
             // enemy still counts in full, so more damage never means less blood. Measured before the
             // blood's own bonus is added, so a full meter doesn't refill itself faster.
             float dealt = hit.DamageDealt * (hit.Multiplier > 0f ? hit.Multiplier : 1f);
 
-            int bloodDamage = BloodDamage;
-            if (bloodDamage > 0) hit.DamageDealt += bloodDamage;
+            int woundDamage = BloodActive ? DeepCutWounds.DamageFor(self) : 0;   // this enemy's own wounds (0.9.151)
+            if (woundDamage > 0) hit.DamageDealt += woundDamage;
             orig(self, hit);
 
-            if (!BloodActive || !soulFull || self.hp >= hpBefore) return;   // blocked, parried or invincible: no blood
-            if (!Bleeds(self)) return;
-            Blood = Mathf.Min(100f, Blood + BloodFor(dealt));
+            if (!BloodActive || self.hp >= hpBefore) return;   // blocked, parried or invincible: no cut
+            DeepCutWounds.Thud(woundDamage);   // the wounds made this hit heavier: it sounds it (0.9.157)
+            // Why a hit didn't cut, once a foe and reason (0.9.154: marks showed on some foes, not others).
+            // 0.9.155: any hit cuts, whatever the soul (the full-soul rule, left from the old meter, is gone).
+            string why = !Bleeds(self) ? "it doesn't bleed" : null;
+            if (why != null)
+            {
+                if (noCut.Count < 200 && noCut.Add($"{Clean(self.name)}|{why}"))
+                    DeityRunMod.Instance.Log($"Deep Cut: no cut on {Clean(self.name)}: {why}");
+                return;
+            }
+            DeepCutWounds.Add(self, BloodFor(dealt));
         }
 
         /// <summary>
-        /// Blood for one hit: BladeBloodPerHit for a hit worth the Knight's own nail damage, more for
+        /// Blood for one hit: BladeWoundPerHit for a hit worth the Knight's own nail damage, more for
         /// a harder one (Fury, Strength, nail arts) in proportion. Measured against the
         /// nail's own damage, so a nail upgrade by itself doesn't change it.
         /// </summary>
         private static float BloodFor(float dealt)
         {
             int nail = Mathf.Max(1, PlayerData.instance != null ? PlayerData.instance.nailDamage : 5);
-            return DeityRunMod.GS.BladeBloodPerHit * Mathf.Max(0.5f, dealt / nail);
-        }
-
-        private static bool SoulFull()
-        {
-            PlayerData pd = PlayerData.instance;
-            return pd != null && pd.MPCharge >= pd.maxMP && pd.MPReserve >= pd.MPReserveMax;
+            return DeityRunMod.GS.BladeWoundPerHit * Mathf.Max(0.5f, dealt / nail);
         }
 
         /// <summary>
@@ -189,7 +198,7 @@ namespace DeityRun.Blessings
             MeasureSwings(hero);
 
             if (Blood > 0f)
-                Blood = BloodActive ? Mathf.Max(0f, Blood - DeityRunMod.GS.BladeBloodDrain * Time.deltaTime) : 0f;
+                Blood = BloodActive ? Mathf.Max(0f, Blood - DeityRunMod.GS.BladeWoundDrain * Time.deltaTime) : 0f;
             ApplyAttackSpeed(hero);
         }
 
@@ -334,12 +343,11 @@ namespace DeityRun.Blessings
     }
 
     /// <summary>
-    /// The Blade's counters, down the left of the screen under the masks. The Knight's nail stands
-    /// upright with its damage beside it, "9 + 4": the nail's own in white, the blood meter's bonus
-    /// in a colour that heats up as it grows; under that, the parry stacks' attack speed, "+12%
-    /// speed". Below them, the blood meter: a vertical glass that fills from the bottom, marked at
-    /// each step of its damage bonus. Each part shows only while its favor is earned (the speed only
-    /// with stacks).
+    /// The Blade's counter, at the left of the screen under the masks: the Knight's nail standing
+    /// upright, with the parry stacks' attack speed beside it ("+12% speed") in a colour that heats
+    /// up as the stacks grow. Shown only while there are stacks. (The damage number went in 0.9.183,
+    /// nothing adds to the nail's damage now; the blood glass in 0.9.151, the wounds sit over the
+    /// enemies instead.)
     /// </summary>
     internal sealed class BladeHud : MonoBehaviour
     {
@@ -347,18 +355,13 @@ namespace DeityRun.Blessings
         private CanvasGroup group;
 
         private RectTransform parryBlock;
-        private Text parryLine, speedLine;
+        private Text speedLine;
         private Image nailIcon;
-        private int shownBase = -1, shownBonus = -1, shownStacks = -1;
+        private int shownStacks = -1;
         private const float NailHeight = 84f;
         private float pulse;
 
-        private RectTransform glass, fill, meniscus, lip, foot;
-        private Image fillImage;
-
-        private const float GlassWidth = 30f, GlassHeight = 190f;
-
-        // Hotter as the bonus grows: white, through gold and orange, to red at the top.
+        // Hotter as the stacks grow: white, through gold and orange, to red at the top.
         private static readonly Color[] StackColors =
         {
             Color.white,
@@ -379,7 +382,7 @@ namespace DeityRun.Blessings
             GameObject canvas = Hud.Canvas("DeityRun Blade HUD", 50, out group);
             float left = DeityRunMod.GS.BladeHudLeft, top = DeityRunMod.GS.BladeHudTop;
 
-            // Parry: the nail standing upright, and beside it "<nail damage> + <bonus>".
+            // Parry: the nail standing upright, and beside it the speed bonus.
             parryBlock = new GameObject("Parry", typeof(RectTransform)).GetComponent<RectTransform>();
             parryBlock.SetParent(canvas.transform, false);
             parryBlock.anchorMin = parryBlock.anchorMax = new Vector2(0f, 1f);
@@ -401,46 +404,8 @@ namespace DeityRun.Blessings
             Sprite sprite = NailSprite();
             nailIcon.sprite = sprite;
             nailIcon.enabled = sprite != null;
-            parryLine = Hud.Label(parryBlock, "Damage", new Vector2(0f, 1f), new Vector2(0f, 0.5f),
-                new Vector2(NailHeight * 0.3f + 12f, -NailHeight * 0.38f), 36, TextAnchor.MiddleLeft);
-            parryLine.supportRichText = true;
             speedLine = Hud.Label(parryBlock, "Speed", new Vector2(0f, 1f), new Vector2(0f, 0.5f),
-                new Vector2(NailHeight * 0.3f + 14f, -NailHeight * 0.8f), 22, TextAnchor.MiddleLeft);
-
-            // Blood: a glass with a lip and a foot, marked at each step of its damage bonus.
-            float gx = left + 8f, gy = top - NailHeight - 40f;
-            lip = Hud.Rect(canvas.transform, "Lip", new Vector2(gx - 6f, gy + 4f), new Vector2(GlassWidth + 12f, 6f), new Color(0.85f, 0.85f, 0.9f, 0.75f));
-            glass = Hud.Rect(canvas.transform, "Glass", new Vector2(gx, gy), new Vector2(GlassWidth, GlassHeight), new Color(0.75f, 0.78f, 0.85f, 0.55f));
-            foot = Hud.Rect(canvas.transform, "Foot", new Vector2(gx - 8f, gy - GlassHeight), new Vector2(GlassWidth + 16f, 7f), new Color(0.85f, 0.85f, 0.9f, 0.75f));
-            RectTransform inside = Hud.Rect(glass, "Inside", new Vector2(3f, -3f), new Vector2(GlassWidth - 6f, GlassHeight - 6f), new Color(0.03f, 0.02f, 0.04f, 0.8f));
-
-            fill = Hud.Rect(inside, "Blood", Vector2.zero, Vector2.zero, new Color(0.55f, 0.05f, 0.05f, 0.95f));
-            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(1f, 0f);
-            fill.pivot = new Vector2(0.5f, 0f);
-            fill.offsetMin = fill.offsetMax = Vector2.zero;
-            fillImage = fill.GetComponent<Image>();
-            meniscus = Hud.Rect(inside, "Surface", Vector2.zero, Vector2.zero, new Color(1f, 0.55f, 0.5f, 0.9f));
-            meniscus.anchorMin = new Vector2(0f, 0f); meniscus.anchorMax = new Vector2(1f, 0f);
-            meniscus.pivot = new Vector2(0.5f, 0.5f);
-            meniscus.sizeDelta = new Vector2(0f, 2f);
-
-            // One mark per point of bonus damage (every ninth of the meter at +9), longer every third.
-            int steps = Mathf.Max(1, DeityRunMod.GS.BladeBloodMaxDamage);
-            for (int k = 1; k < steps; k++)
-                Tick(inside, (float)k / steps, k % 3 == 0 ? 14f : 7f, new Color(1f, 1f, 1f, k % 3 == 0 ? 0.85f : 0.4f));
-        }
-
-        /// <summary>A graduation on the glass's right side, at a fraction of its height.</summary>
-        private static void Tick(RectTransform inside, float at, float length, Color color)
-        {
-            var go = new GameObject("Tick", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(inside, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = new Vector2(1f, at);
-            rt.pivot = new Vector2(1f, 0.5f);
-            rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(length, 2f);
-            go.GetComponent<Image>().color = color;
+                new Vector2(NailHeight * 0.3f + 12f, -NailHeight * 0.45f), 30, TextAnchor.MiddleLeft);
         }
 
         /// <summary>
@@ -486,65 +451,36 @@ namespace DeityRun.Blessings
             // Built on first need, once the game's fonts and inventory are loaded.
             if (group == null)
             {
-                if (!BladeFavors.BloodActive && !BladeFavors.ParryActive) return;
+                if (!BladeFavors.ParryActive) return;   // the HUD is the parry speed now
                 if (!Hud.Playing()) return;
                 Build();
             }
-            bool blood = BladeFavors.BloodActive;
             int stacks = BladeFavors.ParryActive ? BladeFavors.Stacks : 0;
-            group.alpha = Hud.Visibility(group.alpha, blood || stacks > 0);
+            group.alpha = Hud.Visibility(group.alpha, stacks > 0);   // 0.9.183: shown with the parry speed bonus only
             if (group.alpha == 0f) return;
 
-            UpdateNail(blood, stacks);
-            UpdateBlood(blood);
+            UpdateNail(stacks);
         }
 
-        /// <summary>The nail and its numbers: damage (with the blood bonus) and the parry speed.</summary>
-        private void UpdateNail(bool blood, int stacks)
+        /// <summary>The nail and the parry speed beside it.</summary>
+        private void UpdateNail(int stacks)
         {
-            int bonus = BladeFavors.BloodDamage;
-            int maxBonus = Mathf.Max(1, DeityRunMod.GS.BladeBloodMaxDamage);
             int maxStacks = Mathf.Max(1, DeityRunMod.GS.BladeParryMaxStacks);
-            int nailDamage = PlayerData.instance != null ? PlayerData.instance.nailDamage : 5;
 
-            if (bonus != shownBonus || nailDamage != shownBase)
-            {
-                if (bonus > shownBonus && shownBonus >= 0) pulse = 1f;   // a step up: a quick swell
-                shownBonus = bonus;
-                shownBase = nailDamage;
-                Color c = StackColors[Mathf.Clamp(Mathf.CeilToInt(6f * bonus / maxBonus), 1, 6)];
-                // The nail's own damage in white, the blood bonus in its colour.
-                parryLine.text = bonus > 0 ? $"{nailDamage} <color=#{ColorUtility.ToHtmlStringRGB(c)}>+ {bonus}</color>" : $"{nailDamage}";
-                parryLine.fontSize = Mathf.RoundToInt(Mathf.Lerp(34f, 46f, (float)bonus / maxBonus));
-                nailIcon.color = bonus > 0 ? Color.Lerp(Color.white, c, 0.85f) : Color.white;
-            }
             if (stacks != shownStacks)
             {
+                if (stacks > shownStacks && shownStacks > 0) pulse = 1f;   // a step up: a quick swell
                 shownStacks = stacks;
                 Color s = StackColors[Mathf.Clamp(Mathf.CeilToInt(6f * stacks / maxStacks), 1, 6)];
                 speedLine.text = stacks > 0 ? $"+{BladeFavors.SpeedBonus * 100:0}% speed" : "";
                 speedLine.color = Color.Lerp(s, Color.white, 0.3f);
+                nailIcon.color = Color.Lerp(Color.white, s, 0.6f);
             }
             pulse = Mathf.MoveTowards(pulse, 0f, Time.unscaledDeltaTime * 4f);
-            // At the top of either bonus it keeps a slow glow.
-            bool full = (blood && bonus >= maxBonus) || stacks >= maxStacks;
+            // At full stacks it keeps a slow glow.
+            bool full = stacks >= maxStacks;
             float breathe = full ? 0.04f * Mathf.Sin(Time.unscaledTime * 4f) : 0f;
             parryBlock.localScale = Vector3.one * (1f + 0.25f * pulse + breathe);
-        }
-
-        private void UpdateBlood(bool blood)
-        {
-            lip.gameObject.SetActive(blood);
-            foot.gameObject.SetActive(blood);
-            glass.gameObject.SetActive(blood);
-            if (!blood) return;
-
-            float b = Mathf.Clamp01(BladeFavors.Blood / 100f);
-            fill.anchorMax = new Vector2(1f, b);
-            meniscus.anchorMin = new Vector2(0f, b);
-            meniscus.anchorMax = new Vector2(1f, b);
-            meniscus.gameObject.SetActive(b > 0.01f);
-            fillImage.color = Color.Lerp(new Color(0.45f, 0.03f, 0.05f, 0.95f), new Color(1f, 0.12f, 0.12f, 1f), b);
         }
     }
 }

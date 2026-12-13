@@ -27,6 +27,17 @@ namespace DeityRun.Rewards
         public static void Hook()
         {
             AbstractItem.AfterGiveGlobal += OnAfterGive;
+            var go = new GameObject("DeityRun Offer Icons");
+            Object.DontDestroyOnLoad(go);
+            go.AddComponent<OfferIcons>();
+        }
+
+        /// <summary>The cache an option's placement belongs to ("L3S" a shrine, "L3G" a guardian's offer), or null.</summary>
+        internal static string CacheOf(string placementName)
+        {
+            if (placementName == null || !placementName.StartsWith(Prefix)) return null;
+            int cut = placementName.LastIndexOf('_');
+            return cut > Prefix.Length ? placementName.Substring(Prefix.Length, cut - Prefix.Length) : null;
         }
 
         public static void Open(CacheItem cache)
@@ -57,7 +68,7 @@ namespace DeityRun.Rewards
                 AbstractPlacement p = location.Wrap();
                 p.Add(item);
                 // The free cost gives each option a Yes/No prompt naming it, so the player can look first.
-                if (p is ISingleCostPlacement priced) priced.Cost = new ChoiceCost();
+                if (p is ISingleCostPlacement priced) priced.Cost = new ChoiceCost { cacheId = cache.cacheId };
                 placements.Add(p);
                 spots.Add(new Vector2(location.x, location.y));
             }
@@ -77,6 +88,16 @@ namespace DeityRun.Rewards
 
             DeityRunMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}" +
                 (cache.picks > 1 ? $" (take {cache.picks})" : ""));
+        }
+
+        /// <summary>How many more options can be taken from this cache: its picks less those already taken.</summary>
+        public static int PicksLeft(string cacheId)
+        {
+            int picks = DeityRunMod.LS != null && DeityRunMod.LS.CachePicks.TryGetValue(cacheId, out int n) ? n : 1;
+            if (picks <= 1) return 1;
+            string groupPrefix = $"{Prefix}{cacheId}_";
+            int chosen = Ref.Settings.GetPlacements().Count(p => p.Name.StartsWith(groupPrefix) && p.Items.Count > 0 && p.Items.All(i => i.IsObtained()));
+            return System.Math.Max(1, picks - chosen);
         }
 
         /// <summary>
@@ -160,6 +181,87 @@ namespace DeityRun.Rewards
                 if (priced != null) Object.Destroy(priced);
             }
             DeityRunMod.Instance.Log($"Chose {args.Item?.name} from {cacheId}" + (picks > 1 ? $" ({chosen} of {picks}; the rest fade)" : ""));
+        }
+    }
+
+    /// <summary>
+    /// Over each pickup of a charm offering (a charm shrine or a guardian's offer), the charm it holds
+    /// hangs in the air, bobbing, as the exchange's charm does in Divine's tent (0.9.106): the choice
+    /// can be seen before going up to each one. It goes with its pickup: taken, or faded with the rest.
+    /// </summary>
+    internal sealed class OfferIcons : MonoBehaviour
+    {
+        private const float Size = 0.8f, Above = 1.5f;
+        private float next;
+
+        private void Update()
+        {
+            if (Time.unscaledTime < next) return;
+            next = Time.unscaledTime + 0.3f;
+            if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || GameManager.instance == null || HeroController.instance == null) return;
+            string scene = GameManager.instance.sceneName;
+            IEnumerable<AbstractPlacement> placements;
+            try { placements = Ref.Settings?.GetPlacements(); } catch { return; }
+            if (placements == null) return;
+            foreach (AbstractPlacement p in placements)
+            {
+                string cache = Caches.CacheOf(p.Name);
+                if (cache == null || !(cache.EndsWith("S") || cache.EndsWith("G"))) continue;   // charm offerings only
+                if (!(p is IPrimaryLocationPlacement lp) || lp.Location?.sceneName != scene) continue;
+                foreach (AbstractItem item in p.Items)
+                {
+                    if (item.IsObtained()) continue;
+                    GameObject shiny = GameObject.Find(ShinyUtility.GetShinyName(p, item)) ?? GameObject.Find(ShinyUtility.GetShinyPrefix(p));
+                    if (shiny == null || shiny.GetComponent<HasIcon>() != null) continue;
+                    shiny.AddComponent<HasIcon>();
+                    Sprite sprite = SpriteOf(item);
+                    if (sprite == null) continue;
+                    var go = new GameObject($"DeityRun Offer Icon ({item.name})");
+                    var f = go.AddComponent<FloatOver>();
+                    f.Target = shiny.transform;
+                    var sr = go.AddComponent<SpriteRenderer>();
+                    sr.sprite = sprite;
+                    float w = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
+                    if (w > 0f) go.transform.localScale = Vector3.one * (Size / w);
+                    sr.color = new Color(1f, 1f, 1f, 0f);
+                }
+            }
+        }
+
+        /// <summary>A charm's own icon (as the charm screen shows it); anything else, its pickup picture.</summary>
+        private static Sprite SpriteOf(AbstractItem item)
+        {
+            try
+            {
+                if (item is ItemChanger.Items.CharmItem ci) return Economy.CharmExchange.Icon(ci.charmNum);
+                return (item.UIDef as ItemChanger.UIDefs.MsgUIDef)?.sprite?.Value;
+            }
+            catch { return null; }
+        }
+
+        private sealed class HasIcon : MonoBehaviour { }
+
+        /// <summary>Hangs over its pickup, bobbing gently; fades in, and goes when the pickup does.</summary>
+        private sealed class FloatOver : MonoBehaviour
+        {
+            public Transform Target;
+            private SpriteRenderer sr;
+            private float t, phase;
+
+            private void Start()
+            {
+                sr = GetComponent<SpriteRenderer>();
+                phase = Random.value * Mathf.PI * 2f;
+            }
+
+            private void Update()
+            {
+                if (Target == null || !Target.gameObject.activeInHierarchy) { Destroy(gameObject); return; }
+                t += Time.deltaTime;
+                Vector3 at = Target.position;
+                transform.position = new Vector3(at.x, at.y + Above + 0.12f * Mathf.Sin(Time.time * 1.7f + phase), at.z - 0.01f);
+                if (sr != null) sr.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t / 0.5f));
+            }
         }
     }
 }

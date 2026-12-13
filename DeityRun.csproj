@@ -5,7 +5,7 @@
     <AssemblyName>DeityRun</AssemblyName>
     <RootNamespace>DeityRun</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>0.9.23</Version>
+    <Version>0.9.196</Version>
     <Nullable>disable</Nullable>
     <!-- Your Hollow Knight Managed folder. Override without editing this file:
          dotnet build -p:HollowKnightRefs="D:\Games\Hollow Knight\hollow_knight_Data\Managed" -->
@@ -55,6 +55,11 @@
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(HollowKnightRefs)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- ImageConversion.EncodeToPNG: writing out sprite frames for scouting (Run/SpriteExport.cs). -->
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(HollowKnightRefs)\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- AudioSource: silencing Salubra's laugh (Run/RoomTweaks.cs). -->

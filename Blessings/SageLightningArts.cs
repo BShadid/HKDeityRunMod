@@ -364,7 +364,7 @@ namespace DeityRun.Blessings
             if (zapSounds.Count > 0)
             {
                 AudioClip zap = zapSounds[Random.Range(0, zapSounds.Count)];
-                if (zap != null) { AudioSource.PlayClipAtPoint(zap, at, 0.9f); return; }
+                if (zap != null) { Sfx.Play(zap, 0.9f); return; }   // flat (0.9.64): placed in the room it was faint
             }
             if (!lookedForSound || crackle == null)
             {
@@ -377,7 +377,7 @@ namespace DeityRun.Blessings
                 if (first || crackle != null)
                     DeityRunMod.Instance.Log($"Sage: the lightning's crackle: {(crackle != null ? crackle.name : "none loaded yet (Fog Canyon's lumaflies bring one)")}");
             }
-            if (crackle != null) AudioSource.PlayClipAtPoint(crackle, at, 0.8f);
+            if (crackle != null) Sfx.Play(crackle, 0.8f);
         }
 
         // ---------------------------------------------------------------- scouting the game's own lightning

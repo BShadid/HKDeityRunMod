@@ -62,6 +62,13 @@ namespace DeityRun.Generation
             }
         }
 
+        /// <summary>
+        /// Abilities a loop can't be finished without (0.9.61): the room logic leans on them most.
+        /// Desolate Dive is needed already (loop 4 opens through Soul Master's arena).
+        /// </summary>
+        public static bool Required(KeyAbility a) =>
+            a == Cloak || a == LeftClaw || a == RightClaw || a == CrystalHeart;
+
         /// <summary>True if the player already has everything this ability gives (e.g. replaying an abandoned loop).</summary>
         public static bool AlreadyHas(KeyAbility a, IReadOnlyDictionary<string, int> items)
         {

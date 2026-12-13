@@ -11,9 +11,105 @@ namespace DeityRun
 
         /// <summary>Log every exit in each room the Knight enters. Useful for checking gate names.</summary>
         public bool LogTransitions = false;
+        public bool LogHitches = true;              // 0.9.131: each room's slow frames, counted in the log
+        public int HitchMs = 50;                    // ...a frame this long or longer counts (60 fps is ~17 ms)
+        // The Blade's feats (0.9.147): each guardian beaten unhit makes nail arts charge faster; a descent cleared unhit gives a training voucher.
+        public float BladeOverchargeTime = 0f;        // a trained art's second charge: how long it takes (0.9.160; 0 = BladeOverchargeFactor times the first charge)
+        public float BladeOverchargeFactor = 2f;      // the second charge takes this many times as long as the first (0.9.161)
+        public float BladeOverchargeMin = 0.35f;      // and at least this long
+        public float BladeOverchargeResume = 0.3f;    // a charge broken off with the button held (a bounce) is kept this long in case it comes back (0.9.179)
+        public float BladeOverchargeScale = 1.5f;     // the second ring's size over the first (0.9.161, from play)
+        public float BladeArtBackdropScale = 1.5f;    // a trained art's backdrop (its teaching picture) at this share of the game's size (0.9.163, from play)
+        public float BladeArtBackdropAlpha = 0.85f;   // and at most this opaque
+        public float BladeArtBackdropRaise = 0f;      // raised this far above the Knight's middle
+        public bool BladeArtBackdropFlip = false;     // true if the pictures turn the wrong way
+        public float BladeEviscerateAhead = 13f;      // trained Great Slash (0.9.184; was a circle of 21 all round): foes this far ahead the way the Knight faces, to the foe's nearest part
+        public float BladeEviscerateBehind = 1.5f;    // and this far behind (a foe on top of the Knight)
+        public float BladeEviscerateHeight = 4.5f;    // and this far up or down
+        public bool BladeEviscerateOnScreen = true;   // and only foes on screen
+        public bool LoopDoors = true;                 // 0.9.191: descents' paths use doors too (a door may lead to a side exit and back); new runs only
+        public bool GravityGuard = true;              // 0.9.185: a Knight left floating (in the air, no gravity, nothing holding them up) gets gravity back
+        public float GravityGuardDelay = 0.35f;       // after this long
+        public float NailArtStuck = 2.5f;             // 0.9.186: the Knight's nail art machine held in one state this long is moved on (0.6 s just after an Eviscerate)
+        public int BladeFlickerFlips = 8;             // 0.9.185: the game's charged ring flicking on and off this many times in half a second with attack held: the charge is reset
+        public int BladeEviscerateCuts = 6;           // this many cuts in all, round the foes again if fewer
+        public int BladeEviscerateBossCuts = 3;       // a guardian takes up to this many in a row before the next foe (0.9.168)
+        public float BladeEviscerateInterval = 0.2f;  // this far apart, in seconds (0.9.167; 0.9.166's 0.07 was too quick; a new name, so the old saved value doesn't carry over)
+        public float BladeEviscerateDamage = 1f;      // each worth the nail's damage times this
+        public float BladeIaiDamage = 4f;             // trained Dash Slash (0.9.170): the delayed cut, the nail's damage times this, to each foe passed
+        public float BladeIaiPathReach = 9f;          // a foe this far along the dash: the backdrop waits for the cut (0.9.182)
+        public float BladeIaiThroughGap = 0.3f;       // the Knight lands this far past the cut foe's far side (0.9.175)
+        public float BladeWardGrace = 0.15f;          // trained Cyclone Slash (0.9.178): the clash ward stays up this long after the spin
+        public float BladeWardPad = 0.3f;             // its reach: the cyclone's hit boxes, widened by this on every side
+        public float BladeWardRadius = 2.3f;          // ...or, if they aren't found, this far round the Knight
+        public float BladeWardKnock = 1.2f;           // a projectile is knocked away at its own speed (at least 8) times this
+        public int BladeWardSoul = 4;                 // soul for each blow turned aside...
+        public int BladeWardPaid = 3;                 // ...for the first this many in a spin
+        public string BladeWardSound = "";            // the clash's sound by name (empty: one with "tink" in it, else "clash")
+        public float BladeIaiStrikeWidth = 4f;        // the strike drawn on the foe at least this wide (or 1.6 times the foe)
+        public float BladeIaiStrikeScale = 2f;        // ...then times this (0.9.176)
+        public float BladeIaiStrikeRaise = 0f;        // the strike's middle this far above the foe's middle (0.9.176)
+        public float BladeIaiStrikeSize = 1f;         // ...and times this (0.9.177; 1 after the playtest: 2 overall is right)
+        public float BladeIaiStrikeLift = 0.2f;       // the strike lifted by this share of its own height (0.9.177)
+        public float BladeIaiStrikeLinger = 0.1f;     // the strike, held through the flash, fades over this once it's gone (0.9.177)
+        public float BladeIaiDelay = 0.45f;           // the beat between the dash ending and the cut
+        public bool BladeFinisher = true;             // 0.9.187: a guardian finished by the Passing Cut: the world stops, impact frames, a long beat, a verdict
+        public bool BladeFinisherAnyFoe = false;      // testing: any foe the Passing Cut finishes gets it
+        public int BladeFinisherFrameCount = 4;       // impact frames: white with black silhouettes, then black with white, alternating (0 = none; 0.9.189: 4, from 3)
+        public float BladeFinisherFrameSeconds = 0.14f; // each this long (0.9.189: 0.07 read as a flash; new names, so the old saved values don't carry over)
+        public float BladeFinisherStrikeScale = 1.6f; // the cut's strike drawn this much bigger for the finisher (0.9.190)
+        public int BladeFinisherLines = 36;           // speed lines rushing in on the guardian in each impact frame (0 = none; 0.9.191: thin triangles meeting on it)
+        public float BladeFinisherSplit = 0.35f;      // the guardian's silhouette cut in two along the slash, the halves sliding apart this share of its size over the frames (0 = whole)
+        public bool BladeFinisherSlash = true;        // the cut's line across the whole screen through the guardian in the impact frames
+        public bool BladeFinisherRed = true;          // the third impact frame red, black silhouettes on it
+        public float BladeFinisherPushIn = 0.12f;     // the camera pushes in this share through the hold, and snaps back as the cut lands
+        public float BladeFinisherPast = 3f;          // the Knight lands this much farther past the guardian than the usual Passing Cut (0.9.189)
+        public float BladeFinisherHold = 1.8f;        // then the frozen scene, in silence, this long before the cut lands
+        public string BladeFinisherWords = "...weeb."; // stamped on the Japanese report once a guardian falls to the finisher (other foes: shown after the fight; empty: nothing)
+        public float BladeVerdictDelay = 1.4f;         // 0.9.194: seconds the Japanese report shows before the verdict is stamped on it
+        public float BladeIaiFlash = 0.85f;           // the white flash's strength (0 = none)
+        public string BladeIaiFrame = "";             // the cut's frame of the webbed Knight's animations, "clip:frame" (0.9.171; empty: the widest)
+        public string BladeIaiSprite = "";            // the cut's picture by name (empty: found by name, web + slash/cut/strike; else a white line)
+        public float BladeDashBackdropAnchor = 245f;  // Dash Slash's picture: its Knight figure's distance from the middle, in the picture's pixels (0.9.164)
+        public float BladeDashLead = 1.2f;            // how far the Knight goes once the Dash Slash's cut starts (a first guess; learnt from each dash)
+        public float BladeChargePerFeat = 0.07f;   // nail art charge time taken off per guardian beaten unhit this run (7%)...
+        public float BladeChargeMax = 0.42f;       // ...up to this much (42%, six of them)
+        public int BladeIaiFeats = 6;              // with this many and Nailmaster's Glory worn, arts charge almost at once...
+        public float BladeIaiCharge = 0.08f;       // ...in this many seconds
+        // Hesitation (0.9.144), the Blade's tithe: each focus in a descent costs this much more soul than the last (up to a full vessel).
+        public int HesitationStep = 11;
+        // Heavy Carapace (0.9.132), the Shell's tithe: per lifeblood mask on the HUD.
+        public float CarapaceRunPerMask = 0.04f;    // running (and air control) this much slower a mask
+        public float CarapaceRunMax = 0.24f;        // ...at most
+        public float CarapaceJumpPerMask = 0.015f;  // jump take-off speed this much lower a mask
+        public float CarapaceJumpMax = 0.06f;       // ...at most (kept small: rooms weren't built for a lower jump)
+        public float CarapaceStepLouderPerMask = 0.12f; // a second, in-step footstep layer this loud a mask
+        public float CarapaceStepLouderMax = 0.6f;
+        // Heavy Carapace's broken bench (0.9.135): sitting with this many lifeblood masks or more breaks the bench (a gag only).
+        public int CarapaceBenchMasks = 6;
+        public float CarapaceBenchDelay = 0.35f;    // seconds after sitting that it gives way
+        public float CarapaceBenchSitDrop = 0.5f;   // how far sitters drop into the wreck where no floor is found (else: onto the floor)
+        public float CarapaceBenchSitLower = 0.45f; // the Knight goes this far below their body's box bottom (the sitting pose is drawn above it)
+        public string CarapaceBenchHoldClips = "Asleep,Sleep,Wake"; // besides "Sit…", the Knight's clips held on the wreck's floor (0.9.142: waking up)
+        public string CarapaceBenchModels = "";     // pictures of benches that can give way ("collection/sprite", comma-separated); empty: Dirtmouth's, as learned (0.9.143)
+        public string CarapaceBenchHomeModel = "";  // Dirtmouth's bench's picture, learned on seeing it (kept so a run loaded elsewhere knows it)
+        public bool ScoutBenches = true;            // log each room's bench-named objects once, with their paths
+        public string BrokenBenchMatch = "broke,break,smash,wreck";   // a bench-named picture with one of these in its name is the broken bench
+        public string BrokenBenchScene = "";        // the broken bench's room and path, loaded with the mod (empty: Ruins2_07, broken_bench_02)
+        public string BrokenBenchPath = "";
 
         /// <summary>Main-path rooms per loop, counting the bottom of the well, not the guardian.</summary>
         public int LoopLength = 15;
+
+        /// <summary>
+        /// Foes counted in each room (0.9.114, Run.RoomFoes): the most seen, by scene ("scene|infected"
+        /// for a Crossroads room once the Crossroads are infected). Learned in play and by the dev scan;
+        /// loops never put two rooms counted at 0 in a row.
+        /// </summary>
+        public Dictionary<string, int> RoomFoes = new Dictionary<string, int>();
+
+        /// <summary>The loop whose guardian leaves a Dreamer's seal (0.9.114): the Crossroads are infected from then on. 0 for never.</summary>
+        public int DreamerLoop = 6;
 
         /// <summary>Run seed for testing. 0 picks a new random seed for each run.</summary>
         public int FixedSeed = 0;
@@ -36,18 +132,68 @@ namespace DeityRun
         /// <summary>Each loop wears one area's colours, light, particles and music (see Run/LoopStyle). Off: rooms look as they always do. Read at launch.</summary>
         public bool LoopStyles = true;
 
+        /// <summary>
+        /// Area titles (Greenpath, Dirtmouth…) show as on a revisit, small at the bottom left, never
+        /// the big first-visit card in the middle. The Forgotten Crossroads' title is left alone: it
+        /// says "Loop N of 12" (0.9.24).
+        /// </summary>
+        public bool QuietAreaTitles = true;
+
         /// <summary>For testing: every loop wears this area's style (e.g. "Greenpath", "City of Tears"); empty for the run's own draw.</summary>
         public string ForceLoopStyle = "";
 
         /// <summary>For testing: act as if the right challenge were cleared (built so far: the Blade's blood meter).</summary>
         public bool TestRightFavor = false;
 
+        /// <summary>
+        /// The Brood's Easter egg: with no summons on in the final fight, the Knight's Shade joins it.
+        /// For testing, TestShadeAlly brings it to any guardian fight (any deity, any loop; still only
+        /// with no summons on). The summons are these charm numbers (Glowing Womb, Weaversong, Grimmchild).
+        /// </summary>
+        public bool TestShadeAlly = false;
+        public string ShadeAllySummonCharms = "22,39,40";
+
+        /// <summary>The Shade's entrance card, and how long it holds (seconds) before fading.</summary>
+        public string ShadeAllyTitleSuper = "Never fight alone";
+        public string ShadeAllyTitle = "THE SHADE";
+        public string ShadeAllyTitleSub = "joins the fight";
+        public float ShadeAllyTitleHold = 3.5f;
+
+        /// <summary>
+        /// How the Shade fights: seconds after the first blow before it bursts in; its damage (its slash
+        /// is your nail damage times this, its lunge 1.25 times that, its spell your spell's);
+        /// top speed (units a second; dashes go 2.2 times as fast); its reach; how far off it lunges
+        /// instead of closing in; the pause between attacks; how much faster its animations play;
+        /// the spell's chance, wait and speed.
+        /// </summary>
+        public float ShadeAllyDelay = 0.6f;
+        public float ShadeAllyDamageScale = 1f;
+        public float ShadeAllySpeed = 18f;
+        public float ShadeAllyReach = 3.2f;
+        public float ShadeAllyLungeRange = 6f;
+        public float ShadeAllyAttackPause = 0.45f;
+        public float ShadeAllyAnimSpeed = 1.4f;
+        public float ShadeAllySpellChance = 0.4f;
+        public float ShadeAllySpellCooldown = 2.5f;
+        public float ShadeAllySpellSpeed = 30f;
+
+        /// <summary>
+        /// A sound of the game's (its name) played with the entrance's shake, and how loud (0–1). Empty for
+        /// none. Soul Master's reveal by default, kept from the preloaded Mage Lord; any other name must
+        /// be a sound already loaded in the room.
+        /// </summary>
+        public string ShadeAllyShakeSound = "mage_lord_onscreen_appear";
+        public float ShadeAllyShakeVolume = 1f;
+
+        /// <summary>Which way the Shade's and its spell's pictures face unflipped (flip these if it fights backwards).</summary>
+        public bool ShadeAllyFacesLeft = true;
+        public bool ShadeAllySpellFacesLeft = false;
+
         /// <summary>The Blade's left favor: attack speed each parry stack adds (0.03 = 3%), and the most stacks.</summary>
         public float BladeParrySpeed = 0.03f;
         public int BladeParryMaxStacks = 10;
 
         /// <summary>The Blade's right favor: nail damage a full blood meter adds (+1 per equal step below that).</summary>
-        public int BladeBloodMaxDamage = 9;
 
         /// <summary>What Jinn pays for each Rancid Egg (450 in the base game).</summary>
         public int JinnEggGeo = 450;
@@ -55,6 +201,37 @@ namespace DeityRun
         /// <summary>The Shell's Bursting Blue: reach of each burst, in units, and its damage in nail damages.</summary>
         public float ShellBurstRadius = 5f;
         public float ShellBurstNailMultiple = 2f;
+
+        /// <summary>
+        /// The Shell's lifeseed grenade (left favor, 0.9.38): seconds from the throw to the burst; its
+        /// burst's reach and damage (times the nail's, as Bloodburst's); the throw's speed out and up,
+        /// and how fast it falls.
+        /// </summary>
+        public float ShellGrenadeFuse = 1.2f;
+        public float ShellGrenadeRadius = 5f;
+        public float ShellGrenadeNailMultiple = 2f;
+        public float ShellGrenadeThrowX = 13f;
+        public float ShellGrenadeThrowY = 10f;
+        public float ShellGrenadeGravity = 40f;
+
+        /// <summary>
+        /// The lifeseed grenade's look and sound (0.9.40): where it's held, from the Knight's middle
+        /// (forward, up), and its size there; how many blue spatters and globs its burst flings; the
+        /// burst's sound, by name (the cocoon's breaking sound if it isn't loaded).
+        /// </summary>
+        public float ShellGrenadeHandX = 0.4f;
+        public float ShellGrenadeHandY = -0.35f;
+        public float ShellGrenadeHeldScale = 0.3f;
+        public float ShellGrenadeSplatScale = 1.5f;   // the lifeblood splash's size at the burst (0.9.41)
+        public float ShellShieldHumVolume = 0.8f;   // Bulwark's hum (the Dreamshield's dreamshield_loop) while the shield is held out (0.9.56)
+        public float ShellHiveWait = 40f;   // longest a put-back lifeseed waits for Hiveblood's Joni mask to grow back (0.9.43)
+        public int ShellGrenadeSpatter = 12;
+        public int ShellGrenadeGlobs = 4;
+        public string ShellGrenadeSound = "explosion_4_wet";
+        public float ShellGrenadeVolume = 1f;   // the burst's sound, through the game's sound volume (0.9.63)
+
+        /// <summary>For finding the lifeblood mask's own breaking effect: logs what appears the first time one breaks.</summary>
+        public bool ScoutLifebloodHit = false;
 
         /// <summary>The Shell's riot shield: seconds it takes to reform after a blow, seconds foes are stunned, reach of the stun, and how far foes are bashed back (units).</summary>
         /// <summary>
@@ -89,6 +266,23 @@ namespace DeityRun
         public float ExcessDamagePerNotch = 0.10f;
         /// <summary>The most that favor can add (1 = +100%); 0 for no limit.</summary>
         public float ExcessDamageMax = 0f;
+
+        /// <summary>The Excess's second overcharm: what the charm screen's OVERCHARMED label says instead, and its colour (0.9.28).</summary>
+        public string ExcessDoubleName = "UNBEARABLE";
+        public string ExcessDoubleColor = "#FF2A55";
+
+        /// <summary>The Easter egg (0.9.30): overcharmed twice, reaching this many notches filled, the label says this for a few seconds.</summary>
+        public int ExcessElevenAt = 11;
+        public string ExcessElevenText = "\"This one goes to eleven!\"";
+        /// <summary>Seconds the quote takes to roll out, left to right, and seconds it then holds (0.9.32).</summary>
+        public float ExcessElevenReveal = 2f;
+        public float ExcessElevenHold = 3f;
+
+        /// <summary>Log the charm screen's objects and state machines once a session, at the first bench (0.9.26). Off from 0.9.27: it found what the second overcharm needed.</summary>
+        public bool ScoutCharmScreen = false;
+
+        /// <summary>Log the HUD's "Low Health FX" machine once a session (0.9.29). Off from 0.9.31: it found the streak (OC Backboard).</summary>
+        public bool ScoutHudOvercharm = false;
 
         public float ShellShieldRecharge = 8f;
         public float ShellShieldStun = 1.5f;
@@ -127,8 +321,24 @@ namespace DeityRun
         public int SettingsVersion = 0;
 
         /// <summary>The Blade's right favor: blood per nail hit on a bleeding enemy at full soul, and drain per second (meter of 100).</summary>
-        public float BladeBloodPerHit = 15f;
-        public float BladeBloodDrain = 4f;
+        // Deep Cut's wounds (0.9.158; new names, so saved values of the old 15 a hit, 4 a second, +9 don't carry over)
+        public float BladeWoundMaxShare = 0.6f;       // the most the wounds add: this share of the nail's damage
+        public float BladeWoundPerHit = 12f;          // a hit worth the nail's damage fills a foe's wound by this (of 100)
+        public float BladeWoundDrain = 4f;            // a shallow wound closes this much a second
+        public float BladeWoundDrainDeep = 16f;       // and this much more a second when full (20 in all; 0.9.159, tuned in play)
+        public float FeatHudLeft = 380f;              // the Untouched and Hesitation trackers (0.9.151): left edge, 1920x1080...
+        public float HesitationHudLeft = 180f;        // Hesitation's red "+x% focus cost" (0.9.165): left edge, 1920x1080, by the soul vessel's lower corner
+        public float HesitationHudTop = -226f;        // and top (negative: down from the top of the screen)
+        public int HesitationHudFont = 24;
+        public float FeatHudTop = -262f;              // ...and top, right of the Blade's nail (Hesitation's; Untouched's is under the nail from 0.9.152)
+        public float UntouchedHudBelow = 100f;        // Untouched's tracker: this far under the top of the Blade's HUD (under its nail and damage)
+        public string BladeWoundSound = "";           // Deep Cut: the deeper hits' sound, pitched down (0.9.157; empty = enemy_damage)
+        public float BladeWoundSoundVolume = 1f;      // its volume (0 = silent)
+        public float BladeWoundPulse = 1f;            // Deep Cut's claw: how strongly it throbs (0.9.156; 0 = steady)
+        public float BladeWoundMarkHeight = 0.9f;      // Deep Cut's claw mark: how tall the mark itself is drawn (0.9.154; at its least, up to 1.3x deep)
+        public float BladeWoundHeight = 8f;            // Deep Cut's claw mark: how tall its picture's rectangle is drawn (0.9.153; mostly empty around the mark)
+        public string BladeWoundSprite = "";          // ...a game picture to draw the scratches with (empty: plain strokes)
+        public bool ScoutWoundSprites = true;         // ...log the loaded pictures named like scratches, once a session
 
         /// <summary>Where the Blade's counters sit: the parry count's top-left corner, in a 1920x1080 screen from its top-left (y is negative going down). The blood glass is below it.</summary>
         public float BladeHudLeft = 95f;
@@ -147,8 +357,82 @@ namespace DeityRun
         /// <summary>For testing: treat everyone as rescued, so all their figures stand in Dirtmouth.</summary>
         public bool TestRescueAll = false;
 
+        // The finale (0.9.65): after this many loops, the next drop down the well is the Pure Vessel's
+        // dream instead of a loop. TestFinale sends the next drop there whatever the loop count.
+        public int FinaleAfterLoop = 12;
+        public bool TestFinale = false;
+        public bool TestEndless = false;      // in a won save, every loop ends in a Godhome dream (0.9.73)
+
+        // Tithes (0.9.80): harder runs, by choice (Run/Tithes.cs).
+        public HashSet<string> FoundTithes = new HashSet<string>();   // found for good: on the menu for every run
+        public HashSet<string> ChosenTithes = new HashSet<string>();  // switched on last time, kept for the next run's menu
+        public bool ScoutSwarm = true;        // log the hatchlings', Grimmchild's and weaverlings' machines once, for Devouring Swarm (0.9.101)
+        public bool Devout;                   // the blessing menu's Devout switch: each blessing brings its own tithe, if found (pass 3)
+        // Devouring Swarm (0.9.103)
+        public float SwarmStarveTime = 45f;   // seconds a child goes unfed in a descent before it starves
+        public float SwarmBiteRest = 4f;      // a hatchling out of the fight after a bite (the Womb's own time to make one)
+        public float SwarmBiteVolume = 0.35f; // Divine's eating, quietly
+        public float SwarmHuntReach = 7f;      // Devouring Swarm: a hatchling goes for a foe its own aim passed over within this (0.9.111)
+        public float SwarmHuntSpeed = 15f;     // ...flying at it this fast
+        public float SwarmQueueLeft = 95f;     // Devouring Swarm's starved queue: left edge, 1920x1080 (0.9.104)
+        public float SwarmQueueTop = -400f;    // ...and its top, under the deity's HUD icon
+        public float SwarmReviveTime = 0.9f;  // waking one starved child, at Focus's pace (Quick and Deep Focus change it)
+        public float TabletChance = 0.5f;     // chance a loop (from loop 2 to the last) holds a tablet, if one is left to find
+        public bool UnlockAllTithes = false;  // testing: every built tithe counts as found
+        public bool TestTablets = false;      // testing: a tablet every loop, found ones included
+        public int TitheFeeStep = 30;         // Tithe's fee: this much Geo times the loop's number (0.9.90)
+        public float HuntPar = 240f;          // The Hunt: seconds into a descent before the Shade comes
+        public float HuntArriveDelay = 1.5f;  // seconds after the Knight enters a room before it follows
+        public float HuntTrialDelay = 4f;     // its trial taken up mid-descent: the Shade comes this long after (0.9.191)
+        public float HuntArriveBeyond = 3f;   // how far back out past the Knight's way in it appears (0.9.93)
+        public float HuntStartSpeed = 2.25f;  // its speed as the hunt begins (the Knight runs at about 8.3; 4.5 in 0.9.90)
+        public float HuntQuicken = 0.01f;     // speed gained each second of the hunt (0.03 in 0.9.90)
+        public float HuntSoundVolume = 0.8f;  // its thunder as it first comes in a descent
+        public float HuntSoundLater = 0.5f;   // and as it comes into each room after, times that (0.9.91)
+        public float HuntSongNear = 4f;       // its song is full this near the Knight (0.9.94)
+        public float HuntSongFar = 28f;       // and silent this far away
+        public float HuntSongVolume = 0.8f;   // its song, if one is found among the loaded clips, times the menu's music volume (0.9.93)
+        public float HuntFlyVolume = 0.7f;    // its hollow_shade_fly loop as it comes at the Knight (0.9.92)
+        public bool FreeWomb = true;          // Glowing Womb's hatchlings cost no soul (0.9.95)
+        public bool PlazaSign = true;         // a sign right of the well toward the plaza (0.9.95)
+        public string PlazaSignObject = "";   // which of Dirtmouth's signs to copy (empty: the first found; they're logged)
+        public float PlazaSignFromWell = 5f;
+        public bool PlazaSignPointsRight = false;  // the copied sign's picture points right at a positive scale (it points left: 0.9.95's showed so)
+        public string PlazaSignTint = "0.62 0.78 1";   // multiplied over its colours: off the Troupe's red, toward the town's blue (0.9.96)
+        public int MissedAbilityPrice = 75;   // a walked-past ability waiting in Dirtmouth costs this (0.9.92)
+        public int MissedAbilityPerLoop = 25; // plus this times the loop it was missed in
+        public float HuntTopSpeed = 9.5f;     // and no faster
+        public float HuntReach = 0.9f;        // how near is a touch
+        public int FinaleBossLevel = 0;   // Godhome's: 0 Attuned, 1 Ascended, 2 Radiant
+        public float GodhomeLinger = 8f;     // seconds a Godhome fight's end lingers before the white comes (0.9.74)
+        public float GodhomeWhiteFade = 2.5f;   // seconds the arena takes to fade to white before the Knight wakes (0.9.74)
+        public float GodhomeWhiteHold = 1f;
+        public float LossBlackDelay = 2.5f;  // seconds after a lost Godhome fight's death before the screen goes black (0.9.76)  // seconds the white stays at home before it fades (0.9.74)
+        public float WonSaveCardDelay = 1.5f;   // seconds after the Knight gets up from the bench, loading a won save, before its card (0.9.72)
+        public float FinaleTitleExtraHold = 1f;
+        public int EndlessBossLevel = 0;      // the dreams past the last loop: 0 Attuned, 1 Ascended, 2 Radiant (0.9.73)   // extra seconds the Pure Vessel's own title stays up (0.9.70)
+
+        /// <summary>Every finished run, newest last (kept here: a Steel Soul save doesn't outlive its run).</summary>
+        public List<RunRecord> RunHistory = new List<RunRecord>();
+
+        /// <summary>
+        /// For finding a sound by ear (in any save): in these rooms, list every sound their objects can
+        /// play, then log each sound as it starts for ScoutSoundsFor seconds. Soul Master's rooms, for
+        /// the Shade's entrance. Empty for none.
+        /// </summary>
+        public string ScoutSoundsIn = "";
+        public float ScoutSoundsFor = 90f;
+
         /// <summary>For finding NPCs: log the path of NPC-like objects in every room entered, in any save.</summary>
         public bool LogSceneObjects = false;
+
+        // Wanderers met in the wild (0.9.44): Quirrel, Emilitia, Zote, Cloth and Tiso give a gift once per spot per run.
+        public bool WandererGifts = true;
+        public int WandererQuirrelCharms = 2;      // Quirrel's finds: this many charms, take one
+        public int WandererZoteGeo = 40;           // Zote's pouch: this, plus the next per loop
+        public int WandererZoteGeoPerLoop = 10;
+        public int WandererEmilitiaGeo = 200;      // Emilitia's "go away" money: this, plus the next per loop
+        public int WandererEmilitiaGeoPerLoop = 60;
 
         /// <summary>For testing: the NPC lost in each loop (Hub/NpcRoster.cs id, e.g. "Sheo"), instead of the run's order. Empty for normal.</summary>
         public string ForceRescue = "";
@@ -182,6 +466,8 @@ namespace DeityRun
 
         /// <summary>The run's seed. Each loop's rooms come from it and the loop number.</summary>
         public int RunSeed = 0;
+        public bool DoorExits;
+        public int JapaneseReportLoop;   // 0.9.192: the descent whose guardian fell to the finisher: its report and voucher prompt are in Japanese   // 0.9.191: this run's descents use doors too (set as the run begins, from LoopDoors)
 
         /// <summary>The current loop's rooms, so a reload mid-loop keeps the same chain: main path and branches.</summary>
         public List<ChainLink> Links = new List<ChainLink>();
@@ -222,13 +508,31 @@ namespace DeityRun
         /// <summary>The run's deity (Blessings/DeityTable.cs), chosen on the blessing menu. "Alone" for Go Alone.</summary>
         public string Deity;
 
+        /// <summary>The run's tithes, chosen on the menu (0.9.80). Fixed for the run.</summary>
+        public HashSet<string> Tithes = new HashSet<string>();
+
+        /// <summary>A tablet taken up: its tithe is on for the rest of loop TrialLoop, and found if that loop is cleared (0.9.80).</summary>
+        public string TrialTithe;
+        public int TrialLoop;
+
+        /// <summary>The tithe whose tablet each loop holds (0.9.80), for the log and the Blessing page.</summary>
+        public Dictionary<int, string> TabletByLoop = new Dictionary<int, string>();
+
+        /// <summary>Brittle (0.9.81): the charm cracked in loop CrackedLoop (0: none), and whether it was worn.</summary>
+        public int CrackedCharm;
+        public int CrackedLoop;
+        public bool CrackedWasWorn;
+        /// <summary>The build as it was when the charm cracked (0.9.83): the charms worn, in order, and whether overcharmed.</summary>
+        public List<int> CrackedBuild = new List<int>();
+        public bool CrackedOvercharmed;
+
         /// <summary>The left challenge is cleared: the deity's left favor (most: the strength's cost floor drops to 0).</summary>
         public bool LeftFavor = false;
 
         /// <summary>The right challenge is cleared: the deity's signature effect (built so far: the Blade's and the Shell's).</summary>
         public bool RightFavor = false;
 
-        /// <summary>The Shell's Bloodbank: wild lifeblood brought home, topped up at every bench.</summary>
+        /// <summary>The Shell's Bloodbank: wild lifeblood rested with at any bench (or brought home), topped up at every bench.</summary>
         public int ShellBankedBlue = 0;
 
         /// <summary>The challenge course being run ("Left" or "Right"), or null. Saved, so a reload mid-course is seen.</summary>
@@ -246,6 +550,14 @@ namespace DeityRun
         /// <summary>Times the game was closed mid-course off a safe spot. Elderbug notices.</summary>
         public int Nightmares = 0;
 
+        // The finale (0.9.65).
+        public string FinaleOutcome;      // null until it's settled: "won" or "lost"
+        public string FinaleHow;          // how it was settled, for the log and the summary
+        public int FinaleSeconds = -1;    // how long the fight took
+        public bool RunRecorded;          // the run is in GS.RunHistory
+        public bool RunOver;              // lost: loading the save shows the summary and goes back to the menu
+        public bool SummarySeen;          // won, and its summary was seen: the save goes on past the last loop (0.9.70)
+
         /// <summary>Base-game notch cost of each charm, recorded when the deity is chosen.</summary>
         public Dictionary<int, int> BaseCharmCosts = new Dictionary<int, int>();
 
@@ -261,11 +573,40 @@ namespace DeityRun
         /// <summary>Each loop's guardian offer (charm item names), drawn when the loop's items are placed.</summary>
         public Dictionary<int, List<string>> GuardianOfferByLoop = new Dictionary<int, List<string>>();
 
+        /// <summary>Wanderers' gifts given this run, "Id@Scene" (0.9.44): each spot gives once.</summary>
+        public HashSet<string> WandererGifts = new HashSet<string>();
+
         /// <summary>Loops whose guardian reward has been put in the world. It's never given twice.</summary>
         public HashSet<int> GuardianRewardSpawned = new HashSet<int>();
+        /// <summary>Placements of abilities walked past in a loop, waiting beside Dirtmouth's bench until taken (0.9.61).</summary>
+        public List<string> WaitingAbilities = new List<string>();
+        /// <summary>What each waiting ability costs, by placement (0.9.92: walked past, it's bought back).</summary>
+        public Dictionary<string, int> WaitingPrices = new Dictionary<string, int>();
+        /// <summary>Guardian rewards not taken in the arena, waiting right of Dirtmouth's well until taken (0.9.62).</summary>
+        public List<string> WaitingGuardianRewards = new List<string>();
 
         /// <summary>Grimmchild levels earned from even-loop guardians, applied whenever the Knight has Grimmchild.</summary>
         public int GrimmchildGrowth = 0;
+        public bool TroupeMasterBeaten = false;   // Troupe Master Grimm fell (0.9.120; the game's killedGrimm is set as his fight begins)
+        public string DreamerTaken = null;    // the Dreamer whose seal the Knight broke (0.9.114): the Crossroads are infected
+        public int SwarmStarved = 0;          // Devouring Swarm: hatchlings starved and not yet woken (0.9.103)
+        public int SwarmGrimmLost = 0;        // Devouring Swarm: Grimmchild's levels lost to starving
+        public int SwarmWeaverStarved = 0;    // Devouring Swarm: weaverlings starved and not yet woken (0.9.106)
+        public int SwarmTwinStarved = 0;      // Devouring Swarm: Mitosis twin hatchlings starved and not yet woken (0.9.110)
+        public int SwarmWeaverTwinStarved = 0; // ...and Mitosis twin weaverlings (0.9.110)
+        public bool SwarmGrimmStarved = false;      // Devouring Swarm: the Grimmchild by the Knight starved, not yet woken (0.9.111)
+        public bool SwarmGrimmTwinStarved = false;  // ...and its Mitosis twin (0.9.111); SwarmGrimmLost is how many
+        public int BladeUnhitGuardians = 0;         // the Blade's feats (0.9.147): guardians beaten without a blow taken in their arena, this run
+        public int BladeVouchers = 0;               // ...training vouchers held (one per descent cleared without a blow), for a Nailmaster's dojo
+        public HashSet<string> BladeArtsTrained = new HashSet<string>();   // ...arts a voucher has been spent on: Cyclone, Great, Dash
+        public int BladeArenaHits = -1;             // ...the loop's blows when the Knight entered the guardian's arena (-1: not in one)
+        public int HesitationFocuses = 0;           // Hesitation (0.9.144): focuses healed this descent...
+        public int HesitationLoop = 0;              // ...in this loop (another loop's count reads 0)
+        public int SwarmGrimmDown = 0;              // Devouring Swarm (0.9.128): levels the Grimmchild by the Knight has lost to hunger
+        public int SwarmGrimmTwinDown = 0;          // ...and its Mitosis twin
+        public bool SwarmGrimmAsleep = false;       // ...starved at its last level that can hunt: curled up and gone until woken
+        public bool SwarmGrimmTwinAsleep = false;
+        public int SwarmGrimmBest = 0;        // Devouring Swarm: Grimmchild's level before its first starving (0.9.104)
 
         /// <summary>Enemies that have already dropped Geo this loop (see Economy/EnemyGeo.cs).</summary>
         public HashSet<string> PaidEnemies = new HashSet<string>();
@@ -301,6 +642,8 @@ namespace DeityRun
 
         /// <summary>Cornifer's letters bought and not yet read to you by Iselda (Hub/Letters.cs).</summary>
         public int UnreadLetters = 0;
+        /// <summary>Letters bought in the loop under way, by placement (0.9.193: an abandoned loop takes them back).</summary>
+        public List<string> LettersThisLoop = new List<string>();
 
         /// <summary>The loop Iselda last read Cornifer's news for, and what it said (for the Blessing page).</summary>
         public int TranslatedForLoop = 0;
@@ -319,6 +662,22 @@ namespace DeityRun
     }
 
     /// <summary>One cleared loop, as shown on the screen back in Dirtmouth.</summary>
+    /// <summary>A finished run, for the record of past runs (0.9.65).</summary>
+    public sealed class RunRecord
+    {
+        public string When;        // local date and time it ended, yyyy-MM-dd HH:mm
+        public string Deity;       // the blessing's id
+        public string Tithes;      // the run's tithes, by name (0.9.80; null: none)
+        public int TitheWeight;    // their total weight
+        public bool Won;
+        public int Loops;          // loops cleared
+        public int Seconds = -1;   // the run's time, as far as it was measured (-1: unknown)
+        public string Grades;      // each loop's grade, in order ("B A S …")
+        public string FellIn;      // where a lost run ended
+        public int Rescued;        // folk sent home
+        public int Seed;
+    }
+
     public sealed class LoopReport
     {
         public int Loop;
@@ -329,6 +688,10 @@ namespace DeityRun
         public int Rooms, RoomTotal;
         public int Hits, MasksLost;
         public string Lost;               // who was lost this loop, if anyone
+        public List<string> Missed = new List<string>();   // abilities walked past (0.9.61), by name
+        public string TitheFound;         // a tithe whose trial was passed this loop (0.9.80), by name
+        public string Feat;               // the Blade's feat this loop, as the report says it (0.9.145; a voucher from 0.9.147)
+        public int TithePaid;             // Tithe's fee taken at the loop's end (0.9.90; 0: none, -1: couldn't pay)
         public bool Rescued;
         public int Score;
         public string Grade;

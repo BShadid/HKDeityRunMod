@@ -76,6 +76,16 @@ namespace DeityRun.Logic
             "Grubfather", "Seer", "Egg_Shop", "Start", "Focus", "Lemm",
         };
 
+        /// <summary>
+        /// Deity Run's own additions to a spot's logic, added with "+": jumps the randomizer's logic
+        /// allows that are too precise to ask of a regular player. Fungus1_11's journal (0.9.194):
+        /// reachable with the left claw alone only by a very tight jump, so it needs the right claw.
+        /// </summary>
+        public static readonly Dictionary<string, string> StricterPickups = new Dictionary<string, string>
+        {
+            { "Wanderer's_Journal-Greenpath_Lower", "RIGHTCLAW" },
+        };
+
         private static void LoadPickups(Assembly rando, LogicData data)
         {
             JObject locationData = (JObject)Read(rando, "Data.locations.json");
@@ -101,6 +111,7 @@ namespace DeityRun.Logic
 
                     if (poolName == "Skill") data.SkillScenes.Add(scene);
                     if (NotPickups.Contains(name) || !logicByName.TryGetValue(name, out string logic)) continue;
+                    if (StricterPickups.TryGetValue(name, out string more) && logic != null) logic = $"({logic}) + {more}";
                     data.AddPickup(scene, name, LogicExpr.Parse(logic ?? "FALSE"));
                 }
             }

@@ -30,6 +30,10 @@ namespace DeityRun.Generation
             public Dictionary<string, int> Gives = new Dictionary<string, int>();   // by then, the Knight has these
             public string Guardian;                                    // fought here, so never a loop's guardian
             public HashSet<string> Scenes = new HashSet<string>();     // never in the generated rooms
+            /// <summary>A dead-end room hung off one of the last rooms before the guardian, not off the well (the Shell's Ancestral Mound).</summary>
+            public string LateSideRoom;
+            /// <summary>Where the late room hangs if no late room can take it: off the well, as usual.</summary>
+            public ChainLink LateFallback;
         }
 
         private static ChainLink Link(string exit, string entry) => new ChainLink { Exit = exit, Entry = entry };
@@ -38,6 +42,7 @@ namespace DeityRun.Generation
         {
             // Loop 1 (0.9.15): right of the well, the Ancestral Mound, where the Snail Shaman gives
             // Vengeful Spirit; left, Crossroads_11_alt, whose Elder Baldur only a spell gets past.
+            // From 0.9.61 the Sage's alone (see OptionalSpellLoop1).
             [1] = new Opening
             {
                 Links = { Link("Crossroads_01[left1]", "Crossroads_11_alt[right1]") },
@@ -63,9 +68,44 @@ namespace DeityRun.Generation
             },
         };
 
+        /// <summary>
+        /// The Shell's loop 1 (0.9.24): the Ancestral Mound near the end, not at the start. Its
+        /// lifeblood cocoon so close to the guardian means wild lifeblood that can be banked
+        /// (Bloodbank) by getting through the fight without losing it. No Crossroads_11_alt: its
+        /// Elder Baldur needs the spell, which now comes last. The loop starts from the well.
+        /// </summary>
+        private static readonly Opening ShellLoop1 = new Opening
+        {
+            StartScene = "Crossroads_01", StartGate = "top1",
+            LateSideRoom = "Crossroads_ShamanTemple[left1]",
+            LateFallback = Link("Crossroads_01[right1]", "Crossroads_ShamanTemple[left1]"),
+            Scenes = { "Crossroads_ShamanTemple" },
+        };
+
+        /// <summary>
+        /// Loop 1 for every blessing but the Sage and the Shell (0.9.61): Vengeful Spirit is never
+        /// needed. The Ancestral Mound hangs off the well's right exit, to go into or not, and the
+        /// loop is generated from the well like any other (no Crossroads_11_alt with its Elder Baldur
+        /// in the way). Walked past, the spell waits in Dirtmouth after the loop (MissedAbilities).
+        /// </summary>
+        private static readonly Opening OptionalSpellLoop1 = new Opening
+        {
+            StartScene = "Crossroads_01", StartGate = "top1",
+            SideRooms = { Link("Crossroads_01[right1]", "Crossroads_ShamanTemple[left1]") },
+            Scenes = { "Crossroads_ShamanTemple" },
+        };
+
+        /// <summary>Only the Sage must take Vengeful Spirit in loop 1 (its Elder Baldur bars the way on).</summary>
+        public static bool SpellRequiredInLoop1 => DeityRunMod.LS?.Deity == "Sage";
+
         /// <summary>This loop's opening, or null for one that starts straight from the well.</summary>
-        public static Opening OpeningFor(int loop) =>
-            DeityRunMod.GS.SpellFirst && Openings.TryGetValue(loop, out Opening o) ? o : null;
+        public static Opening OpeningFor(int loop)
+        {
+            if (!DeityRunMod.GS.SpellFirst) return null;
+            if (loop == 1 && DeityRunMod.LS?.Deity == "Shell") return ShellLoop1;
+            if (loop == 1 && !SpellRequiredInLoop1) return OptionalSpellLoop1;
+            return Openings.TryGetValue(loop, out Opening o) ? o : null;
+        }
 
         /// <summary>Guardians fought in an opening: never chosen to end a loop.</summary>
         public static IEnumerable<string> OpeningGuardians()
@@ -79,6 +119,9 @@ namespace DeityRun.Generation
         private static readonly string[] Tier2 = { "City of Tears", "Royal Waterways", "Fog Canyon" };
         private static readonly string[] Tier3 = { "Deepnest", "Crystal Peak", "Queen's Gardens", "Kingdom's Edge" };
         private static readonly string[] Tier4 = { "Ancient Basin", "Resting Grounds", "Howling Cliffs" };
+
+        /// <summary>Every area any loop draws from.</summary>
+        public static IEnumerable<string> AllAreas => System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Tier1, Tier2), System.Linq.Enumerable.Concat(Tier3, Tier4));
 
         /// <summary>The plan for a loop, numbered from 1. Areas open up three loops at a time, like the guardian tiers.</summary>
         /// <param name="hasLeftWay">The Knight can already get through Fungus1_02's left1 without the
@@ -104,6 +147,8 @@ namespace DeityRun.Generation
                 plan.SideRooms.AddRange(opening.SideRooms);
                 plan.StartScene = opening.StartScene;
                 plan.StartGate = opening.StartGate;
+                plan.LateSideRoom = opening.LateSideRoom;
+                plan.LateFallback = opening.LateFallback;
                 // The opening's rooms count toward the loop's length (the well's room always did).
                 plan.Length = System.Math.Max(3, length - opening.Links.Count);
                 excluded.UnionWith(opening.Scenes);

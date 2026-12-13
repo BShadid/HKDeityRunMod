@@ -137,37 +137,82 @@ namespace DeityRun.Hub
                 return;
             }
 
-            // A little inside the door, on the floor the Knight walks in on. The door's respawn marker is
-            // where the Knight stands on arrival; a floor more than a few units below it is a lower
-            // level the Knight may never pass (0.6.8: Mato, lost in Deepnest_01b, was never come near),
-            // so those are only a last resort.
-            bool fromLeft = door.name.StartsWith("left");
-            Vector3 d = door.respawnMarker != null ? door.respawnMarker.transform.position : door.transform.position;
-            float inward = fromLeft ? 1f : -1f;
-            Vector3? at = null, low = null;
-            foreach (float step in new[] { 5f, 4f, 6.5f, 3f, 8f, 2f, 10f })
+            // On the floor the Knight walks in on, a few steps inside (0.9.75): found by walking in from
+            // where the Knight arrives, half a unit at a time, over solid floor only (no gap, no wall, no
+            // step up the Knight couldn't take, room overhead, no hazard), so the spot can be reached
+            // and they stand on something. 0.6.8-0.9.74 cast down from a few spots ahead, which could
+            // find a ledge or a floor the way in doesn't reach.
+            // The door they came in by first; if there's no floor to walk in on there, the door the
+            // loop leaves the room by (the Knight passes both).
+            var tryDoors = new List<TransitionPoint> { door };
+            string exitGate = DeityRunMod.LS.Links?.Where(l => SceneOf(l.Exit) == spot.Scene).Select(l => GateOf(l.Exit)).FirstOrDefault(g => SideDoor(g) && g != door.name);
+            TransitionPoint exitDoor = exitGate == null ? null : doors.FirstOrDefault(t => t.name == exitGate);
+            if (exitDoor != null) tryDoors.Add(exitDoor);
+
+            bool fromLeft = false;
+            Vector3 d = Vector3.zero;
+            Vector3? at = null;
+            string how = "";
+            List<Vector3> walk = new List<Vector3>();
+            string stopped = "";
+            foreach (TransitionPoint tryDoor in tryDoors)
             {
-                float? floor = FigureBuilder.FloorBelow(new Vector2(d.x + inward * step, d.y + 2f), 14f);
-                if (!floor.HasValue) continue;
-                var spotHere = new Vector3(d.x + inward * step, floor.Value, 0f);
-                if (floor.Value >= d.y - 3f) { at = spotHere; break; }
-                if (low == null) low = spotHere;
+                door = tryDoor;
+                fromLeft = door.name.StartsWith("left");
+                d = door.respawnMarker != null ? door.respawnMarker.transform.position : door.transform.position;
+                walk = WalkIn(new Vector2(d.x, d.y), fromLeft ? 1f : -1f, 10f, out stopped);
+                if (walk.Count > 0) break;
+                DeityRunMod.Instance.Log($"Lost {n.Name}: no floor to stand on inside {spot.Scene}[{door.name}] ({stopped})");
             }
-            if (at == null && low != null)
+            if (walk.Count > 0)
             {
-                DeityRunMod.Instance.LogWarn($"No floor level with {spot.Scene}[{door.name}]; {n.Name} stands {d.y - low.Value.y:0.0} below it");
-                at = low;
+                // About 5 in if the floor goes that far, else as far as it goes; never right in the doorway
+                // if there's more room than that.
+                Vector3 pick = walk.Where(w => Mathf.Abs(w.x - d.x) <= 5.25f).LastOrDefault();
+                if (pick == default(Vector3)) pick = walk[0];
+                at = pick;
+                how = $"walked {Mathf.Abs(walk[walk.Count - 1].x - d.x):0.0} in along the floor ({stopped})";
+            }
+            else
+            {
+                how = $"no floor to walk in on ({stopped})";
             }
             if (at == null)
             {
-                DeityRunMod.Instance.LogWarn($"No floor inside {spot.Scene}[{door.name}] to stand {n.Name} on");
+                DeityRunMod.Instance.LogWarn($"No solid floor inside {spot.Scene}[{door.name}] to stand {n.Name} on: {how}; they're rescued without being met");
+                if (DeityRunMod.LS.Rescued.Add(spot.Id))
+                    DeityRunMod.Instance.Log($"Rescued {n.Name}: they'll be in Dirtmouth");
                 return;
             }
 
             // Facing the door the Knight comes in by. Lost Bretta keeps her own pose and has no props.
             bool own = NpcRoster.LostTemplate(spot.Id) == null;
             var group = FigureBuilder.Build(n, template, at.Value, faceRight: !fromLeft, $"Lost {n.Name}", withProps: own);
-            FigureBuilder.Ground(group, onlyLift: false, searchFrom: 2f, searchDepth: 6f);
+            // Their whole width on the floor walked (0.9.146): the walk finds a spot for their middle,
+            // and Leg Eater with his seat hung half over Crossroads_18's drop. Moved toward the door
+            // until all of them (props too) stands over floor the walk crossed.
+            if (walk.Count > 0)
+            {
+                Vector3 fitted = Fit(group, at.Value, walk, d.x, out string fit, out bool hangs, out float left, out float right);
+                // Still hanging over (0.9.148): the floor by the door is shorter than they are (lost
+                // Bretta on Fungus2_19's ledge, 2.3 wide on 1.5 of floor). Somewhere else in the room,
+                // then: the nearest floor wide enough for all of them.
+                if (hangs)
+                {
+                    Vector3? wide = Platform(left, right, new Vector2(d.x, walk[0].y), out string where);
+                    if (wide.HasValue) { fitted = wide.Value; fit = where; }
+                    else fit += "; no wider floor found in the room";
+                }
+                if (fitted != at.Value)
+                {
+                    Vector3 move = fitted - at.Value;
+                    foreach (GameObject g in group) if (g != null) g.transform.position += move;
+                    at = fitted;
+                }
+                if (fit != null) how += $"; {fit}";
+            }
+            // As on Dirtmouth's street: feet on the floor found, lifted if the sprite reaches below it.
+            FigureBuilder.GroundTo(group, at.Value.y, onlyLift: true);
             GameObject fig = group[0];
 
             if (!MakeTalkable(fig, spot, group))
@@ -177,8 +222,159 @@ namespace DeityRun.Hub
                 Rescue(spot, group);
                 return;
             }
-            DeityRunMod.Instance.Log($"Lost {n.Name} stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}, {at.Value.y - d.y:+0.0;-0.0} from where the Knight comes in");
+            DeityRunMod.Instance.Log($"Lost {n.Name} stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}, {at.Value.y - d.y:+0.0;-0.0} from where the Knight comes in; {how}");
             GameManager.instance.StartCoroutine(ReportState(fig, n.Name));
+        }
+
+        /// <summary>
+        /// The standing spot, of those walked, where the figure's whole width (its pictures and props)
+        /// lies over the floor between the door and the last spot reached: the farthest in, up to
+        /// about 5 in, that fits; else the one that hangs over least.
+        /// </summary>
+        private static Vector3 Fit(List<GameObject> group, Vector3 at, List<Vector3> walk, float doorX, out string fit, out bool hangs, out float left, out float right)
+        {
+            fit = null;
+            hangs = false;
+            left = right = 0f;
+            Bounds? extent = null;
+            foreach (GameObject g in group)
+            {
+                if (g == null) continue;
+                foreach (Renderer pic in g.GetComponentsInChildren<Renderer>())
+                {
+                    if (!pic.enabled || !(pic is MeshRenderer || pic is SpriteRenderer)) continue;
+                    if (extent.HasValue) { Bounds e = extent.Value; e.Encapsulate(pic.bounds); extent = e; }
+                    else extent = pic.bounds;
+                }
+            }
+            if (!extent.HasValue) return at;
+            left = extent.Value.min.x - at.x;
+            right = extent.Value.max.x - at.x;
+            float l = left, r = right;
+            float lo = Mathf.Min(doorX, walk.Min(w => w.x)), hi = Mathf.Max(doorX, walk.Max(w => w.x));
+            float Over(Vector3 w) => Mathf.Max(0f, lo - (w.x + l)) + Mathf.Max(0f, (w.x + r) - hi);
+            if (Over(at) <= 0.01f) return at;
+
+            var fits = walk.Where(w => Over(w) <= 0.01f).ToList();
+            Vector3 pick = fits.Count > 0
+                ? fits.Where(w => Mathf.Abs(w.x - doorX) <= 5.25f).DefaultIfEmpty(fits.OrderBy(w => Mathf.Abs(w.x - doorX)).First()).Last()
+                : walk.OrderBy(Over).First();
+            hangs = fits.Count == 0;
+            fit = fits.Count > 0
+                ? $"moved {Mathf.Abs(pick.x - at.x):0.0} toward the door so all {extent.Value.size.x:0.0} of them stands on the floor (it hung {Over(at):0.0} over)"
+                : $"{extent.Value.size.x:0.0} wide, more than the floor walked; placed hanging over least ({Over(pick):0.0})";
+            return pick;
+        }
+
+        /// <summary>
+        /// The nearest floor in the whole room wide enough for the figure (its extent left and right
+        /// of its spot, with a little to spare): every upward-facing terrain surface, in columns a
+        /// quarter unit apart, tried as a middle; the floor must run flat under all of them, with
+        /// room overhead, no hazard and no doorway close by. Nearest to where the Knight comes in,
+        /// counting climbing up as twice the distance.
+        /// </summary>
+        private static Vector3? Platform(float left, float right, Vector2 near, out string found)
+        {
+            found = null;
+            float width = GameManager.instance != null ? GameManager.instance.sceneWidth : 0f;
+            float height = GameManager.instance != null ? GameManager.instance.sceneHeight : 0f;
+            if (width <= 0f || height <= 0f) return null;
+            const float Step = 0.25f, Spare = 0.4f;
+            var doors = UnityEngine.Object.FindObjectsOfType<TransitionPoint>()
+                .Select(t => t.GetComponent<Collider2D>()).Where(c => c != null).Select(c => c.bounds).ToList();
+
+            Vector3? best = null;
+            float bestScore = float.MaxValue;
+            int tried = 0;
+            for (float x = Step; x < width; x += Step)
+            {
+                foreach (RaycastHit2D h in Physics2D.RaycastAll(new Vector2(x, height + 2f), Vector2.down, height + 4f, Terrain))
+                {
+                    if (h.collider == null || h.collider.isTrigger || h.normal.y < 0.7f) continue;
+                    Collider2D buried = Physics2D.OverlapPoint(h.point + Vector2.up * 0.15f, Terrain);
+                    if (buried != null && !buried.isTrigger) continue;
+                    float y = h.point.y;
+                    Vector3 spot = new Vector3(x, y, 0f);
+                    float dy = y - near.y;
+                    float score = Mathf.Abs(x - near.x) + (dy > 0f ? 2f * dy : -dy);
+                    if (score >= bestScore) continue;
+                    tried++;
+                    if (!Flat(x + left - Spare, x + right + Spare, y)) continue;
+                    if (Hazard(new Vector2(x, y))) continue;
+                    if (doors.Any(b => b.min.x - 2f < x + right && b.max.x + 2f > x + left && b.min.y - 2f < y + 3f && b.max.y + 2f > y)) continue;
+                    best = spot;
+                    bestScore = score;
+                }
+            }
+            if (best.HasValue)
+                found = $"the floor by the door was too short for all {right - left:0.0} of them; moved to a wider floor at ({best.Value.x:0.0}, {best.Value.y:0.0}), " +
+                    $"{best.Value.x - near.x:+0.0;-0.0} across and {best.Value.y - near.y:+0.0;-0.0} up from where the Knight comes in";
+            return best;
+        }
+
+        /// <summary>Floor at about this height all the way from one x to the other, with room above it.</summary>
+        private static bool Flat(float from, float to, float y)
+        {
+            for (float x = from; x <= to + 0.01f; x += 0.25f)
+            {
+                float? f = SolidFloor(new Vector2(x, y + 0.6f), 1.2f);
+                if (!f.HasValue || Mathf.Abs(f.Value - y) > 0.3f) return false;
+                if (SolidAlong(new Vector2(x, f.Value + 0.1f), Vector2.up, 2.5f)) return false;
+            }
+            return true;
+        }
+
+        private const int Terrain = 1 << 8;
+
+        /// <summary>
+        /// Solid floor under a point: the first upward-facing terrain surface below it that isn't buried
+        /// in other terrain, skipping one the point starts inside. Null if none within depth.
+        /// </summary>
+        private static float? SolidFloor(Vector2 from, float depth)
+        {
+            foreach (RaycastHit2D h in Physics2D.RaycastAll(from, Vector2.down, depth, Terrain).OrderBy(h => h.distance))
+            {
+                if (h.collider == null || h.collider.isTrigger) continue;
+                if (h.distance < 0.01f) continue;      // started inside it
+                if (h.normal.y < 0.7f) continue;       // a wall's or steep slope's side, not a floor
+                Collider2D buried = Physics2D.OverlapPoint(h.point + Vector2.up * 0.15f, Terrain);
+                if (buried != null && !buried.isTrigger) continue;
+                return h.point.y;
+            }
+            return null;
+        }
+
+        private static bool SolidAlong(Vector2 from, Vector2 dir, float distance) =>
+            Physics2D.RaycastAll(from, dir, distance, Terrain).Any(h => h.collider != null && !h.collider.isTrigger && h.distance > 0.01f);
+
+        /// <summary>Something that hurts the Knight close to a spot (spikes, acid, thorns).</summary>
+        private static bool Hazard(Vector2 at) =>
+            Physics2D.OverlapCircleAll(at + Vector2.up * 0.6f, 1f).Any(c => c != null && c.GetComponent<DamageHero>() != null);
+
+        /// <summary>
+        /// The standing spots on the way in from a door: from the floor under where the Knight arrives,
+        /// in half-unit steps over continuous floor (steps up to 0.9, drops to 1.5), stopping at a wall,
+        /// a gap or a low ceiling. Spots near a hazard are walked past but not stood on.
+        /// </summary>
+        private static List<Vector3> WalkIn(Vector2 arrive, float inward, float maxDistance, out string stopped)
+        {
+            var spots = new List<Vector3>();
+            float? y0 = SolidFloor(arrive + Vector2.up * 0.5f, 8f);
+            if (!y0.HasValue) { stopped = "nothing under where the Knight arrives"; return spots; }
+            float x = arrive.x, y = y0.Value;
+            stopped = $"went the full {maxDistance:0}";
+            for (float gone = 0.5f; gone <= maxDistance; gone += 0.5f)
+            {
+                float nx = arrive.x + inward * gone;
+                if (SolidAlong(new Vector2(x, y + 0.6f), new Vector2(inward, 0f), 0.5f)) { stopped = $"a wall {gone:0.0} in"; break; }
+                float? ny = SolidFloor(new Vector2(nx, y + 1.2f), 3f);
+                if (!ny.HasValue || ny.Value < y - 1.5f) { stopped = $"a gap or drop {gone:0.0} in"; break; }
+                if (ny.Value > y + 0.9f) { stopped = $"a step too high {gone:0.0} in"; break; }
+                if (SolidAlong(new Vector2(nx, ny.Value + 0.1f), Vector2.up, 1.8f)) { stopped = $"a low ceiling {gone:0.0} in"; break; }
+                x = nx; y = ny.Value;
+                if (gone >= 1.5f && !Hazard(new Vector2(x, y))) spots.Add(new Vector3(x, y, 0f));
+            }
+            return spots;
         }
 
         /// <summary>Talking to them says our lines and then rescues them.</summary>

@@ -36,12 +36,13 @@ namespace DeityRun.Blessings
         private static readonly Dictionary<string, (string Icon, string Text)[]> Innate = new Dictionary<string, (string, string)[]>
         {
             { "Blade",  new[] { ("Nailmaster's_Glory", "Nail charms cost 1 less") } },
-            { "Sage",   new[] { ("Spell_Twister", "Spells arrive fully grown: Shade Soul, Descending Dark, Abyss Shriek") } },
-            { "Shell",  new[] { ("Lifeblood_Core", "Bloodbank: lifeblood you bring home is kept, topped up at every bench"),
-                                ("Thorns_of_Agony", "Bloodburst: each lifeblood mask that breaks bursts, hurting foes nearby") } },
-            { "Brood",  new[] { ("Grimmchild2", "Grimmchild from the start, free; the Troupe comes to Dirtmouth") } },
-            { "Excess", new[] { ("Fragile_Heart", "Overcharming doesn't double damage taken"),
-                                ("Fragile_Greed", "Take two charms from every shrine and guardian offer") } },
+            // Named in bold (0.9.53), as on the blessing menu.
+            { "Sage",   new[] { ("Spell_Twister", "<b>Prodigy</b>: spells arrive fully grown: Shade Soul, Descending Dark, Abyss Shriek") } },
+            { "Shell",  new[] { ("Lifeblood_Core", "<b>Bloodbank</b>: lifeblood you rest at a bench with is kept, topped up at every bench"),
+                                ("Thorns_of_Agony", "<b>Bloodburst</b>: each lifeblood mask that breaks bursts, hurting foes nearby") } },
+            { "Brood",  new[] { ("Grimmchild2", "<b>Firstborn</b>: Grimmchild from the start, free; the Troupe comes to Dirtmouth") } },
+            { "Excess", new[] { ("Fragile_Heart", "<b>Thick Skin</b>: overcharming doesn't double damage taken"),
+                                ("Fragile_Greed", "<b>Second Helping</b>: take two charms from every shrine and guardian offer") } },
             { "Many",   new[] { ("Grubsong", "1-notch charms cost 0") } },
         };
 
@@ -50,13 +51,13 @@ namespace DeityRun.Blessings
         {
             { "Blade",  ("Quick_Slash", "Fragile_Strength") },
             { "Sage",   ("Flukenest", "Spell_Twister") },
-            { "Shell",  ("Stalwart_Shell", "Dreamshield") },
+            { "Shell",  ("Lifeblood_Heart", "Dreamshield") },
             { "Brood",  ("Glowing_Womb", "Weaversong") },
             { "Excess", ("Unbreakable_Heart", "Unbreakable_Strength") },
             { "Many",   ("Sprintmaster", "Dashmaster") },
         };
 
-        private const int MaxPerkRows = 4;   // two innate, left, right
+        private const int MaxPerkRows = 5;   // costs, two innate, left, right (0.9.151: the costs row)
 
         /// <summary>The perk rows for a deity, in order: innate ones, then left, then right (Side null for innate).</summary>
         private static List<(string Icon, string Text, string Side)> PerksOf(Deity d)
@@ -64,9 +65,24 @@ namespace DeityRun.Blessings
             var rows = new List<(string, string, string)>();
             if (d == null || d.Id == "Alone" || !Innate.TryGetValue(d.Id, out var innate) || !ChallengeIcons.TryGetValue(d.Id, out var ch))
                 return rows;
-            foreach (var p in innate) rows.Add((p.Icon, p.Text, null));
-            rows.Add((ch.Left, d.LeftFavor, "Left"));
-            rows.Add((ch.Right, d.RightFavor, "Right"));
+            // The charm costs in one row (0.9.151): strength and weakness together, the weakness in red
+            // under it. A deity whose own innate perk is its cost rule (the Blade, the Many: unnamed)
+            // has it there, beside that perk's icon; the others get a row of their own, by a notch.
+            string costs = string.Join("\n", new[] { d.Plus, string.IsNullOrEmpty(d.Minus) ? null : $"<color={Weak}>{d.Minus}</color>" }
+                .Where(t => !string.IsNullOrEmpty(t)).ToArray());
+            bool merged = false;
+            foreach (var p in innate)
+            {
+                string text = p.Text;
+                if (!merged && costs.Length > 0 && !text.Contains("<b>")) { text = costs; merged = true; }
+                // The Bloodbank's row says what's banked so far (0.9.46).
+                int banked = DeityRunMod.LS?.ShellBankedBlue ?? 0;
+                if (d.Id == "Shell" && p.Icon == "Lifeblood_Core" && banked > 0) text += $" (banked: +{banked})";
+                rows.Add((p.Icon, text, null));
+            }
+            if (!merged && costs.Length > 0) rows.Insert(0, ("Charm_Notch", costs, null));
+            rows.Add((ch.Left, d.LeftName != null ? $"<b>{d.LeftName}</b>: {d.LeftFavor}" : d.LeftFavor, "Left"));
+            rows.Add((ch.Right, d.RightName != null ? $"<b>{d.RightName}</b>: {d.RightFavor}" : d.RightFavor, "Right"));
             return rows;
         }
 
@@ -99,8 +115,56 @@ namespace DeityRun.Blessings
             PlayMakerFSM inv = OpenToThisPage();
             if (inv == null) yield break;
             string before = inv.ActiveStateName;
-            yield return new WaitForSeconds(1f);
-            DeityRunMod.Instance.Log($"Blessing page: the inventory went from {before} to {inv.ActiveStateName}");
+            // Wait for the inventory to settle open (its "Opened" state), then look at which page shows.
+            float t = 0f;
+            while (t < 2f && inv.ActiveStateName != "Opened") { t += Time.unscaledDeltaTime; yield return null; }
+            yield return new WaitForSecondsRealtime(0.25f);
+            DeityRunMod.Instance.Log($"Blessing page: the inventory went from {before} to {inv.ActiveStateName}" +
+                (ForcePage.Armed ? "; it never checked which page to show (send this line)" : "") +
+                $"; this page is {(View.Showing ? "showing" : "not showing")}");
+            ForcePage.Armed = false;   // never carried over to a later, ordinary opening
+            // A fallback (0.9.58): if it still opened on another page, it's turned to this one the way
+            // the shoulder buttons turn it, one page at a time.
+            if (!View.Showing && inv.ActiveStateName == "Opened") yield return TurnToThisPage(inv);
+        }
+
+        private static PlayMakerFSM Inventory() => GameCameras.instance == null ? null : GameCameras.instance
+            .GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Inventory Control");
+
+        /// <summary>
+        /// Turns the open inventory a page at a time until this page shows, by the event the open
+        /// inventory moves to the next page on (one with PANE in its name; right first, else left).
+        /// </summary>
+        private static System.Collections.IEnumerator TurnToThisPage(PlayMakerFSM inv)
+        {
+            HutongGames.PlayMaker.FsmState opened = inv.FsmStates.FirstOrDefault(s => s.Name == "Opened");
+            var events = (opened?.Transitions ?? new HutongGames.PlayMaker.FsmTransition[0])
+                .Concat(inv.FsmGlobalTransitions ?? new HutongGames.PlayMaker.FsmTransition[0])
+                .Select(tr => tr.EventName).Where(e => !string.IsNullOrEmpty(e)).Distinct().ToList();
+            bool IsPane(string e) => e.ToUpperInvariant().Contains("PANE");
+            bool IsRight(string e) { string u = e.ToUpperInvariant(); return u.EndsWith(" R") || u.EndsWith("_R") || u.Contains("RIGHT") || u.Contains("NEXT"); }
+            bool IsLeft(string e) { string u = e.ToUpperInvariant(); return u.EndsWith(" L") || u.EndsWith("_L") || u.Contains("LEFT") || u.Contains("PREV"); }
+            string right = events.FirstOrDefault(e => IsPane(e) && IsRight(e));
+            string left = events.FirstOrDefault(e => IsPane(e) && IsLeft(e));
+            DeityRunMod.Instance.Log($"Blessing page: opened on another page; the open inventory goes on by: {string.Join(", ", events)}; turning by {right ?? "(none)"} / {left ?? "(none)"}");
+            foreach (string way in new[] { right, left })
+            {
+                if (way == null) continue;
+                for (int step = 1; step <= 8 && !View.Showing; step++)
+                {
+                    inv.SendEvent(way);
+                    float t = 0f;
+                    // Away from "Opened" (the pages sliding), then back to it.
+                    while (t < 0.5f && inv.ActiveStateName == "Opened") { t += Time.unscaledDeltaTime; yield return null; }
+                    bool moved = inv.ActiveStateName != "Opened";
+                    while (t < 2f && inv.ActiveStateName != "Opened") { t += Time.unscaledDeltaTime; yield return null; }
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    DeityRunMod.Instance.Log($"Blessing page: turned by {way} (step {step}): {(moved ? "the pages moved" : "nothing moved")}; this page is {(View.Showing ? "showing" : "not showing")}");
+                    if (!moved) break;   // that way is a dead end; try the other
+                }
+                if (View.Showing) break;
+            }
+            if (!View.Showing) DeityRunMod.Instance.LogWarn("Blessing page: couldn't turn the inventory to this page (send the lines above)");
         }
 
         /// <summary>
@@ -114,8 +178,7 @@ namespace DeityRun.Blessings
             {
                 // The state machine "Inventory Control", wherever it is under GameCameras (SFCore finds
                 // it on the "Inventory" object; searching by name could stop at another "Inventory").
-                PlayMakerFSM inv = GameCameras.instance == null ? null : GameCameras.instance
-                    .GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Inventory Control");
+                PlayMakerFSM inv = Inventory();
                 if (inv == null) { DeityRunMod.Instance.LogWarn("Blessing page: no inventory to open"); return null; }
 
                 HutongGames.PlayMaker.FsmState check = inv.FsmStates.FirstOrDefault(s => s.Name == "Check Current Pane");
@@ -124,7 +187,15 @@ namespace DeityRun.Blessings
                 if (sw != null)
                 {
                     int i = System.Array.FindIndex(sw.sendEvent, e => e != null && e.Name == EventName);
-                    sw.intVariable.Value = sw.compareTo[i].Value;
+                    int page = sw.compareTo[i].Value;
+                    // What really picks the page (found in 0.9.58's trace): "Check Current Pane" reads
+                    // the save's own "currentInvPane" (the last page open, kept by "Opened") into its
+                    // page number just before the switch, overwriting whatever was set. So the saved
+                    // page is set to this one, here and again as that state starts.
+                    SetSavedPage(page);
+                    sw.intVariable.Value = page;
+                    ForcePage.Install(check, sw.intVariable, page);
+                    ForcePage.Armed = true;
                 }
                 else DeityRunMod.Instance.LogWarn("Blessing page: couldn't find this page's number; the inventory opens where it last was");
                 // The event the inventory's current state ("Closed") moves on by, as if the Inventory
@@ -148,6 +219,48 @@ namespace DeityRun.Blessings
             {
                 DeityRunMod.Instance.LogWarn($"Blessing page: couldn't open the inventory: {e.Message}");
                 return null;
+            }
+        }
+
+        private static void SetSavedPage(int page)
+        {
+            PlayerData pd = PlayerData.instance;
+            if (pd == null) return;
+            int was = pd.GetInt("currentInvPane");
+            pd.SetInt("currentInvPane", page);
+            if (was != page) DeityRunMod.Instance.Log($"Blessing page: the saved last page was {was}; set to {page} (this page)");
+        }
+
+        /// <summary>
+        /// Put in front of the inventory's "Check Current Pane" state: when armed (a challenge was
+        /// just cleared), sets the saved last page and the page number to this page's, once, then disarms.
+        /// </summary>
+        private sealed class ForcePage : HutongGames.PlayMaker.FsmStateAction
+        {
+            public static bool Armed;
+            private HutongGames.PlayMaker.FsmInt variable;
+            private int page;
+
+            public static void Install(HutongGames.PlayMaker.FsmState state, HutongGames.PlayMaker.FsmInt variable, int page)
+            {
+                ForcePage existing = state.Actions.OfType<ForcePage>().FirstOrDefault();
+                if (existing != null) { existing.variable = variable; existing.page = page; return; }
+                var action = new ForcePage { variable = variable, page = page };
+                var actions = new List<HutongGames.PlayMaker.FsmStateAction>(state.Actions);
+                actions.Insert(0, action);
+                state.Actions = actions.ToArray();
+                action.Init(state);
+            }
+
+            public override void OnEnter()
+            {
+                if (Armed)
+                {
+                    Armed = false;
+                    SetSavedPage(page);
+                    variable.Value = page;
+                }
+                Finish();
             }
         }
 
@@ -256,6 +369,27 @@ namespace DeityRun.Blessings
                 Transform.localPosition = localPoint;
             }
 
+            /// <summary>Places the text's top center at a point, wrapping at this width, lines centered (0.9.150: on the card).</summary>
+            public void CenterWrap(Vector3 localPoint, float width) => Place(localPoint, width, new Vector2(0.5f, 1f), "Top", "Top");
+
+            /// <summary>Places the text's top left corner at a point, wrapping at this width (0.9.150: the right column).</summary>
+            public void TopLeftOn(Vector3 localPoint, float width) => Place(localPoint, width, new Vector2(0f, 1f), "TopLeft", "TopLeft");
+
+            private void Place(Vector3 localPoint, float width, Vector2 pivot, string anchor, string alignment)
+            {
+                if (Transform is RectTransform rt) { rt.pivot = pivot; rt.sizeDelta = new Vector2(width, rt.sizeDelta.y); }
+                foreach (Component c in Transform.GetComponents<Component>())
+                {
+                    if (c == null || c.GetType().Name != "TextContainer") continue;
+                    var anchorProp = c.GetType().GetProperty("anchorPosition");
+                    try { anchorProp?.SetValue(c, System.Enum.Parse(anchorProp.PropertyType, anchor), null); }
+                    catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Blessing page: text anchor {anchor}: {e.Message}"); }
+                    c.GetType().GetProperty("width")?.SetValue(c, width, null);
+                }
+                SetAlignment(alignment);
+                Transform.localPosition = localPoint;
+            }
+
             public void ScaleFont(float factor)
             {
                 var prop = type?.GetProperty("fontSize");
@@ -281,6 +415,44 @@ namespace DeityRun.Blessings
             public float Alpha
             {
                 set => Set("alpha", value);
+            }
+
+            private string middledFor;
+            private static bool loggedMiddle;
+
+            /// <summary>
+            /// Moves the text up or down so the middle of what it draws sits at this height (in its
+            /// parent's space), whatever its number of lines (0.9.60: the rows grew downward from their
+            /// first line, so a two- or three-line perk hung below its icon). Measured from the drawn
+            /// text's own bounds, after the text is laid out; only redone when the text changes.
+            /// </summary>
+            public void MiddleAt(float y, string text)
+            {
+                if (tmp == null || text == middledFor) return;
+                try
+                {
+                    var force = type.GetMethod("ForceMeshUpdate", System.Type.EmptyTypes);
+                    if (force != null) force.Invoke(tmp, null);
+                    else type.GetMethods().FirstOrDefault(m => m.Name == "ForceMeshUpdate" && m.GetParameters().All(pa => pa.ParameterType == typeof(bool)))
+                        ?.Invoke(tmp, new object[] { false });
+                    var boundsProp = type.GetProperty("bounds");
+                    if (boundsProp == null || !(boundsProp.GetValue(tmp, null) is Bounds b) || b.size.y <= 0f) return;
+                    Vector3 p = Transform.localPosition;
+                    float drawnMiddle = p.y + b.center.y * Transform.localScale.y;
+                    p.y += y - drawnMiddle;
+                    Transform.localPosition = p;
+                    middledFor = text;
+                    if (!loggedMiddle)
+                    {
+                        loggedMiddle = true;
+                        DeityRunMod.Instance.Log($"Blessing page: perk text middled on its icon (moved {y - drawnMiddle:0.00} units, {b.size.y:0.00} tall)");
+                    }
+                }
+                catch (System.Exception e)
+                {
+                    middledFor = text;   // don't retry every refresh
+                    DeityRunMod.Instance.LogWarn($"Blessing page: couldn't middle a perk's text: {e.Message}");
+                }
             }
 
             public void SetAlignment(string option)
@@ -313,17 +485,29 @@ namespace DeityRun.Blessings
             private const float CardHeightPx = 400f;
             private const float FallbackPixelsPerUnit = 64f;
 
-            private GameText title, body, progress;
+            private GameText title, body, progress, flavor;
+            // The right column (0.9.150): the rules, then the run's progress under them.
+            private const float RightX = 1280f, ProgressY = 330f, ProgressTopY = 185f, RightWidthPx = 540f;
+            private float progressAt = -1f;
+            private Vector3 progressAlone, progressTop;
+            private float progressWidth;
+            private const float CardTextWidthPx = 236f;
             private SpriteRenderer frame, icon;
 
             // The three perks, beside the card: innate, left challenge, right challenge.
             // Screen layout (1920x1080): icons at x 754, rows at y 265, 345, 425; text from x 800.
             private const float PerkIconX = 754f, PerkTextX = 800f, PerkTextWidthPx = 430f, PerkIconPx = 64f;
-            private static readonly float[] PerkY = { 265f, 345f, 425f, 505f };
+            private static readonly float[] PerkY = { 265f, 345f, 425f, 505f, 585f };
             private readonly SpriteRenderer[] perkIcon = new SpriteRenderer[MaxPerkRows];
             private readonly SpriteRenderer[] perkLock = new SpriteRenderer[MaxPerkRows];
             private readonly GameText[] perkText = new GameText[MaxPerkRows];
+            private readonly float[] perkMiddleY = new float[MaxPerkRows];   // each row's icon center, in the page's space
             private float unitsPerPixelCached;
+            // The Blade's training vouchers (0.9.148): a row under the perks, with the map's shop picture.
+            private const float VoucherY = 665f;
+            private SpriteRenderer voucherIcon;
+            private GameText voucherText;
+            private float voucherMiddleY;
             private string revealSide;     // a perk unlocking on screen right now
             private float revealT;
             private float cardHeight;
@@ -373,17 +557,39 @@ namespace DeityRun.Blessings
                     perkText[i] = Copy(textDesc, inv, pane, layer);
                     perkText[i].ScaleFont(0.62f);
                     perkText[i].LeftOn(At(PerkTextX, PerkY[i]), PerkTextWidthPx * unitsPerPixel);
+                    perkMiddleY[i] = row.transform.localPosition.y;
+                }
+
+                {
+                    var row = new GameObject("Training Vouchers") { layer = layer };
+                    row.transform.SetParent(pane.transform, false);
+                    row.transform.localPosition = At(PerkIconX, VoucherY);
+                    voucherIcon = NewRenderer("Icon", row.transform, layer, reference, 1);
+                    voucherText = Copy(textDesc, inv, pane, layer);
+                    voucherText.ScaleFont(0.62f);
+                    voucherText.LeftOn(At(PerkTextX, VoucherY), PerkTextWidthPx * unitsPerPixel);
+                    voucherMiddleY = row.transform.localPosition.y;
                 }
 
                 // Rules on the right, where the Inventory page shows an item's description.
                 body = Copy(textDesc, inv, pane, layer);
                 body.ScaleFont(0.85f);
 
-                // Run progress under the card, centered on it.
+                // On the card (0.9.150): the deity's name across its top, its words across its bottom.
+                // The right column is left for the rules and the run's progress.
+                title.ScaleFont(0.62f);
+                title.CenterWrap(At(CardX, CardY - CardHeightPx / 2f + 22f), CardTextWidthPx * unitsPerPixel);
+                flavor = Copy(textDesc, inv, pane, layer);
+                flavor.ScaleFont(0.62f);
+                flavor.CenterWrap(At(CardX, CardY + CardHeightPx / 2f - 82f), CardTextWidthPx * unitsPerPixel);
+
+                // Run progress on the right, under the rules (under the card until 0.9.150).
                 progress = Copy(textDesc, inv, pane, layer);
-                progress.SetAlignment("Top");
-                progress.CenterOn(At(CardX, CardY + CardHeightPx / 2f + 30f));
                 progress.ScaleFont(0.75f);
+                progress.TopLeftOn(At(RightX, ProgressY), RightWidthPx * unitsPerPixel);
+                progressAlone = At(RightX, ProgressY);
+                progressTop = At(RightX, ProgressTopY);
+                progressWidth = RightWidthPx * unitsPerPixel;
                 DeityRunMod.Instance.Log($"Blessing page: {1f / unitsPerPixel:0.0} px per unit");
 
                 Refresh();
@@ -428,6 +634,12 @@ namespace DeityRun.Blessings
                 return text;
             }
 
+            /// <summary>Whether this page is the one the inventory shows (its object is active only then).</summary>
+            public static bool Showing => showingCount > 0;
+            private static int showingCount;
+            private void OnEnable() => showingCount++;
+            private void OnDisable() => showingCount = Mathf.Max(0, showingCount - 1);
+
             private void Update()
             {
                 AnimateReveal();
@@ -456,9 +668,31 @@ namespace DeityRun.Blessings
                 }
 
                 title.Text = d.Name.ToUpperInvariant();
+                flavor.Text = string.IsNullOrEmpty(d.Flavor) ? "" : $"<i>{d.Flavor}</i>";
                 body.Text = Rules(d, ls);
                 progress.Text = Progress(ls);
+                // Under Go Alone's words, or at the top of the column for a blessing (its rules are rows now).
+                float py = d.Id == "Alone" ? ProgressY : ProgressTopY;
+                if (!Mathf.Approximately(py, progressAt)) { progressAt = py; progress.TopLeftOn(d.Id == "Alone" ? progressAlone : progressTop, progressWidth); }
                 RefreshPerks(d, ls);
+                RefreshVouchers();
+            }
+
+            /// <summary>The Blade's training vouchers: the map's picture, how many are held, and the arts trained.</summary>
+            private void RefreshVouchers()
+            {
+                string line = BladeFeats.VoucherLine();
+                bool shown = line != null;
+                voucherIcon.gameObject.SetActive(shown);
+                if (!shown) { voucherText.Text = ""; return; }
+                if (voucherIcon.sprite == null)
+                {
+                    Sprite s = BladeFeats.VoucherSprite();
+                    voucherIcon.sprite = s;
+                    if (s != null) voucherIcon.transform.localScale = Vector3.one * IconScale(s);
+                }
+                voucherText.Text = line;
+                voucherText.MiddleAt(voucherMiddleY, line);
             }
 
             /// <summary>The perk rows: icon and text when earned, a padlock when not (and nothing for Go Alone).</summary>
@@ -490,7 +724,9 @@ namespace DeityRun.Blessings
                     perkIcon[i].enabled = earned;
                     perkLock[i].enabled = !earned;
                     perkText[i].Alpha = 1f;
-                    perkText[i].Text = earned ? perk.Text : $"<color={Dim}>{perk.Side} challenge: not yet cleared</color>";
+                    string line = earned ? perk.Text : $"<color={Dim}>{(perk.Side == "Left" ? "Medium" : "Hard")} challenge: not yet cleared</color>";
+                    perkText[i].Text = line;
+                    perkText[i].MiddleAt(perkMiddleY[i], line);
                 }
             }
 
@@ -526,6 +762,7 @@ namespace DeityRun.Blessings
 
                 float textK = Mathf.Clamp01((revealT - 0.8f) / 0.6f);
                 perkText[i].Text = perks[i].Text;
+                perkText[i].MiddleAt(perkMiddleY[i], perks[i].Text);
                 perkText[i].Alpha = textK;
                 if (revealT >= 1.6f)
                 {
@@ -537,21 +774,20 @@ namespace DeityRun.Blessings
             private static string Rules(Deity d, LocalSettings ls)
             {
                 var sb = new StringBuilder();
-                sb.Append($"<i>{d.Flavor}</i>\n\n");
                 if (d.Id == "Alone")
                 {
                     sb.Append("No blessing, and no weakness.\nClearing the right challenge is its own reward.");
                     return sb.ToString();
                 }
-                // The challenges' favors are the perks beside the card now.
-                sb.Append($"{d.Plus}\n<color={Weak}>{d.Minus}</color>");
-                return sb.ToString();
+                // The costs and downsides are a perk row beside the card from 0.9.151.
+                return "";
             }
 
             private static string Progress(LocalSettings ls)
             {
                 var sb = new StringBuilder();
                 int done = ls.LoopsCompleted;
+                if (ls.FinaleOutcome == "won") sb.Append("<color=#e8c860>The Pure Vessel has fallen: the run is won</color>\n");
                 sb.Append(ls.LoopActive
                     ? $"Descent {done + 1} of {LoopPlans.RunLoops}"
                     : done == 0 ? "The well awaits" : $"{done} of {LoopPlans.RunLoops} descents survived");
@@ -560,6 +796,7 @@ namespace DeityRun.Blessings
                     .Where(kv => kv.Key <= done)
                     .OrderBy(kv => kv.Key)
                     .Select(kv => GuardianPool.Get(kv.Value.Id)?.Name ?? kv.Value.Id)
+                    .Distinct()   // past the last loop they come round again (0.9.70)
                     .ToList();
                 if (beaten.Count > 0) sb.Append($"\nGuardians fallen: {string.Join(", ", beaten)}");
 
@@ -573,6 +810,32 @@ namespace DeityRun.Blessings
                 if (ls.LoopActive && ls.RescueByLoop.TryGetValue(done + 1, out RescueSpot lost) && !ls.Rescued.Contains(lost.Id))
                     sb.Append("\nSomeone is lost in this descent");
 
+                // Tithes (0.9.80): the run's, a trial under way, a tablet still lying in this descent.
+                if (ls.Tithes != null && ls.Tithes.Count > 0)
+                    sb.Append($"\nTithes: {Run.Tithes.Names(ls.Tithes)} (weight {Run.Tithes.Weight(ls.Tithes)})");
+                if (ls.TrialTithe != null && Run.Tithes.IsOn(ls.TrialTithe))
+                    sb.Append($"\n<color=#e8c860>Trial of {Run.Tithes.Get(ls.TrialTithe)?.Name}: clear this descent to find it</color>");
+                else if (ls.LoopActive && ls.TabletByLoop.ContainsKey(done + 1) && ls.TrialLoop != done + 1)
+                    sb.Append("\nA tithe's tablet lies in this descent");
+                // Tithe's fee and The Hunt's clock (0.9.90).
+                if (ls.LoopActive && Run.Tithes.IsOn(Run.Tithes.Quota))
+                    sb.Append($"\nTithe: {Run.Tithes.Fee(done + 1)} Geo due when this descent ends");
+                string swarm = DevouringSwarm.Summary();
+                if (swarm != null) sb.Append($"\n<color=#e8c860>{swarm}</color>");
+                string carapace = Run.HeavyCarapace.Summary();
+                if (carapace != null) sb.Append($"\n<color=#e8c860>{carapace}</color>");
+                string feats = BladeFeats.Summary();
+                if (feats != null) sb.Append($"\n<color=#f0dc8c>{feats}</color>");
+                string hesitation = Run.Hesitation.Summary();
+                if (hesitation != null) sb.Append($"\n<color=#e8c860>{hesitation}</color>");
+                if (ls.LoopActive && Run.Tithes.IsOn(Run.Tithes.Hunt))
+                {
+                    float left = Run.TheHunt.Par - Run.TheHunt.Clock;
+                    sb.Append(ls.GuardianDefeated ? "\nThe Hunt: over for this descent"
+                        : left > 0f ? $"\nThe Hunt: the Shade comes in {(int)left / 60}:{(int)left % 60:00}"
+                        : "\n<color=#e8c860>The Hunt: the Shade is hunting</color>");
+                }
+
                 int notches = Enumerable.Range(1, done).Count(GuardianRewards.GivesNotch);
                 if (notches > 0) sb.Append($"\nNotches from guardians: {notches}");
                 if (ls.ChallengeSide != null) sb.Append($"\nRunning the {ls.ChallengeSide.ToLower()} course");
@@ -584,6 +847,13 @@ namespace DeityRun.Blessings
 
             private static Sprite CharmSprite(string item)
             {
+                // Grimmchild: the game's own charm icon (0.9.66). ItemChanger's Grimmchild2 picture had
+                // a stray mark at its top right corner.
+                if (item.StartsWith("Grimmchild"))
+                {
+                    Sprite own = Economy.CharmExchange.Icon(40);
+                    if (own != null) return own;
+                }
                 if (charmSprites.TryGetValue(item, out Sprite cached)) return cached;
                 Sprite sprite = null;
                 try { sprite = (Finder.GetItem(item)?.UIDef as MsgUIDef)?.sprite?.Value; }

@@ -33,8 +33,10 @@ namespace DeityRun.Hub
                 g.name = $"DeityRun {label} prop";
                 float dx = faceRight ? -prop.Offset.x : prop.Offset.x;
                 Vector3 fp = fig.transform.position;
-                // Just in front of the figure, so the counter hides what's behind it as in the shop.
-                g.transform.position = new Vector3(fp.x + dx, fp.y + prop.Offset.y, fp.z + Mathf.Min(prop.Offset.z, -0.05f));
+                // In front of the figure or behind it as in their home room (Lemm's counter hides what's
+                // behind it; Leg Eater's seat is under him, 0.9.112), a little apart so it never flickers.
+                float dz = prop.Offset.z > 0f ? Mathf.Max(prop.Offset.z, 0.05f) : Mathf.Min(prop.Offset.z, -0.05f);
+                g.transform.position = new Vector3(fp.x + dx, fp.y + prop.Offset.y, fp.z + dz);
                 Vector3 ps = g.transform.localScale;
                 if (faceRight) g.transform.localScale = new Vector3(-ps.x, ps.y, ps.z);
                 g.SetActive(true);

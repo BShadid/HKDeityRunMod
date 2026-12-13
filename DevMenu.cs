@@ -25,6 +25,41 @@ namespace DeityRun
                 loader: () => DeityRunMod.GS.DevMode ? 1 : 0),
 
             new IMenuMod.MenuEntry(
+                name: "Force rescue all vendors",
+                values: new[] { "Off", "On" },
+                description: "Testing: everyone who can be lost counts as rescued (vendors, Nailmasters, Bretta); from the next room",
+                saver: v => { DeityRunMod.GS.TestRescueAll = v == 1; DeityRunMod.Instance.Log($"Dev: force rescue all {(v == 1 ? "on" : "off")}"); },
+                loader: () => DeityRunMod.GS.TestRescueAll ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Finale next descent",
+                values: new[] { "Off", "On" },
+                description: "Testing: the next drop down the well goes to the Pure Vessel, whatever the loop count",
+                saver: v => { DeityRunMod.GS.TestFinale = v == 1; DeityRunMod.Instance.Log($"Dev: finale next descent {(v == 1 ? "on" : "off")}"); },
+                loader: () => DeityRunMod.GS.TestFinale ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "All tithes found",
+                values: new[] { "Off", "On" },
+                description: "Testing: every built tithe can be chosen on the Tithes menu",
+                saver: v => { DeityRunMod.GS.UnlockAllTithes = v == 1; DeityRunMod.Instance.Log($"Dev: all tithes found {(v == 1 ? "on" : "off")}"); },
+                loader: () => DeityRunMod.GS.UnlockAllTithes ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Tablet every descent",
+                values: new[] { "Off", "On" },
+                description: "Testing: from the next new descent, each holds a tithe's tablet, found ones too",
+                saver: v => { DeityRunMod.GS.TestTablets = v == 1; DeityRunMod.Instance.Log($"Dev: tablet every descent {(v == 1 ? "on" : "off")}"); },
+                loader: () => DeityRunMod.GS.TestTablets ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Dream loops now",
+                values: new[] { "Off", "On" },
+                description: "Testing, in a won save: every loop ends in a Godhome dream, as past loop 12",
+                saver: v => { DeityRunMod.GS.TestEndless = v == 1; DeityRunMod.Instance.Log($"Dev: dream loops now {(v == 1 ? "on" : "off")}"); },
+                loader: () => DeityRunMod.GS.TestEndless ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
                 name: "Reset challenge rewards",
                 values: new[] { "—", "Reset" },
                 description: "Takes back both favors and puts the course tokens back (loaded save)",
@@ -55,6 +90,47 @@ namespace DeityRun
                     if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: ending the guardian fight needs dev mode on"); return; }
                     if (!SaveLoaded("ending the guardian fight")) return;
                     Guardians.GuardianTracker.EndByHand();
+                },
+                loader: () => 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Call the Shade",
+                values: new[] { "—", "Call" },
+                description: "Dev mode: the Brood's Shade joins you now, in any room (loaded save)",
+                saver: v =>
+                {
+                    if (v != 1) return;
+                    if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: calling the Shade needs dev mode on"); return; }
+                    if (!SaveLoaded("calling the Shade")) return;
+                    Blessings.ShadeAlly.CallByHand();
+                },
+                loader: () => 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Count foes in every room",
+                values: new[] { "—", "Start", "Stop" },
+                description: "Dev mode: sends the Knight through every loop room to count its foes (~30 min; turn on invincibility)",
+                saver: v =>
+                {
+                    if (v == 2) { Run.RoomFoes.StopScan(); return; }
+                    if (v != 1) return;
+                    if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: counting foes needs dev mode on"); return; }
+                    if (!SaveLoaded("counting foes")) return;
+                    Run.RoomFoes.StartScan();
+                },
+                loader: () => 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Infect the Crossroads",
+                values: new[] { "—", "Infect", "Cure" },
+                description: "Dev mode: as if a Dreamer's seal were broken (or not); from the next room (loaded save)",
+                saver: v =>
+                {
+                    if (v == 0) return;
+                    if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: infecting the Crossroads needs dev mode on"); return; }
+                    if (!SaveLoaded("infecting the Crossroads")) return;
+                    PlayerData.instance.SetBool(nameof(PlayerData.crossroadsInfected), v == 1);
+                    DeityRunMod.Instance.Log($"Dev: the Crossroads {(v == 1 ? "infected" : "cured")} from the next room");
                 },
                 loader: () => 0),
         };

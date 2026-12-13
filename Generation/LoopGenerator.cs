@@ -33,6 +33,8 @@ namespace DeityRun.Generation
         public int AbilityRoom;           // main-path room holding the ability, from 1
         public string ShrineLocation;     // the loop's charm shrine, on the main path (null if no spot)
         public int ShrineRoom;
+        public string TabletLocation;     // where a tithe's tablet would lie (0.9.80): a main-path spot past the middle (null if none)
+        public int TabletRoom;
 
         // The guardian at the end of the main path (see GuardianPool). Null in saves from 0.0.10 and
         // earlier, which always end at False Knight.
@@ -40,6 +42,7 @@ namespace DeityRun.Generation
         public string GuardianScene;
         public string GuardianEntry;
         public string GuardianExit;       // same as GuardianEntry for a dead end or open room
+        public bool Dream;                // past the last loop (0.9.73): the guardian is a Godhome dream (Run.Endless)
 
         /// <summary>Every link the rewiring needs: main path and branches.</summary>
         public List<ChainLink> AllLinks() =>
@@ -59,12 +62,25 @@ namespace DeityRun.Generation
         public string GuardianEntry = "right1";
 
         /// <summary>
+        /// Doors as exits and entrances (0.9.191), as the Randomizer's unmatched room rando allows: a door
+        /// leads to a door or a side exit, and a side exit may lead into a door. Not into a door of an
+        /// interior room ("Room_..."): shops, houses and stations stay out of the chain.
+        /// </summary>
+        public bool AllowDoors;
+
+        /// <summary>
         /// A room the main path must pass through before the ability's room, with a locked branch
         /// behind this exit of it (loop 1: Fungus1_02, where Hornet runs off through left1, which
         /// needs the Mothwing Cloak). Null for none.
         /// </summary>
         public string RequiredScene;
         public string RequiredLock;
+
+        /// <summary>
+        /// The loop's ability can't be walked past (0.9.61: Mothwing Cloak, both Mantis Claw halves,
+        /// Crystal Heart): at least one main-path exit after the ability's room must need it.
+        /// </summary>
+        public bool AbilityRequired;
 
         /// <summary>
         /// Fixed links ahead of the generated rooms (loop 1: the well's room's left exit into
@@ -75,6 +91,21 @@ namespace DeityRun.Generation
 
         /// <summary>Fixed rooms off the opening, not on the way (loop 1: the Ancestral Mound).</summary>
         public List<ChainLink> SideRooms = new List<ChainLink>();
+
+        /// <summary>
+        /// A dead-end room ("Scene[gate]") hung off one of the last rooms before the guardian, by a
+        /// free exit facing it (the Shell's loop 1: the Ancestral Mound). Null for none.
+        /// LateFallback is where it goes if no late room can take it.
+        /// </summary>
+        public string LateSideRoom;
+        public ChainLink LateFallback;
+
+        /// <summary>
+        /// A room with no foes in it (0.9.114, Run.RoomFoes): never two in a row on the main path,
+        /// so the children are fed and no stretch of the descent goes flat. Rooms not known to be
+        /// empty are taken to hold foes.
+        /// </summary>
+        public Func<string, bool> NoFoes = s => false;
     }
 
     /// <summary>
@@ -89,11 +120,33 @@ namespace DeityRun.Generation
             { "Left", "Right" }, { "Right", "Left" }, { "Top", "Bot" }, { "Bot", "Top" },
         };
 
+        /// <summary>The entrances an exit can lead into, by direction (0.9.191: doors join the sides).</summary>
+        private string[] Fits(string exitDirection)
+        {
+            if (!plan.AllowDoors) return Opposite.TryGetValue(exitDirection, out string o) ? new[] { o } : new string[0];
+            switch (exitDirection)
+            {
+                case "Left": return new[] { "Right", "Door" };
+                case "Right": return new[] { "Left", "Door" };
+                case "Door": return new[] { "Door", "Left", "Right" };
+                default: return Opposite.TryGetValue(exitDirection, out string o2) ? new[] { o2 } : new string[0];
+            }
+        }
+
+        private bool EntrancesFor(string exitDirection, out List<GateInfo> found)
+        {
+            found = new List<GateInfo>();
+            foreach (string d in Fits(exitDirection))
+                if (entrancesByDirection.TryGetValue(d, out var l)) found.AddRange(l);
+            return found.Count > 0;
+        }
+
         private const int SearchBudget = 50000;   // room expansions before giving up on a seed
 
         private readonly LogicData data;
         private readonly LoopPlan plan;
         private readonly Random rng;
+        private readonly Random tabletRng;
         private readonly IReadOnlyDictionary<string, int> before;   // abilities before this loop's pickup
         private readonly IReadOnlyDictionary<string, int> after;    // and after it
         private readonly string abilityItem;
@@ -130,6 +183,7 @@ namespace DeityRun.Generation
             this.abilityItem = abilityItem;
             this.canPlaceAt = canPlaceAt;
             rng = new Random(seed);
+            tabletRng = new Random(unchecked(seed * 31 + 0x5EED));   // its own, so the rest of the loop is as before
 
             // The ability can land anywhere from room 3 (so earlier rooms can hold locks)
             // to two rooms before the guardian (so later rooms can use it).
@@ -138,6 +192,7 @@ namespace DeityRun.Generation
             foreach (GateInfo g in data.Gates.Values)
             {
                 if (!IsTwoWayEdge(g) || !UsableRoom(g.Scene)) continue;
+                if (g.Direction == "Door" && g.Scene.StartsWith("Room_")) continue;   // an interior room's door
                 if (!entrancesByDirection.TryGetValue(g.Direction, out var list))
                     entrancesByDirection[g.Direction] = list = new List<GateInfo>();
                 list.Add(g);
@@ -168,6 +223,7 @@ namespace DeityRun.Generation
             };
             ChooseShrine(layout);
             if (abilityItem != null) layout.Branches = AddBranches();
+            ChooseTablet(layout);
             // The required lock must have its branch, or this loop doesn't do what it's for.
             if (plan.RequiredScene != null && !layout.Branches.Any(b => b.Links.Count > 0 && b.Links[0].Exit == RequiredLockName))
                 return null;
@@ -179,15 +235,52 @@ namespace DeityRun.Generation
                 layout.MainPath.InsertRange(0, plan.Opening);
                 if (layout.AbilityRoom > 0) layout.AbilityRoom += shift;
                 if (layout.ShrineRoom > 0) layout.ShrineRoom += shift;
+                if (layout.TabletRoom > 0) layout.TabletRoom += shift;
                 foreach (Branch b in layout.Branches) b.FromRoom += shift;
             }
             layout.SideRooms = new List<ChainLink>(plan.SideRooms);
+            if (plan.LateSideRoom != null)
+            {
+                ChainLink late = HangLate(layout);
+                if (late == null) return null;   // another seed
+                layout.SideRooms.Add(late);
+            }
             return layout;
+        }
+
+        private const int LateRooms = 4;   // the late room hangs off one of the last four before the guardian
+
+        /// <summary>
+        /// The late side room's link: from a free exit of one of the last rooms before the guardian
+        /// (the last first), facing the room's door, that the Knight can reach from where they
+        /// came in and cross back from to the way on. Null if none of those rooms has one.
+        /// </summary>
+        private ChainLink HangLate(LoopLayout layout)
+        {
+            if (!data.Gates.TryGetValue(plan.LateSideRoom, out GateInfo door) || !Opposite.TryGetValue(door.Direction, out string facing))
+                return null;
+            var usedGates = new HashSet<string>(links.Concat(layout.Branches.SelectMany(b => b.Links)).SelectMany(l => new[] { l.Exit, l.Entry }));
+            for (int i = chain.Count - 1; i >= 1 && i >= chain.Count - LateRooms; i--)
+            {
+                string scene = chain[i].Key;
+                string forward = GateOf(links[i].Exit);
+                IReadOnlyDictionary<string, int> items = ItemsFor(i + 1);
+                foreach (GateInfo g in Shuffled(ExitsFrom(scene, chain[i].Value, items)))
+                {
+                    if (g.Direction != facing || usedGates.Contains(g.Name)) continue;
+                    if (!Crosses(scene, g.Gate, forward, items)) continue;
+                    return new ChainLink { Exit = g.Name, Entry = door.Name };
+                }
+            }
+            return null;
         }
 
         private IReadOnlyDictionary<string, int> ItemsFor(int room) => room <= abilityRoom ? before : after;
 
         private string RequiredLockName => plan.RequiredScene == null ? null : $"{plan.RequiredScene}[{plan.RequiredLock}]";
+
+        /// <summary>An exit a fixed side room (off the way, back the way you came) hangs from.</summary>
+        private bool SideRoomExit(string gate) => plan.SideRooms.Any(l => l.Exit == gate);
 
         private bool Dfs(int room)
         {
@@ -206,7 +299,9 @@ namespace DeityRun.Generation
                 abilityLocation = spots[rng.Next(spots.Count)];
             }
 
-            List<GateInfo> exits = Shuffled(ExitsFrom(scene, entry, ItemsFor(room)));
+            // Not an exit a fixed side room hangs from (0.9.85: loop 1's way on took the well's right
+            // exit, the Ancestral Mound's, so that door led only to the Mound).
+            List<GateInfo> exits = Shuffled(ExitsFrom(scene, entry, ItemsFor(room)).Where(g => !SideRoomExit(g.Name)).ToList());
             if (room > abilityRoom && abilityRoom > 0)
             {
                 // Prefer exits the new ability opens, so it matters right away.
@@ -218,10 +313,14 @@ namespace DeityRun.Generation
             {
                 // The last room must exit in the direction that leads into the guardian's entrance.
                 GateInfo guardianEntry = data.Gates[$"{plan.GuardianScene}[{plan.GuardianEntry}]"];
-                string needed = Opposite[guardianEntry.Direction];
+                string[] fits = null;
+                bool needsAbilityYet = plan.AbilityRequired && abilityRoom > 0 && !PathNeedsAbility();
+                HashSet<string> gatedHere = needsAbilityYet ? new HashSet<string>(GatedExits(scene, entry).Select(g => g.Name)) : null;
                 foreach (GateInfo ex in exits)
                 {
-                    if (ex.Direction != needed) continue;
+                    fits = Fits(ex.Direction);
+                    if (!fits.Contains(guardianEntry.Direction)) continue;
+                    if (needsAbilityYet && !gatedHere.Contains(ex.Name)) continue;   // the last chance to need it
                     links.Add(new ChainLink { Exit = ex.Name, Entry = guardianEntry.Name });
                     return true;
                 }
@@ -230,7 +329,7 @@ namespace DeityRun.Generation
 
             foreach (GateInfo ex in exits)
             {
-                if (!entrancesByDirection.TryGetValue(Opposite[ex.Direction], out var candidates)) continue;
+                if (!EntrancesFor(ex.Direction, out var candidates)) continue;
 
                 List<GateInfo> options = Shuffled(candidates.Where(c => !used.Contains(c.Scene)).ToList());
                 if (abilityRoom > 0 && room + 1 != abilityRoom)
@@ -244,6 +343,9 @@ namespace DeityRun.Generation
                     options = options.OrderBy(o => !(o.Scene == plan.RequiredScene
                         && GatedExits(o.Scene, o.Gate).Any(g => g.Gate == plan.RequiredLock))).ToList();
                 }
+
+                // Never two rooms in a row without foes: an empty room is only followed by one with some.
+                if (plan.NoFoes(scene)) options = options.Where(o => !plan.NoFoes(o.Scene)).ToList();
 
                 for (int i = 0; i < options.Count && i < 6; i++)
                 {
@@ -281,10 +383,31 @@ namespace DeityRun.Generation
             layout.ShrineLocation = pick.Value;
         }
 
+        /// <summary>
+        /// Where a tithe's tablet would lie (0.9.80): a pickup spot on the main path past its middle,
+        /// reachable with what the player has there, other than the ability's and the shrine's.
+        /// Whether a tablet is put there is decided when the loop's items are placed.
+        /// </summary>
+        private void ChooseTablet(LoopLayout layout)
+        {
+            var spots = new List<KeyValuePair<int, string>>();
+            for (int i = chain.Count / 2; i < chain.Count; i++)
+            {
+                int room = i + 1;
+                foreach (string spot in State(chain[i].Key, chain[i].Value, ItemsFor(room)).Pickups)
+                    if (spot != abilityLocation && spot != layout.ShrineLocation) spots.Add(new KeyValuePair<int, string>(room, spot));
+            }
+            if (spots.Count == 0) return;
+            var pick = spots[tabletRng.Next(spots.Count)];
+            layout.TabletRoom = pick.Key;
+            layout.TabletLocation = pick.Value;
+        }
+
         /// <summary>Locked side branches off rooms before the ability, each ending at a reward.</summary>
         private List<Branch> AddBranches()
         {
             var usedGates = new HashSet<string>(links.SelectMany(l => new[] { l.Exit, l.Entry }));
+            usedGates.UnionWith(plan.SideRooms.Select(l => l.Exit));   // a fixed side room's door isn't a branch's
             var candidates = new List<KeyValuePair<int, GateInfo>>();
             int lowest = BacktrackLimit();
             for (int i = 0; i < abilityRoom - 1 && i < chain.Count && i < links.Count; i++)
@@ -350,7 +473,7 @@ namespace DeityRun.Generation
         /// </summary>
         private Branch Pocket(GateInfo lockExit, int depth, bool deadEndOnly)
         {
-            if (!entrancesByDirection.TryGetValue(Opposite[lockExit.Direction], out var candidates)) return null;
+            if (!EntrancesFor(lockExit.Direction, out var candidates)) return null;
 
             List<GateInfo> free = candidates.Where(c => !used.Contains(c.Scene)).ToList();
             List<GateInfo> options;
@@ -409,6 +532,20 @@ namespace DeityRun.Generation
         }
 
         /// <summary>Exits the loop's ability opens: reachable with it, not without.</summary>
+        /// <summary>
+        /// Whether a main-path exit so far, after the ability's room, can't be reached without the
+        /// ability: then the loop can't be finished without picking it up.
+        /// </summary>
+        private bool PathNeedsAbility()
+        {
+            for (int i = abilityRoom; i < chain.Count && i < links.Count; i++)
+            {
+                string exit = links[i].Exit;
+                if (GatedExits(chain[i].Key, chain[i].Value).Any(g => g.Name == exit)) return true;
+            }
+            return false;
+        }
+
         private List<GateInfo> GatedExits(string scene, string entryGate)
         {
             if (abilityRoom == 0) return new List<GateInfo>();
@@ -526,7 +663,7 @@ namespace DeityRun.Generation
         /// <summary>A room whose only exit is the one the Knight came in by.</summary>
         private bool IsDeadEnd(string scene) => data.GatesByScene.TryGetValue(scene, out var gates) && gates.Count == 1;
 
-        private static bool IsTwoWayEdge(GateInfo g) => g.Sides == "Both" && Opposite.ContainsKey(g.Direction);
+        private bool IsTwoWayEdge(GateInfo g) => g.Sides == "Both" && (Opposite.ContainsKey(g.Direction) || (plan.AllowDoors && g.Direction == "Door"));
 
         private List<T> Shuffled<T>(List<T> list)
         {

@@ -296,10 +296,13 @@ namespace DeityRun.Challenges
 
             Blessings.Deity d = Blessings.DeityTable.Get(LS.Deity);
             string favor = d == null ? null : side == "Left" ? d.LeftFavor : d.RightFavor;
+            string favorName = d == null ? null : side == "Left" ? d.LeftName : d.RightName;
+            if (favor != null && favorName != null) favor = $"<b>{favorName}</b>: {favor}";
             DeityRunMod.Instance.Log($"Challenge: {side} course cleared; favor granted: {favor ?? "(none: Go Alone)"}");
             string text = d == null || LS.Deity == "Alone"
                 ? "The course is run, start to finish.<br>No god watched. That was the point."
-                : $"The course is run, start to finish.<page>{d.Name} is pleased.<br>{favor}.";
+                : $"The course is run, start to finish.<page>{d.Name} is pleased.<br>{favor}." +
+                  ((side == "Left" ? d.LeftHow : d.RightHow) is string how ? $"<page>{how}" : "");
             Talk.Say(text, afterwards: () => GameManager.instance.StartCoroutine(SendHomeSoon(c, 0.2f)));
         }
 
