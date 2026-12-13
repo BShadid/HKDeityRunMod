@@ -146,8 +146,7 @@ namespace DeityRun.Safety
             Busy = true;
             int mine = ++sequence;
             hero.RelinquishControl();
-            Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
-            if (rb != null) rb.velocity = Vector2.zero;
+            StopMotion(hero, "into the sealed exit");
             if (!PlayerData.instance.isInvincible)
             {
                 PlayerData.instance.isInvincible = true;
@@ -245,6 +244,37 @@ namespace DeityRun.Safety
         }
 
         /// <summary>Gives the Knight back to the player.</summary>
+        private static bool motionLogged;
+
+        /// <summary>
+        /// Every bit of the Knight's movement stopped (0.9.192): a dash into a sealed exit carried on after
+        /// the respawn, the same dash, with no second press, and from a ledge above the exit it could fly
+        /// over the barrier and out of the room. The controller's own ResetMotion (jumps, dashes, bounces,
+        /// recoil, wall slides), every dash flag, and the body's speed.
+        /// </summary>
+        internal static void StopMotion(HeroController hero, string why)
+        {
+            if (hero == null) return;
+            var s = hero.cState;
+            string was = $"dashing {s.dashing}, shadow {s.shadowDashing}, back {s.backDashing}, jumping {s.jumping}, double {s.doubleJumping}, wall jump {s.wallJumping}, recoiling {s.recoiling}";
+            try { typeof(HeroController).GetMethod("ResetMotion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, System.Type.EmptyTypes, null)?.Invoke(hero, null); }
+            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Sealed exit: couldn't reset the Knight's motion: {e.Message}"); }
+            s.dashing = false; s.shadowDashing = false; s.backDashing = false;
+            s.jumping = false; s.doubleJumping = false; s.wallJumping = false;
+            foreach (string timer in new[] { "dash_timer", "back_dash_timer", "shadow_dash_timer" })
+            {
+                var f = typeof(HeroController).GetField(timer, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                if (f != null && f.FieldType == typeof(float)) f.SetValue(hero, 0f);
+            }
+            Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+            if (rb != null) rb.velocity = Vector2.zero;
+            if (why != null && !motionLogged)
+            {
+                motionLogged = true;
+                DeityRunMod.Instance.Log($"Sealed exit: the Knight's motion stopped {why} (was: {was})");
+            }
+        }
+
         private static void Release()
         {
             Busy = false;
@@ -253,6 +283,7 @@ namespace DeityRun.Safety
             HeroController hero = HeroController.instance;
             if (hero != null)
             {
+                StopMotion(hero, null);   // and again as they get up: nothing carried through the respawn
                 hero.StartAnimationControl();
                 if (!hero.cState.transitioning)
                 {

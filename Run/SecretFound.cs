@@ -67,9 +67,7 @@ namespace DeityRun.Run
             if (clip == null) FindClip();
             if (clip != null)
             {
-                AudioSource source = HeroController.instance != null ? HeroController.instance.GetComponent<AudioSource>() : null;
-                if (source != null) source.PlayOneShot(clip);
-                else AudioSource.PlayClipAtPoint(clip, Camera.main != null ? Camera.main.transform.position : Vector3.zero);
+                Sfx.Play(clip);   // flat, through the game's sound volume (0.9.64)
             }
             else if (!warnedNoClip)
             {

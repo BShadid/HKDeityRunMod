@@ -35,7 +35,54 @@ namespace DeityRun.Safety
         /// For the first two seconds in Dirtmouth, any spell still under way is set back to idle at
         /// once, without waiting for the loop's report.
         /// </summary>
-        public static void CancelDiveOnArrival() => GameManager.instance.StartCoroutine(CancelDive());
+        public static void CancelDiveOnArrival()
+        {
+            GameManager.instance.StartCoroutine(CancelDive());
+            GameManager.instance.StartCoroutine(LandHome());
+        }
+
+        // ---- 0.9.188: landed, but the Knight doesn't know it ----
+        // Diving out through Dung Defender's floor, the Knight comes up into Dirtmouth through the well's
+        // gate and walks off on their own for seconds, out of control, until the report's restore: the
+        // log after it read "state airborne" with them standing on the street. The game ends an entry
+        // when the Knight lands, and that landing was never registered. For the first 10 seconds home:
+        // standing on solid ground, not moving up or down, yet taken as airborne, entering, or not
+        // taking input, for 0.4 s, and they're landed by hand (the controller's own BackOnGround) and
+        // given control back, with what they were doing logged.
+
+        private static IEnumerator LandHome()
+        {
+            float still = 0f;
+            for (float t = 0f; t < 10f; t += Time.deltaTime)
+            {
+                yield return null;
+                HeroController hero = HeroController.instance;
+                GameManager gm = GameManager.instance;
+                if (hero == null || gm == null || gm.sceneName != LoopChain.HubScene || gm.isPaused || Time.timeSinceLevelLoad < 1.5f) { still = 0f; continue; }
+                Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+                Collider2D body = hero.GetComponent<Collider2D>();
+                if (rb == null || body == null) continue;
+                Bounds b = body.bounds;
+                bool solid = Physics2D.BoxCast(b.center, new Vector2(b.size.x * 0.8f, 0.1f), 0f, Vector2.down, b.extents.y + 0.12f, 1 << 8).collider != null;
+                string state = Get(hero, "hero_state")?.ToString();
+                bool unsure = !hero.cState.onGround || state == "airborne" || hero.cState.transitioning || !hero.acceptingInput;
+                still = solid && Mathf.Abs(rb.velocity.y) < 0.5f && unsure ? still + Time.deltaTime : 0f;
+                if (still < 0.4f) continue;
+                DeityRunMod.Instance.Log($"Control: home, standing on the street but not landed ({t:0.00}s in; on the ground {hero.cState.onGround}, " +
+                    $"speed {rb.velocity.x:0.0},{rb.velocity.y:0.0}; {StateLine(hero)}); landed by hand");   // 0.9.196: the machine dump dropped: this is the usual way home now, every loop
+                rb.velocity = new Vector2(0f, rb.velocity.y);
+                try { typeof(HeroController).GetMethod("BackOnGround", Any, null, System.Type.EmptyTypes, null)?.Invoke(hero, null); }
+                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Control: the controller's own landing failed: {e.Message}"); }
+                if (hero.cState.transitioning)
+                {
+                    hero.cState.transitioning = false;
+                    try { typeof(HeroController).GetMethod("FinishedEnteringScene", Any)?.Invoke(hero, new object[] { true, false }); }
+                    catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Control: couldn't finish the entry: {e.Message}"); }
+                }
+                Restore("landing home");
+                yield break;
+            }
+        }
 
         private static IEnumerator CancelDive()
         {
@@ -107,6 +154,78 @@ namespace DeityRun.Safety
             }
             hero.StartAnimationControl();
             hero.RegainControl();
+            Unstick(hero, when);
+            GameManager.instance.StartCoroutine(Watch(when));
+        }
+
+        // ---- 0.9.165: what RegainControl alone doesn't undo ----
+        // Diving out of Dung Defender's arena still left the Knight without control in Dirtmouth after
+        // the report closed, though control had been handed back. Setting the dive's state machine
+        // straight to idle skips its own ending, which clears the dive from the Knight's state.
+
+        private const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+
+        private static object Get(object o, string name) => o?.GetType().GetField(name, Any)?.GetValue(o) ?? o?.GetType().GetProperty(name, Any)?.GetValue(o, null);
+
+        /// <summary>The dive's and spells' marks on the Knight cleared, their state set to idle, input accepted.</summary>
+        private static void Unstick(HeroController hero, string when)
+        {
+            try
+            {
+                foreach (string mark in new[] { "spellQuake", "casting", "castRecoiling", "freezeCharge", "transitioning" })
+                {
+                    if (mark == "transitioning" && hero.cState.transitioning && Time.timeSinceLevelLoad < 3f) continue;   // a real entry under way
+                    var f = typeof(HeroControllerStates).GetField(mark, Any);
+                    if (f != null && f.FieldType == typeof(bool) && (bool)f.GetValue(hero.cState)) f.SetValue(hero.cState, false);
+                }
+                var state = typeof(HeroController).GetField("hero_state", Any);
+                if (state != null && state.GetValue(hero)?.ToString() == "no_input")
+                    state.SetValue(hero, System.Enum.Parse(state.FieldType, "idle"));
+                InputHandler ih = InputHandler.Instance;
+                ih?.GetType().GetMethod("StartAcceptingInput", Any, null, System.Type.EmptyTypes, null)?.Invoke(ih, null);
+            }
+            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Control: couldn't clear the dive after {when}: {e.Message}"); }
+        }
+
+        private static string StateLine(HeroController hero)
+        {
+            PlayMakerFSM spell = Fsm(hero, "Spell Control");
+            InputHandler ih = InputHandler.Instance;
+            return $"accepting input {hero.acceptingInput}, relinquished {Get(hero, "controlReqlinquished")}, state {Get(hero, "hero_state")}, " +
+                $"transitioning {hero.cState.transitioning}, dive {Get(hero.cState, "spellQuake")}, spells {spell?.ActiveStateName ?? "none"}, " +
+                $"input handler {Get(ih, "acceptingInput")}, paused {GameManager.instance?.isPaused}";
+        }
+
+        /// <summary>
+        /// For four seconds after control is handed back, if it's been taken again with nothing
+        /// paused, it's handed back again (once logged, with what the Knight's state was).
+        /// </summary>
+        /// <summary>Something of the mod's own is holding the Knight on purpose (a prompt): the watch leaves them be.</summary>
+        public static bool Holding;
+
+        private static IEnumerator Watch(string when)
+        {
+            bool logged = false;
+            for (float t = 0f; t < 4f; t += 0.25f)
+            {
+                yield return new WaitForSeconds(0.25f);
+                HeroController hero = HeroController.instance;
+                if (hero == null || GameManager.instance == null || GameManager.instance.isPaused || Holding) continue;
+                bool relinquished = Get(hero, "controlReqlinquished") is bool b && b;
+                if (hero.acceptingInput && !relinquished) continue;
+                if (!logged)
+                {
+                    logged = true;
+                    DeityRunMod.Instance.Log($"Control: taken again {t + 0.25f:0.00}s after {when} ({StateLine(hero)}); handed back");
+                }
+                PlayMakerFSM spell = Fsm(hero, "Spell Control");
+                if (spell != null && spell.ActiveStateName != "Inactive") spell.SetState("Inactive");
+                Unstick(hero, when);
+                hero.StartAnimationControl();
+                hero.RegainControl();
+            }
+            HeroController h = HeroController.instance;
+            if (h != null) DeityRunMod.Instance.Log($"Control: 4s after {when}: {StateLine(h)}");
         }
     }
 }

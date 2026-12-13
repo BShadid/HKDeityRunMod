@@ -25,6 +25,7 @@ namespace DeityRun.Run
         {
             public string Name;
             public string Donor;   // the room whose settings the loop wears
+            public bool Empty;     // no music, only the wind: for Go Alone runs only (0.9.93)
         }
 
         public static readonly Style[] Styles =
@@ -39,11 +40,13 @@ namespace DeityRun.Run
             new Style { Name = "Crystal Peak", Donor = "Mines_02" },
             new Style { Name = "Queen's Gardens", Donor = "Fungus3_04" },
             new Style { Name = "Kingdom's Edge", Donor = "Deepnest_East_03" },
-            // Ancient Basin (Abyss_04) was dropped in 0.9.22: its music cue is silent, and a whole loop
-            // with only the ambience felt uncanny. Basin rooms still turn up in loops 10-12 wearing others.
-            new Style { Name = "Resting Grounds", Donor = "RestingGrounds_05" },
-            new Style { Name = "Howling Cliffs", Donor = "Cliffs_01" },
+            new Style { Name = "Resting Grounds", Donor = "RestingGrounds_05", Empty = true },   // its music never plays when worn (0.9.146): empty, so Go Alone only
             new Style { Name = "The Hive", Donor = "Hive_01" },
+            // The empty ones (0.9.93): no music, only the ambience. Uncanny for a blessed run (Ancient
+            // Basin was dropped for that in 0.9.22), right for a Knight who goes alone: their loops
+            // wear only these, and Dirtmouth's music is hushed for them too.
+            new Style { Name = "Howling Cliffs", Donor = "Cliffs_01", Empty = true },
+            new Style { Name = "Ancient Basin", Donor = "Abyss_04", Empty = true },
         };
 
         private const string ManagerObject = "_SceneManager";
@@ -59,7 +62,7 @@ namespace DeityRun.Run
         };
 
         private static readonly Dictionary<string, Component> donors = new Dictionary<string, Component>();
-        private static bool loggedFields;
+        private static bool loggedFields, infectedLogged;
 
         public static List<(string, string)> PreloadNames() =>
             DeityRunMod.GS.LoopStyles ? Styles.Select(s => (s.Donor, ManagerObject)).ToList() : new List<(string, string)>();
@@ -98,7 +101,10 @@ namespace DeityRun.Run
             if (!DeityRunMod.GS.LoopStyles || donors.Count == 0) return null;
             if (!string.IsNullOrEmpty(DeityRunMod.GS.ForceLoopStyle))
                 return Styles.FirstOrDefault(s => s.Name.Equals(DeityRunMod.GS.ForceLoopStyle, StringComparison.OrdinalIgnoreCase) && donors.ContainsKey(s.Name));
-            List<Style> ready = Styles.Where(s => donors.ContainsKey(s.Name)).ToList();
+            // Blessed runs wear the lively styles, Go Alone runs the empty ones (0.9.93).
+            bool alone = IsAlone();
+            List<Style> ready = Styles.Where(s => donors.ContainsKey(s.Name) && s.Empty == alone).ToList();
+            if (ready.Count == 0) ready = Styles.Where(s => donors.ContainsKey(s.Name)).ToList();
             Style previous = null;
             for (int l = 1; l <= loop; l++)
             {
@@ -117,12 +123,34 @@ namespace DeityRun.Run
         /// rooms, give it the loop's style. The well's room loads before the loop has started, so
         /// it's recognised by coming from Dirtmouth.
         /// </summary>
+        internal static bool IsAlone()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            return ls != null && (string.IsNullOrEmpty(ls.Deity) || ls.Deity == "Alone");
+        }
+
+        /// <summary>
+        /// A Go Alone run's Dirtmouth (0.9.93): its music cue is swapped for Ancient Basin's silent one,
+        /// so only the wind is heard. The ambience and everything else stay the town's own.
+        /// </summary>
+        private static void HushTown(UnityEngine.SceneManagement.Scene scene)
+        {
+            if (!donors.TryGetValue("Ancient Basin", out Component basin)) { DeityRunMod.Instance.LogWarn("Loop style: no Ancient Basin to hush Dirtmouth with"); return; }
+            Component target = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Component>(true))
+                .FirstOrDefault(c => c != null && c.GetType().Name == "SceneManager");
+            FieldInfo cue = target?.GetType().GetField("musicCue", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (cue == null) { DeityRunMod.Instance.LogWarn("Loop style: Dirtmouth's scene manager has no music cue to hush"); return; }
+            cue.SetValue(target, cue.GetValue(basin));
+            DeityRunMod.Instance.Log("Loop style: Dirtmouth hushed for a Knight who goes alone (only the wind)");
+        }
+
         private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
             try
             {
                 LocalSettings ls = DeityRunMod.LS;
                 if (ls == null || !ls.IsDeityRun || !DeityRunMod.GS.LoopStyles) return;
+                if (scene.name == LoopChain.HubScene && IsAlone()) { HushTown(scene); return; }
                 bool inLoop = ls.LoopActive && LoopChain.IsChainScene(scene.name);
                 bool startingLoop = !ls.LoopActive && scene.name == LoopChain.StartScene && DeityRunMod.LastRoom == LoopChain.HubScene;
                 if (!inLoop && !startingLoop) return;
@@ -244,6 +272,24 @@ namespace DeityRun.Run
                 f.SetValue(target, value);
                 copied.Add(name);
             }
+            // 0.9.189: an infected room's own settings ("infectedMusicCue" and the like, used once the
+            // Crossroads are infected, as they are after Herrah's seal) put the room's own look and sound
+            // back over the style. Each takes the donor's plain one of the same name.
+            foreach (FieldInfo f in t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            {
+                if (f.Name.IndexOf("infect", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                string plain = f.Name.Substring(f.Name.IndexOf("infect", StringComparison.OrdinalIgnoreCase) + "infect".Length);
+                if (plain.StartsWith("ed", StringComparison.OrdinalIgnoreCase)) plain = plain.Substring(2);
+                FieldInfo same = t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                    .FirstOrDefault(g => g != f && g.Name.Equals(plain, StringComparison.OrdinalIgnoreCase) && g.FieldType == f.FieldType);
+                if (same == null) { if (!infectedLogged) missing.Add($"{f.Name} (no plain match)"); continue; }
+                object value = same.GetValue(donor);
+                if (value == null || (value is UnityEngine.Object io && io == null)) continue;
+                f.SetValue(target, value);
+                copied.Add($"{f.Name} (as {same.Name})");
+            }
+            infectedLogged = true;
+
             // The donor's particles, through the game's own override.
             FieldInfo zone = t.GetField("mapZone", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             FieldInfo particles = t.GetField("overrideParticlesWith", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
@@ -261,6 +307,17 @@ namespace DeityRun.Run
                     (missing.Count > 0 ? $"; the game has no {string.Join(", ", missing)}" : ""));
             }
             DeityRunMod.Instance.Log($"Loop style: {room} wears {style.Name}");
+            if (RoomFoes.Infected && room.StartsWith("Crossroads") && !infectedRoomLogged)
+            {
+                infectedRoomLogged = true;
+                // What else in an infected room could bring its own look back (0.9.189), for the next fix if needed.
+                var seen = target.gameObject.scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true))
+                    .Where(x => x.name.IndexOf("infect", StringComparison.OrdinalIgnoreCase) >= 0)
+                    .Select(x => $"{PathOf(x)}{(x.gameObject.activeInHierarchy ? "" : " (off)")} [{string.Join(", ", x.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c => c.GetType().Name).ToArray())}]")
+                    .Take(20).ToList();
+                DeityRunMod.Instance.Log($"Loop style: {room} is infected; its infection objects: {(seen.Count > 0 ? string.Join("; ", seen) : "none named so")}");
+            }
         }
+        private static bool infectedRoomLogged;
     }
 }

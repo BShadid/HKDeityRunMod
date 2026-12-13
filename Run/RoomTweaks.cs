@@ -53,7 +53,8 @@ namespace DeityRun.Run
 
         /// <summary>
         /// Dung Defender calls out from the Waterways next to his arena. He's only there in the loop
-        /// he's the guardian; in any other loop his voice is switched off.
+        /// he's the guardian; in any other loop his voice is switched off. Only his voice: the room's
+        /// dung walls and heaps are named for him too, and stay (0.9.97).
         /// </summary>
         private static readonly string[] DungDefenderNearby = { "Waterways_02" };
         private const string DungDefenderArena = "Waterways_05";
@@ -71,19 +72,40 @@ namespace DeityRun.Run
         /// </summary>
         private const string HornetFirstSeen = "Fungus1_02";
 
+        /// <summary>Hornet's other passing appearances outside Greenpath, sent ahead the same way (0.9.109: the Fungal Wastes' Fungus2_10).</summary>
+        private static readonly HashSet<string> HornetElsewhere = new HashSet<string> { "Fungus2_10", "Deepnest_East_12" };   // 0.9.191: Kingdom's Edge too
+
+        /// <summary>
+        /// The City's fountain (Ruins1_27): the first visit plays Hornet's cutscene there. A run never
+        /// has it (0.9.45): the save is marked as having seen it, and should the room load before
+        /// that takes, Hornet's part of it is switched off like her Greenpath appearances.
+        /// </summary>
+        private const string CityFountain = "Ruins1_27";
+        private const string FountainSeen = "hornetFountainEncounter";
+        private static readonly bool fountainFlagExists = typeof(PlayerData).GetField(FountainSeen) != null;
+
         public static void Hook()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) =>
             {
-                try { if (DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun) SendHornetAhead(scene); }
+                try { if (DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun) { MarkFountainSeen(); SendHornetAhead(scene); } }
                 catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Hornet in {scene.name}: {e.Message}"); }
             };
+        }
+
+        private static void MarkFountainSeen()
+        {
+            PlayerData pd = PlayerData.instance;
+            if (pd == null || !fountainFlagExists || pd.GetBool(FountainSeen)) return;
+            pd.SetBool(FountainSeen, true);
+            DeityRunMod.Instance.Log("Hornet's fountain cutscene marked as seen (City of Tears, Ruins1_27)");
         }
 
         private static void SendHornetAhead(UnityEngine.SceneManagement.Scene scene)
         {
             string name = scene.name;
-            if (!name.StartsWith("Fungus1_") || name.StartsWith(HornetFirstSeen) || Generation.GuardianPool.Scenes.Contains(name)
+            bool fountain = name == CityFountain || HornetElsewhere.Contains(name);
+            if (!fountain && (!name.StartsWith("Fungus1_") || name.StartsWith(HornetFirstSeen)) || Generation.GuardianPool.Scenes.Contains(name)
                 || Generation.GuardianPool.Scenes.Any(g => name.StartsWith(g + "_"))) return;
             var gone = new List<string>();
             foreach (GameObject root in scene.GetRootGameObjects())
@@ -107,20 +129,59 @@ namespace DeityRun.Run
 
         public static void OnRoomEntered(string scene)
         {
+            if (scene == NailsmithOutside)   // 0.9.195: he's never at his forge in a Deity Run, so no hammering
+                GameManager.instance.StartCoroutine(SilenceSoon(scene, "The Nailsmith isn't home", new[] { "tink" }, true));
             if (scene == SalubraOutside)
-                GameManager.instance.StartCoroutine(SilenceSoon(scene, "Salubra isn't home", new[] { "laugh", "salubra", "charm_slug" }));
+                GameManager.instance.StartCoroutine(SilenceSoon(scene, "Salubra isn't home", new[] { "laugh", "salubra", "charm_slug" }, true));
             if (DungDefenderNearby.Contains(scene) && LoopChain.GuardianScene != DungDefenderArena)
-                GameManager.instance.StartCoroutine(SilenceSoon(scene, "Dung Defender isn't this loop's guardian", new[] { "dung", "defender" }));
+                GameManager.instance.StartCoroutine(SilenceSoon(scene, "Dung Defender isn't this loop's guardian", new[] { "dung", "defender" }, false));
             if (scene == JinnRoom) GameManager.instance.StartCoroutine(PriceEggsSoon(scene));
+            if (scene == LegEaterHome && !scoutedLegEater) GameManager.instance.StartCoroutine(ScoutLegEaterSeat(scene));
+        }
+
+        private const string LegEaterHome = "Fungus2_26";
+        private const string NailsmithOutside = "Ruins1_04";
+        private static bool scoutedLegEater;
+
+        /// <summary>
+        /// What Leg Eater sits on (0.9.111, scouting): moved to the plaza he sat on the air. Once per
+        /// session, his room's pictures near him are logged (path, sprite, bounds), the nearest
+        /// below his middle first, to find his seat and bring it along as a prop.
+        /// </summary>
+        private static IEnumerator ScoutLegEaterSeat(string scene)
+        {
+            yield return null;
+            if (GameManager.instance.sceneName != scene) yield break;
+            GameObject him = GameObject.Find("Leg Eater");
+            if (him == null) { DeityRunMod.Instance.LogWarn("Scout: Leg Eater isn't in his room"); yield break; }
+            scoutedLegEater = true;
+            Vector3 at = him.transform.position;
+            Bounds own = him.GetComponentInChildren<Renderer>()?.bounds ?? new Bounds(at, Vector3.one);
+            var near = new List<(float d, string line)>();
+            foreach (Renderer r in Object.FindObjectsOfType<Renderer>())
+            {
+                if (r == null || r.transform.IsChildOf(him.transform)) continue;
+                Bounds b = r.bounds;
+                if (Mathf.Abs(b.center.x - at.x) > 4f || b.center.y > own.center.y + 1f || b.center.y < own.min.y - 3f) continue;
+                if (b.size.x > 12f || b.size.y > 12f) continue;   // the room's walls and backdrops
+                string what = r is SpriteRenderer sr && sr.sprite != null ? $"sprite {sr.sprite.name}"
+                    : r.GetComponent<tk2dSprite>() is tk2dSprite tk ? $"tk2d {tk.CurrentSprite?.name}" : r.GetType().Name;
+                float d = Vector2.Distance(b.center, new Vector2(at.x, own.min.y));
+                near.Add((d, $"  {PathOf(r.transform)}: {what}, centre ({b.center.x - at.x:0.00}, {b.center.y - at.y:0.00}) from him, " +
+                    $"size ({b.size.x:0.00}, {b.size.y:0.00}), z {r.transform.position.z:0.00}, layer {r.sortingLayerName}/{r.sortingOrder}, " +
+                    $"{(r.gameObject.activeInHierarchy && r.enabled ? "shown" : "hidden")}"));
+            }
+            DeityRunMod.Instance.Log($"Scout: Leg Eater at ({at.x:0.00}, {at.y:0.00}), his picture {own.size.x:0.00} x {own.size.y:0.00}, feet at {own.min.y - at.y:0.00}; " +
+                $"pictures about him, nearest his seat first ({near.Count}):\n" + string.Join("\n", near.OrderBy(n => n.d).Take(25).Select(n => n.line)));
         }
 
         /// <summary>
-        /// Switches off anything in the room named for the voice, any audio whose clip is, and any
-        /// state machine with a state named for it or that plays a clip named for it. Enemies and
-        /// exits are left alone. If nothing matches, the room's state machines and audio are logged
-        /// once, to find the right one.
+        /// Switches off any audio in the room whose clip is named for the voice, any state machine
+        /// with a state named for it or that plays a clip named for it, and, with byName, anything
+        /// named for it. Enemies and exits are left alone. If nothing matches, the room's state
+        /// machines and audio are logged once, to find the right one.
         /// </summary>
-        private static IEnumerator SilenceSoon(string scene, string why, string[] words)
+        private static IEnumerator SilenceSoon(string scene, string why, string[] words, bool byName)
         {
             yield return null;   // the room's objects are all awake by the next frame
             if (GameManager.instance.sceneName != scene) yield break;
@@ -134,7 +195,7 @@ namespace DeityRun.Run
                 {
                     GameObject go = t.gameObject;
                     if (go.GetComponent<TransitionPoint>() != null || go.GetComponentInParent<HealthManager>() != null) continue;
-                    if (Matches(go.name))
+                    if (byName && Matches(go.name))
                     {
                         go.SetActive(false);
                         silenced.Add(PathOf(t));

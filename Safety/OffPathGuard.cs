@@ -24,13 +24,20 @@ namespace DeityRun.Safety
 
         private static void Redirect(GameManager gm, GameManager.SceneLoadInfo info)
         {
-            if (!DeityRunMod.GS.BlockOffPathTransitions) return;
             LocalSettings ls = DeityRunMod.LS;
             if (ls == null || !ls.IsDeityRun || !ls.LoopActive) return;
 
             string from = gm.sceneName;
             string to = info.SceneName;
             if (string.IsNullOrEmpty(to) || to == from) return;
+            if (Rewiring.DoorWay(from, to, info.EntryGateName, out Gate door))
+            {
+                DeityRunMod.Instance.Log($"Doors: {from}'s door to {to}[{info.EntryGateName}] leads on in the loop, to {door}");
+                info.SceneName = door.Scene;
+                info.EntryGateName = door.Name;
+                return;
+            }
+            if (!DeityRunMod.GS.BlockOffPathTransitions) return;
             if (!LoopChain.IsChainScene(from)) return;            // already somewhere else: not ours to judge
             if (LoopChain.IsChainScene(to) || to == LoopChain.HubScene) return;
             if (to.StartsWith("Dream_") || to.StartsWith("GG_") || to.StartsWith("Menu_") || to.StartsWith("Quit_") || to.StartsWith("Cinematic_")) return;

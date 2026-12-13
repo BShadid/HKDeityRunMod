@@ -106,7 +106,7 @@ namespace DeityRun.Run
             if (GameManager.instance.sceneName != LoopChain.StartScene) return orig;
             if (!key.StartsWith("CROSSROADS")) return orig;
             int loop = DeityRunMod.LS.LoopsCompleted + 1;
-            if (key.EndsWith("_MAIN")) return $"Loop {loop} of {Generation.LoopPlans.RunLoops}";
+            if (key.EndsWith("_MAIN")) return $"Descent {loop} of {Generation.LoopPlans.RunLoops}";
             if (key.EndsWith("_SUPER") || key.EndsWith("_SUB")) return "";
             return orig;
         }
