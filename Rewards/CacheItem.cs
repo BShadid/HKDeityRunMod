@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using ItemChanger;
 using ItemChanger.UIDefs;
 
-namespace DeityRun.Rewards
+namespace BorrowedLight.Rewards
 {
     /// <summary>
     /// A pickup that holds a choice. Taking it scatters its options as separate pickups around
@@ -25,7 +25,7 @@ namespace DeityRun.Rewards
         public static CacheItem Make(string cacheId, string title, List<string> options, int picks = 1)
         {
             picks = System.Math.Max(1, System.Math.Min(picks, options.Count));
-            var item = new CacheItem { name = $"DeityRun_Cache_{cacheId}", cacheId = cacheId, options = options, picks = picks };
+            var item = new CacheItem { name = $"BorrowedLight_Cache_{cacheId}", cacheId = cacheId, options = options, picks = picks };
 
             // Show the first option's icon, so the cache hints at what's inside.
             ISprite sprite = (Finder.GetItem(options[0])?.UIDef as MsgUIDef)?.sprite

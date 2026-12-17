@@ -4,7 +4,7 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Brood's right favor (0.9.21): Mitosis. Every companion a charm brings comes in twos:
@@ -30,12 +30,12 @@ namespace DeityRun.Blessings
         private string lastCounts = "";
 
         public static bool Active =>
-            DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && BlessingRules.Current?.Id == "Brood"
-            && (DeityRunMod.LS.RightFavor || DeityRunMod.GS.TestRightFavor);
+            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Brood"
+            && (BorrowedLightMod.LS.RightFavor || BorrowedLightMod.GS.TestRightFavor);
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Mitosis");
+            var go = new GameObject("BorrowedLight Mitosis");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<BroodMitosis>();
             // A hatchling's twin stays in the room it was made in (0.9.79): the next room's hatchlings
@@ -52,7 +52,7 @@ namespace DeityRun.Blessings
                 }
                 foreach (Twin t in FindObjectsOfType<Twin>())
                     if (t != null && t.original == null && t.kind != null && t.kind.ToLower().Contains("hatchling")) { Destroy(t.gameObject); gone++; }
-                if (gone > 0) DeityRunMod.Instance.Log($"Brood: Mitosis left {gone} hatchling twin{(gone == 1 ? "" : "s")} behind in the last room");
+                if (gone > 0) BorrowedLightMod.Instance.Log($"Brood: Mitosis left {gone} hatchling twin{(gone == 1 ? "" : "s")} behind in the last room");
             };
         }
 
@@ -128,7 +128,7 @@ namespace DeityRun.Blessings
             if (counts != lastCounts)
             {
                 lastCounts = counts;
-                if (counts.Length > 0) DeityRunMod.Instance.Log($"Brood: Mitosis companions (originals+twins): {counts}");
+                if (counts.Length > 0) BorrowedLightMod.Instance.Log($"Brood: Mitosis companions (originals+twins): {counts}");
             }
         }
 
@@ -144,14 +144,14 @@ namespace DeityRun.Blessings
             // Not to be taken for one of the game's own (0.9.79): the Glowing Womb remakes, in each new
             // room, every hatchling it finds, and it found the twins too (same tag, the name inside
             // theirs), so each room turned the twins into hatchlings and the swarm doubled.
-            twin.name = "DeityRun Mitosis Twin";
+            twin.name = "BorrowedLight Mitosis Twin";
             foreach (Transform t in twin.GetComponentsInChildren<Transform>(true))
                 if (t.gameObject.tag == original.tag && !t.gameObject.CompareTag("Untagged")) t.gameObject.tag = "Untagged";
             // Before its state machines start: it keeps to itself (0.9.78).
             string silenced = Silence(twin);
             DevouringSwarm.PrepareGrimmTwin(twin);   // its own level, under Devouring Swarm (0.9.113)
             if (named.Add("silenced " + kind))
-                DeityRunMod.Instance.Log($"Brood: Mitosis twins of {kind} keep to themselves: {(silenced.Length > 0 ? silenced : "nothing reached outside them")}");
+                BorrowedLightMod.Instance.Log($"Brood: Mitosis twins of {kind} keep to themselves: {(silenced.Length > 0 ? silenced : "nothing reached outside them")}");
             if (original.scene.name == "DontDestroyOnLoad") DontDestroyOnLoad(twin);
             var mark = twin.AddComponent<Twin>();
             mark.kind = kind;
@@ -159,7 +159,7 @@ namespace DeityRun.Blessings
             twin.SetActive(true);
 
             if (named.Add("made " + kind))
-                DeityRunMod.Instance.Log($"Brood: Mitosis twins {original.name} ({kind}; {(hatchling ? "lives on its own" : "follows its original")}; in {original.scene.name})");
+                BorrowedLightMod.Instance.Log($"Brood: Mitosis twins {original.name} ({kind}; {(hatchling ? "lives on its own" : "follows its original")}; in {original.scene.name})");
         }
 
         /// <summary>
@@ -225,7 +225,7 @@ namespace DeityRun.Blessings
 
         private string[] Names()
         {
-            string from = DeityRunMod.GS.BroodMitosisNames ?? "";
+            string from = BorrowedLightMod.GS.BroodMitosisNames ?? "";
             if (from != namesFrom)
             {
                 namesFrom = from;
@@ -257,7 +257,7 @@ namespace DeityRun.Blessings
             string n = go.name.ToLower();
             if (!(n.Contains("hatchling") || n.Contains("weaver") || n.Contains("grimm"))) return;
             if (named.Add("other " + go.name))
-                DeityRunMod.Instance.Log($"Brood: Mitosis leaves {go.name} alone (in {go.scene.name}); add it to BroodMitosisNames if it's a companion");
+                BorrowedLightMod.Instance.Log($"Brood: Mitosis leaves {go.name} alone (in {go.scene.name}); add it to BroodMitosisNames if it's a companion");
         }
 
         /// <summary>Marks a twin; a follower's twin goes with its original.</summary>

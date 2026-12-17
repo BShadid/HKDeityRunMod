@@ -7,7 +7,7 @@ using ItemChanger.Placements;
 using ItemChanger.Util;
 using UnityEngine;
 
-namespace DeityRun.Rewards
+namespace BorrowedLight.Rewards
 {
     /// <summary>
     /// Opening caches and resolving the choice.
@@ -20,7 +20,7 @@ namespace DeityRun.Rewards
     /// </summary>
     internal static class Caches
     {
-        private const string Prefix = "DeityRun_Choice_";
+        private const string Prefix = "BorrowedLight_Choice_";
         private const float Spacing = 1.6f;
         private const int TerrainMask = 1 << 8;
 
@@ -32,9 +32,9 @@ namespace DeityRun.Rewards
             {
                 string name = args.Placement?.Name;
                 if (name != null && name.StartsWith(Prefix))
-                    DeityRunMod.Instance.Log($"Taking {args.Item?.name} from {CacheOf(name)} in {GameManager.instance?.sceneName}");
+                    BorrowedLightMod.Instance.Log($"Taking {args.Item?.name} from {CacheOf(name)} in {GameManager.instance?.sceneName}");
             };
-            var go = new GameObject("DeityRun Offer Icons");
+            var go = new GameObject("BorrowedLight Offer Icons");
             Object.DontDestroyOnLoad(go);
             go.AddComponent<OfferIcons>();
         }
@@ -60,7 +60,7 @@ namespace DeityRun.Rewards
                 AbstractItem item = Finder.GetItem(cache.options[i]);
                 if (item == null)
                 {
-                    DeityRunMod.Instance.LogError($"Cache {cache.cacheId}: unknown item {cache.options[i]}");
+                    BorrowedLightMod.Instance.LogError($"Cache {cache.cacheId}: unknown item {cache.options[i]}");
                     continue;
                 }
                 var location = new CoordinateLocation
@@ -81,7 +81,7 @@ namespace DeityRun.Rewards
             }
 
             ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
-            if (cache.picks > 1) DeityRunMod.LS.CachePicks[cache.cacheId] = cache.picks;
+            if (cache.picks > 1) BorrowedLightMod.LS.CachePicks[cache.cacheId] = cache.picks;
 
             // Spawn this visit's pickups now; ItemChanger handles later visits.
             for (int i = 0; i < placements.Count; i++)
@@ -93,14 +93,14 @@ namespace DeityRun.Rewards
                 shiny.SetActive(true);
             }
 
-            DeityRunMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}" +
+            BorrowedLightMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}" +
                 (cache.picks > 1 ? $" (take {cache.picks})" : ""));
         }
 
         /// <summary>How many more options can be taken from this cache: its picks less those already taken.</summary>
         public static int PicksLeft(string cacheId)
         {
-            int picks = DeityRunMod.LS != null && DeityRunMod.LS.CachePicks.TryGetValue(cacheId, out int n) ? n : 1;
+            int picks = BorrowedLightMod.LS != null && BorrowedLightMod.LS.CachePicks.TryGetValue(cacheId, out int n) ? n : 1;
             if (picks <= 1) return 1;
             string groupPrefix = $"{Prefix}{cacheId}_";
             int chosen = Ref.Settings.GetPlacements().Count(p => p.Name.StartsWith(groupPrefix) && p.Items.Count > 0 && p.Items.All(i => i.IsObtained()));
@@ -163,14 +163,14 @@ namespace DeityRun.Rewards
             string taken = args.Placement?.Name;
             if (taken == null || !taken.StartsWith(Prefix)) return;
 
-            string groupPrefix = taken.Substring(0, taken.LastIndexOf('_') + 1);   // DeityRun_Choice_<id>_
+            string groupPrefix = taken.Substring(0, taken.LastIndexOf('_') + 1);   // BorrowedLight_Choice_<id>_
             string cacheId = groupPrefix.TrimEnd('_').Substring(Prefix.Length);
             List<AbstractPlacement> group = Ref.Settings.GetPlacements().Where(p => p.Name.StartsWith(groupPrefix)).ToList();
-            int picks = DeityRunMod.LS != null && DeityRunMod.LS.CachePicks.TryGetValue(cacheId, out int n) ? n : 1;
+            int picks = BorrowedLightMod.LS != null && BorrowedLightMod.LS.CachePicks.TryGetValue(cacheId, out int n) ? n : 1;
             int chosen = group.Count(p => p.Items.Count > 0 && p.Items.All(i => i.IsObtained()));
             if (chosen < picks && chosen < group.Count)
             {
-                DeityRunMod.Instance.Log($"Chose {args.Item?.name} from {cacheId} ({chosen} of {picks}; the rest stay)");
+                BorrowedLightMod.Instance.Log($"Chose {args.Item?.name} from {cacheId} ({chosen} of {picks}; the rest stay)");
                 return;
             }
             foreach (AbstractPlacement other in group)
@@ -187,7 +187,7 @@ namespace DeityRun.Rewards
                 GameObject priced = GameObject.Find(ShinyUtility.GetShinyPrefix(other));
                 if (priced != null) Object.Destroy(priced);
             }
-            DeityRunMod.Instance.Log($"Chose {args.Item?.name} from {cacheId}" + (picks > 1 ? $" ({chosen} of {picks}; the rest fade)" : ""));
+            BorrowedLightMod.Instance.Log($"Chose {args.Item?.name} from {cacheId}" + (picks > 1 ? $" ({chosen} of {picks}; the rest fade)" : ""));
         }
     }
 
@@ -205,7 +205,7 @@ namespace DeityRun.Rewards
         {
             if (Time.unscaledTime < next) return;
             next = Time.unscaledTime + 0.3f;
-            if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || GameManager.instance == null || HeroController.instance == null) return;
+            if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || GameManager.instance == null || HeroController.instance == null) return;
             string scene = GameManager.instance.sceneName;
             IEnumerable<AbstractPlacement> placements;
             try { placements = Ref.Settings?.GetPlacements(); } catch { return; }
@@ -224,7 +224,7 @@ namespace DeityRun.Rewards
                     shiny.AddComponent<HasIcon>();
                     Sprite sprite = SpriteOf(item);
                     if (sprite == null) continue;
-                    var go = new GameObject($"DeityRun Offer Icon ({item.name})");
+                    var go = new GameObject($"BorrowedLight Offer Icon ({item.name})");
                     var f = go.AddComponent<FloatOver>();
                     f.Target = shiny.transform;
                     var sr = go.AddComponent<SpriteRenderer>();

@@ -1,4 +1,4 @@
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Sage's spells come fully grown: Vengeful Spirit arrives as Shade Soul, Desolate Dive as
@@ -13,14 +13,14 @@ namespace DeityRun.Blessings
         };
 
         private static bool IsSage =>
-            DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && BlessingRules.Current?.Id == "Sage";
+            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Sage";
 
         public static void Hook()
         {
             Modding.ModHooks.SetPlayerIntHook += (name, value) =>
             {
                 if (value != 1 || !IsSage || System.Array.IndexOf(Levels, name) < 0) return value;
-                DeityRunMod.Instance.Log($"Sage: {name} 1 -> 2, the spell arrives fully grown");
+                BorrowedLightMod.Instance.Log($"Sage: {name} 1 -> 2, the spell arrives fully grown");
                 return 2;
             };
         }

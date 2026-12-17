@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Modding;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
-    /// Stag stations in a Deity Run. During a loop the stag runs between Dirtmouth and the stations the
+    /// Stag stations in a Borrowed Light run. During a loop the stag runs between Dirtmouth and the stations the
     /// Knight has opened in this loop's own rooms, and has reached this loop: a ride home and back,
     /// never a shortcut ahead or into the rest of the world. Between loops (after a loop, and before
     /// the next drop down the well) every station is shut: in 0.6.8 the Dirtmouth stag took the
@@ -37,8 +37,8 @@ namespace DeityRun.Hub
         private static bool OnGetBool(string name, bool orig)
         {
             if (!orig || !Stations.TryGetValue(name, out string scene)) return orig;
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun) return orig;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight) return orig;
             if (!ls.LoopActive) return false;                  // between loops: shut
             return ls.LoopRoomsSeen.Contains(scene);           // this loop's rooms, reached this loop
         }

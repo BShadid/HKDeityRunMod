@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using DeityRun.Generation;
-using DeityRun.Guardians;
+using BorrowedLight.Generation;
+using BorrowedLight.Guardians;
 using ItemChanger;
 using ItemChanger.Internal;
 using ItemChanger.UIDefs;
@@ -10,11 +10,11 @@ using Modding;
 using SFCore;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// A "Blessing" page in the inventory, beside Inventory, Charms, Map and Journal, shown only in
-    /// Deity Run saves. Left: the deity's card, as on the blessing menu, with the run's progress
+    /// Borrowed Light saves. Left: the deity's card, as on the blessing menu, with the run's progress
     /// under it. Right: the deity's name, its rules, and its favors, earned or not.
     ///
     /// SFCore makes the page (an empty copy of the Inventory pane, keeping its border and arrows).
@@ -23,9 +23,9 @@ namespace DeityRun.Blessings
     /// </summary>
     internal static class BlessingPane
     {
-        private const string PaneBool = "deityRunBlessingPane";
-        private const string ConvKey = "PANE_DEITYRUN_BLESSING";
-        private const string EventName = "DEITYRUN BLESSING";
+        private const string PaneBool = "borrowedLightBlessingPane";
+        private const string ConvKey = "PANE_BORROWEDLIGHT_BLESSING";
+        private const string EventName = "BORROWEDLIGHT BLESSING";
         private const string Weak = "#e0524a";   // the weakness red, as on the cards
         private const string Dim = "#8c909a";    // not yet earned
 
@@ -76,7 +76,7 @@ namespace DeityRun.Blessings
                 string text = p.Text;
                 if (!merged && costs.Length > 0 && !text.Contains("<b>")) { text = costs; merged = true; }
                 // The Bloodbank's row says what's banked so far (0.9.46).
-                int banked = DeityRunMod.LS?.ShellBankedBlue ?? 0;
+                int banked = BorrowedLightMod.LS?.ShellBankedBlue ?? 0;
                 if (d.Id == "Shell" && p.Icon == "Lifeblood_Core" && banked > 0) text += $" (banked: +{banked})";
                 rows.Add((p.Icon, text, null));
             }
@@ -113,7 +113,7 @@ namespace DeityRun.Blessings
             }
             yield return new WaitForSeconds(0.6f);
             HeroController hero = HeroController.instance;
-            DeityRunMod.Instance.Log($"Blessing page: opening after {waited:0.0} s (accepting input: {hero?.acceptingInput}, on ground: {hero?.cState.onGround})");
+            BorrowedLightMod.Instance.Log($"Blessing page: opening after {waited:0.0} s (accepting input: {hero?.acceptingInput}, on ground: {hero?.cState.onGround})");
             PlayMakerFSM inv = OpenToThisPage();
             if (inv == null) yield break;
             string before = inv.ActiveStateName;
@@ -121,7 +121,7 @@ namespace DeityRun.Blessings
             float t = 0f;
             while (t < 2f && inv.ActiveStateName != "Opened") { t += Time.unscaledDeltaTime; yield return null; }
             yield return new WaitForSecondsRealtime(0.25f);
-            DeityRunMod.Instance.Log($"Blessing page: the inventory went from {before} to {inv.ActiveStateName}" +
+            BorrowedLightMod.Instance.Log($"Blessing page: the inventory went from {before} to {inv.ActiveStateName}" +
                 (ForcePage.Armed ? "; it never checked which page to show (send this line)" : "") +
                 $"; this page is {(View.Showing ? "showing" : "not showing")}");
             ForcePage.Armed = false;   // never carried over to a later, ordinary opening
@@ -148,7 +148,7 @@ namespace DeityRun.Blessings
             bool IsLeft(string e) { string u = e.ToUpperInvariant(); return u.EndsWith(" L") || u.EndsWith("_L") || u.Contains("LEFT") || u.Contains("PREV"); }
             string right = events.FirstOrDefault(e => IsPane(e) && IsRight(e));
             string left = events.FirstOrDefault(e => IsPane(e) && IsLeft(e));
-            DeityRunMod.Instance.Log($"Blessing page: opened on another page; the open inventory goes on by: {string.Join(", ", events)}; turning by {right ?? "(none)"} / {left ?? "(none)"}");
+            BorrowedLightMod.Instance.Log($"Blessing page: opened on another page; the open inventory goes on by: {string.Join(", ", events)}; turning by {right ?? "(none)"} / {left ?? "(none)"}");
             foreach (string way in new[] { right, left })
             {
                 if (way == null) continue;
@@ -161,12 +161,12 @@ namespace DeityRun.Blessings
                     bool moved = inv.ActiveStateName != "Opened";
                     while (t < 2f && inv.ActiveStateName != "Opened") { t += Time.unscaledDeltaTime; yield return null; }
                     yield return new WaitForSecondsRealtime(0.1f);
-                    DeityRunMod.Instance.Log($"Blessing page: turned by {way} (step {step}): {(moved ? "the pages moved" : "nothing moved")}; this page is {(View.Showing ? "showing" : "not showing")}");
+                    BorrowedLightMod.Instance.Log($"Blessing page: turned by {way} (step {step}): {(moved ? "the pages moved" : "nothing moved")}; this page is {(View.Showing ? "showing" : "not showing")}");
                     if (!moved) break;   // that way is a dead end; try the other
                 }
                 if (View.Showing) break;
             }
-            if (!View.Showing) DeityRunMod.Instance.LogWarn("Blessing page: couldn't turn the inventory to this page (send the lines above)");
+            if (!View.Showing) BorrowedLightMod.Instance.LogWarn("Blessing page: couldn't turn the inventory to this page (send the lines above)");
         }
 
         /// <summary>
@@ -181,7 +181,7 @@ namespace DeityRun.Blessings
                 // The state machine "Inventory Control", wherever it is under GameCameras (SFCore finds
                 // it on the "Inventory" object; searching by name could stop at another "Inventory").
                 PlayMakerFSM inv = Inventory();
-                if (inv == null) { DeityRunMod.Instance.LogWarn("Blessing page: no inventory to open"); return null; }
+                if (inv == null) { BorrowedLightMod.Instance.LogWarn("Blessing page: no inventory to open"); return null; }
 
                 HutongGames.PlayMaker.FsmState check = inv.FsmStates.FirstOrDefault(s => s.Name == "Check Current Pane");
                 var sw = check?.Actions.OfType<HutongGames.PlayMaker.Actions.IntSwitch>()
@@ -199,27 +199,27 @@ namespace DeityRun.Blessings
                     ForcePage.Install(check, sw.intVariable, page);
                     ForcePage.Armed = true;
                 }
-                else DeityRunMod.Instance.LogWarn("Blessing page: couldn't find this page's number; the inventory opens where it last was");
+                else BorrowedLightMod.Instance.LogWarn("Blessing page: couldn't find this page's number; the inventory opens where it last was");
                 // The event the inventory's current state ("Closed") moves on by, as if the Inventory
                 // button were pressed. 0.9.2 sent OPEN and it stayed Closed: Closed listens for the
                 // button itself and goes on by BUTTON PRESSED (most likely), then checks whether it
                 // may open. Whichever of these the state actually has is used; its ways on are logged.
                 HutongGames.PlayMaker.FsmState now = inv.FsmStates.FirstOrDefault(s => s.Name == inv.ActiveStateName);
                 string[] ways = now?.Transitions.Select(t => t.EventName).ToArray() ?? new string[0];
-                DeityRunMod.Instance.Log($"Blessing page: the inventory's {inv.ActiveStateName} goes on by: {string.Join(", ", ways)}");
+                BorrowedLightMod.Instance.Log($"Blessing page: the inventory's {inv.ActiveStateName} goes on by: {string.Join(", ", ways)}");
                 string Open = new[] { "BUTTON PRESSED", "OPEN" }.FirstOrDefault(e => ways.Contains(e));
                 if (Open == null)
                 {
-                    DeityRunMod.Instance.LogWarn("Blessing page: none of those opens it; the page waits to be opened by hand");
+                    BorrowedLightMod.Instance.LogWarn("Blessing page: none of those opens it; the page waits to be opened by hand");
                     return null;
                 }
                 inv.SendEvent(Open);
-                DeityRunMod.Instance.Log($"Blessing page: sent {Open} to {inv.gameObject.name} (state {inv.ActiveStateName}) to show the {pendingReveal} perk unlocking");
+                BorrowedLightMod.Instance.Log($"Blessing page: sent {Open} to {inv.gameObject.name} (state {inv.ActiveStateName}) to show the {pendingReveal} perk unlocking");
                 return inv;
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Blessing page: couldn't open the inventory: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Blessing page: couldn't open the inventory: {e.Message}");
                 return null;
             }
         }
@@ -230,7 +230,7 @@ namespace DeityRun.Blessings
             if (pd == null) return;
             int was = pd.GetInt("currentInvPane");
             pd.SetInt("currentInvPane", page);
-            if (was != page) DeityRunMod.Instance.Log($"Blessing page: the saved last page was {was}; set to {page} (this page)");
+            if (was != page) BorrowedLightMod.Instance.Log($"Blessing page: the saved last page was {was}; set to {page} (this page)");
         }
 
         /// <summary>
@@ -268,8 +268,8 @@ namespace DeityRun.Blessings
 
         public static void Hook()
         {
-            InventoryHelper.AddInventoryPage(InventoryPageType.Empty, "Deity Run Blessing", ConvKey, EventName, PaneBool, Build);
-            ModHooks.GetPlayerBoolHook += (name, orig) => name == PaneBool ? DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun : orig;
+            InventoryHelper.AddInventoryPage(InventoryPageType.Empty, "Borrowed Light Blessing", ConvKey, EventName, PaneBool, Build);
+            ModHooks.GetPlayerBoolHook += (name, orig) => name == PaneBool ? BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight : orig;
             ModHooks.LanguageGetHook += (key, sheet, orig) => key == ConvKey ? "Blessing" : orig;
         }
 
@@ -287,22 +287,22 @@ namespace DeityRun.Blessings
 
                 if (inv == null || textName == null || textDesc == null)
                 {
-                    DeityRunMod.Instance.LogError($"Blessing page: missing from the Inventory page:" +
+                    BorrowedLightMod.Instance.LogError($"Blessing page: missing from the Inventory page:" +
                         $"{(inv == null ? " Inv" : "")}{(textName == null ? " Text Name" : "")}{(textDesc == null ? " Text Desc" : "")}. " +
                         $"Children of {inventory.name}: {string.Join(", ", inventory.Cast<Transform>().Select(t => t.name))}");
                     return;
                 }
                 if (arrowL == null || arrowR == null)
-                    DeityRunMod.Instance.LogWarn("Blessing page: no arrows found; sizing the card from the text instead. " +
+                    BorrowedLightMod.Instance.LogWarn("Blessing page: no arrows found; sizing the card from the text instead. " +
                         $"Children of the page: {string.Join(", ", pane.transform.Cast<Transform>().Select(t => t.name))}");
 
                 if (pane.GetComponent<View>() == null)
                     pane.AddComponent<View>().Init(pane, inv, textName, textDesc, arrowL, arrowR);
-                DeityRunMod.Instance.Log("Blessing page added to the inventory");
+                BorrowedLightMod.Instance.Log("Blessing page added to the inventory");
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogError($"Couldn't build the Blessing page: {e}");
+                BorrowedLightMod.Instance.LogError($"Couldn't build the Blessing page: {e}");
             }
         }
 
@@ -341,7 +341,7 @@ namespace DeityRun.Blessings
             {
                 foreach (Component c in go.GetComponents<Component>())
                     if (c != null && c.GetType().Name == "TextMeshPro") { tmp = c; break; }
-                if (tmp == null) DeityRunMod.Instance.LogError($"Blessing page: no TextMeshPro on {go.name}");
+                if (tmp == null) BorrowedLightMod.Instance.LogError($"Blessing page: no TextMeshPro on {go.name}");
                 type = tmp?.GetType();
                 Transform = go.transform;
             }
@@ -366,7 +366,7 @@ namespace DeityRun.Blessings
                     var prop = c.GetType().GetProperty("anchorPosition");
                     if (prop == null) continue;
                     try { prop.SetValue(c, System.Enum.Parse(prop.PropertyType, "Top"), null); }
-                    catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Blessing page: text anchor: {e.Message}"); }
+                    catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Blessing page: text anchor: {e.Message}"); }
                 }
                 Transform.localPosition = localPoint;
             }
@@ -385,7 +385,7 @@ namespace DeityRun.Blessings
                     if (c == null || c.GetType().Name != "TextContainer") continue;
                     var anchorProp = c.GetType().GetProperty("anchorPosition");
                     try { anchorProp?.SetValue(c, System.Enum.Parse(anchorProp.PropertyType, anchor), null); }
-                    catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Blessing page: text anchor {anchor}: {e.Message}"); }
+                    catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Blessing page: text anchor {anchor}: {e.Message}"); }
                     c.GetType().GetProperty("width")?.SetValue(c, width, null);
                 }
                 SetAlignment(alignment);
@@ -407,7 +407,7 @@ namespace DeityRun.Blessings
                     if (c == null || c.GetType().Name != "TextContainer") continue;
                     var anchorProp = c.GetType().GetProperty("anchorPosition");
                     try { anchorProp?.SetValue(c, System.Enum.Parse(anchorProp.PropertyType, "Left"), null); }
-                    catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Blessing page: text anchor: {e.Message}"); }
+                    catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Blessing page: text anchor: {e.Message}"); }
                     c.GetType().GetProperty("width")?.SetValue(c, width, null);
                 }
                 SetAlignment("Left");
@@ -447,13 +447,13 @@ namespace DeityRun.Blessings
                     if (!loggedMiddle)
                     {
                         loggedMiddle = true;
-                        DeityRunMod.Instance.Log($"Blessing page: perk text middled on its icon (moved {y - drawnMiddle:0.00} units, {b.size.y:0.00} tall)");
+                        BorrowedLightMod.Instance.Log($"Blessing page: perk text middled on its icon (moved {y - drawnMiddle:0.00} units, {b.size.y:0.00} tall)");
                     }
                 }
                 catch (System.Exception e)
                 {
                     middledFor = text;   // don't retry every refresh
-                    DeityRunMod.Instance.LogWarn($"Blessing page: couldn't middle a perk's text: {e.Message}");
+                    BorrowedLightMod.Instance.LogWarn($"Blessing page: couldn't middle a perk's text: {e.Message}");
                 }
             }
 
@@ -462,7 +462,7 @@ namespace DeityRun.Blessings
                 var prop = type?.GetProperty("alignment");
                 if (prop == null) return;
                 try { prop.SetValue(tmp, System.Enum.Parse(prop.PropertyType, option), null); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Blessing page: alignment {option}: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Blessing page: alignment {option}: {e.Message}"); }
             }
 
             private void Set(string property, object value)
@@ -518,7 +518,7 @@ namespace DeityRun.Blessings
 
             public void Init(GameObject pane, Transform inv, Transform textName, Transform textDesc, Transform arrowL, Transform arrowR)
             {
-                var sprites = new SpriteManager(typeof(DeityRunMod).Assembly, "DeityRun.Resources.");
+                var sprites = new SpriteManager(typeof(BorrowedLightMod).Assembly, "BorrowedLight.Resources.");
                 SpriteRenderer reference = arrowL != null ? arrowL.GetComponentInChildren<SpriteRenderer>() : null;
                 if (reference == null) reference = pane.GetComponentInChildren<SpriteRenderer>(true);
                 int layer = pane.layer;
@@ -592,7 +592,7 @@ namespace DeityRun.Blessings
                 progressAlone = At(RightX, ProgressY);
                 progressTop = At(RightX, ProgressTopY);
                 progressWidth = RightWidthPx * unitsPerPixel;
-                DeityRunMod.Instance.Log($"Blessing page: {1f / unitsPerPixel:0.0} px per unit");
+                BorrowedLightMod.Instance.Log($"Blessing page: {1f / unitsPerPixel:0.0} px per unit");
 
                 Refresh();
             }
@@ -605,7 +605,7 @@ namespace DeityRun.Blessings
                     ? 2f * cam.orthographicSize / 1080f
                     : 1f / FallbackPixelsPerUnit;
                 if (cam == null || !cam.orthographic)
-                    DeityRunMod.Instance.LogWarn("Blessing page: no orthographic inventory camera; guessing the scale");
+                    BorrowedLightMod.Instance.LogWarn("Blessing page: no orthographic inventory camera; guessing the scale");
                 float scale = Mathf.Abs(pane.transform.lossyScale.y);
                 return worldPerPixel / (scale > 0f ? scale : 1f);
             }
@@ -652,8 +652,8 @@ namespace DeityRun.Blessings
 
             private void Refresh()
             {
-                LocalSettings ls = DeityRunMod.LS;
-                if (ls == null || !ls.IsDeityRun) return;
+                LocalSettings ls = BorrowedLightMod.LS;
+                if (ls == null || !ls.IsBorrowedLight) return;
                 Deity d = DeityTable.Get(ls.Deity);
                 if (d == null) return;
 
@@ -741,11 +741,11 @@ namespace DeityRun.Blessings
             private void AnimateReveal()
             {
                 if (revealSide == null) return;
-                Deity d = DeityTable.Get(DeityRunMod.LS?.Deity);
+                Deity d = DeityTable.Get(BorrowedLightMod.LS?.Deity);
                 var perks = PerksOf(d);
                 int i = perks.FindIndex(p => p.Side == revealSide);
                 if (i < 0) { revealSide = null; return; }
-                if (revealT == 0f) DeityRunMod.Instance.Log($"Blessing page: the {revealSide} perk unlocks");
+                if (revealT == 0f) BorrowedLightMod.Instance.Log($"Blessing page: the {revealSide} perk unlocks");
                 revealT += Time.unscaledDeltaTime;
 
                 float lockK = Mathf.Clamp01(revealT / 0.5f);
@@ -862,7 +862,7 @@ namespace DeityRun.Blessings
                 if (charmSprites.TryGetValue(item, out Sprite cached)) return cached;
                 Sprite sprite = null;
                 try { sprite = (Finder.GetItem(item)?.UIDef as MsgUIDef)?.sprite?.Value; }
-                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"No icon for {item}: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"No icon for {item}: {e.Message}"); }
                 charmSprites[item] = sprite;
                 return sprite;
             }

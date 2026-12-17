@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// One deity: its notch-cost rule and how it's presented at the shrine.
@@ -32,7 +32,7 @@ namespace DeityRun.Blessings
         public bool FavorIsFloor = true;   // the left favor drops the strength's cost floor to 0 (the Blade's is parry stacks instead)
 
         /// <summary>Locked and not unlocked yet (finish a run, or the UnlockAllDeities test setting).</summary>
-        public bool IsLocked => Locked && !DeityRunMod.GS.ManyUnlocked && !DeityRunMod.GS.UnlockAllDeities;
+        public bool IsLocked => Locked && !BorrowedLightMod.GS.ManyUnlocked && !BorrowedLightMod.GS.UnlockAllDeities;
     }
 
     public static class DeityTable

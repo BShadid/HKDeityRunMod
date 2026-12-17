@@ -3,14 +3,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using DeityRun.Generation;
-using DeityRun.Hub;
-using DeityRun.Safety;
+using BorrowedLight.Generation;
+using BorrowedLight.Hub;
+using BorrowedLight.Safety;
 using Modding;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace DeityRun.Challenges
+namespace BorrowedLight.Challenges
 {
     /// <summary>
     /// Running a challenge course, behind Dirtmouth's left or right exit, between descents.
@@ -30,10 +30,10 @@ namespace DeityRun.Challenges
     /// </summary>
     internal static class ChallengeRun
     {
-        private static LocalSettings LS => DeityRunMod.LS;
+        private static LocalSettings LS => BorrowedLightMod.LS;
 
         public static ChallengeCourse Current => LS?.ChallengeSide == null ? null : ChallengeCourses.For(LS.ChallengeSide);
-        public static bool Active => LS != null && LS.IsDeityRun && LS.ChallengeSide != null;
+        public static bool Active => LS != null && LS.IsBorrowedLight && LS.ChallengeSide != null;
 
         /// <summary>Set when a save is loaded: the next room entered may be waking from a course.</summary>
         private static bool justLoaded;
@@ -49,7 +49,7 @@ namespace DeityRun.Challenges
             On.GameManager.BeginSceneTransition += (orig, self, info) =>
             {
                 try { Redirect(self.sceneName, info); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Challenge door check failed: {e}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Challenge door check failed: {e}"); }
                 orig(self, info);
             };
             ModHooks.TakeHealthHook += SpareDeath;
@@ -59,14 +59,14 @@ namespace DeityRun.Challenges
                 if (!QuitAllowed())
                 {
                     // The menu's Quit is greyed out off a safe spot; this catches any other way to it.
-                    DeityRunMod.Instance.Log("Challenge: Save and Quit refused off a safe spot on the right course");
+                    BorrowedLightMod.Instance.Log("Challenge: Save and Quit refused off a safe spot on the right course");
                     self.TogglePauseGame();
                     return;
                 }
                 if (Active)
                 {
                     LS.ChallengeQuitClean = true;   // a proper Save and Quit: the save made now says so
-                    DeityRunMod.Instance.Log($"Challenge: Save and Quit on the {LS.ChallengeSide} course{(onSafeSpot ? ", on a safe spot" : "")}");
+                    BorrowedLightMod.Instance.Log($"Challenge: Save and Quit on the {LS.ChallengeSide} course{(onSafeSpot ? ", on a safe spot" : "")}");
                 }
                 orig(self);
             };
@@ -84,7 +84,7 @@ namespace DeityRun.Challenges
 
         private static void Redirect(string from, GameManager.SceneLoadInfo info)
         {
-            if (LS == null || !LS.IsDeityRun || string.IsNullOrEmpty(info.SceneName)) return;
+            if (LS == null || !LS.IsBorrowedLight || string.IsNullOrEmpty(info.SceneName)) return;
 
             if (from == LoopChain.HubScene && !Active)
             {
@@ -94,7 +94,7 @@ namespace DeityRun.Challenges
                 string refusal = Refusal(c);
                 if (refusal != null)
                 {
-                    DeityRunMod.Instance.Log($"Challenge: the {c.Side} way is shut ({refusal})");
+                    BorrowedLightMod.Instance.Log($"Challenge: the {c.Side} way is shut ({refusal})");
                     Back(info, c.TownGate);
                     pendingNotice = refusal;
                     return;
@@ -110,7 +110,7 @@ namespace DeityRun.Challenges
             if (here < 0) return;
             string to = info.SceneName;
             if (to == LoopChain.HubScene || course.IndexOf(to) >= 0 || to.StartsWith("Menu_") || to.StartsWith("Quit_")) return;
-            DeityRunMod.Instance.Log($"Challenge: {from} led to {to}; back into {from}[{course.Rooms[here].Entry}]");
+            BorrowedLightMod.Instance.Log($"Challenge: {from} led to {to}; back into {from}[{course.Rooms[here].Entry}]");
             info.SceneName = from;
             info.EntryGateName = course.Rooms[here].Entry;
         }
@@ -122,12 +122,12 @@ namespace DeityRun.Challenges
             // The abilities are checked even in dev mode (0.8.1 let the left course be entered with
             // one claw half, and its first room needs both): "Give course abilities" or
             // ChallengesIgnoreAbilities skip them on purpose.
-            if (!DeityRunMod.GS.ChallengesIgnoreAbilities)
+            if (!BorrowedLightMod.GS.ChallengesIgnoreAbilities)
             {
                 Dictionary<string, int> have = Abilities.Current();
                 if (c.Needs.Any(n => !have.TryGetValue(n, out int v) || v <= 0)) return c.NeedsText;
             }
-            if (DeityRunMod.GS.DevMode) return null;   // dev mode: any time, as often as you like
+            if (BorrowedLightMod.GS.DevMode) return null;   // dev mode: any time, as often as you like
             if ((c.Side == "Left" && LS.LeftFavor) || (c.Side == "Right" && LS.RightFavor))
                 return "You've run this course already, and its favor is yours.";
             if (c.OncePerLoop && LS.LeftAttemptLoop == LS.LoopsCompleted)
@@ -147,28 +147,28 @@ namespace DeityRun.Challenges
         private static void Start(ChallengeCourse c, GameManager.SceneLoadInfo info)
         {
             ChallengeCourses.EnsureToken(c);
-            if (DeityRunMod.GS.DevMode) ChallengeCourses.RefreshToken(c);   // cleared before: run it again
+            if (BorrowedLightMod.GS.DevMode) ChallengeCourses.RefreshToken(c);   // cleared before: run it again
             LS.ChallengeSide = c.Side;
             LS.ChallengeQuitClean = false;
             if (c.OncePerLoop) LS.LeftAttemptLoop = LS.LoopsCompleted;
             LS.ChallengeAttempts.TryGetValue(c.Side, out int n);
             LS.ChallengeAttempts[c.Side] = n + 1;
-            DeityRunMod.RespawnAtHomeBench();
+            BorrowedLightMod.RespawnAtHomeBench();
             saveOnArrival = true;
             ending = null;
 
             info.SceneName = c.Rooms[0].Scene;
             info.EntryGateName = c.Rooms[0].Entry;
-            DeityRunMod.Instance.Log($"Challenge: {c.Side} attempt {n + 1} begins{(DeityRunMod.GS.DevMode ? " (dev mode)" : "")}, {c.Name}: in at {c.Rooms[0].Scene}[{c.Rooms[0].Entry}]" +
+            BorrowedLightMod.Instance.Log($"Challenge: {c.Side} attempt {n + 1} begins{(BorrowedLightMod.GS.DevMode ? " (dev mode)" : "")}, {c.Name}: in at {c.Rooms[0].Scene}[{c.Rooms[0].Entry}]" +
                                      (c.DeathIsReal ? "; death is real" : "; a death sends you home"));
         }
 
         // ---------------------------------------------------------------- inside
 
-        /// <summary>Every room change, in any Deity Run save.</summary>
+        /// <summary>Every room change, in any Borrowed Light save.</summary>
         public static void OnRoomEntered(string scene)
         {
-            if (LS == null || !LS.IsDeityRun) return;
+            if (LS == null || !LS.IsBorrowedLight) return;
 
             if (justLoaded)
             {
@@ -195,13 +195,13 @@ namespace DeityRun.Challenges
             safeRadius = spots.Select(s => s.Radius).DefaultIfEmpty(5f).Max();
             safeHere = spots.Where(s => s.Gate != null).Select(s => ArrivalPoint(scene, s.Gate)).Where(p => p.HasValue).Select(p => p.Value).ToList();
             onSafeSpot = safeRoom;
-            DeityRunMod.Instance.Log($"Challenge: room {i + 1} of {c.Rooms.Count}, {scene}" +
+            BorrowedLightMod.Instance.Log($"Challenge: room {i + 1} of {c.Rooms.Count}, {scene}" +
                                      (safeRoom ? "; a safe room" : safeHere.Count > 0 ? $"; {safeHere.Count} safe spot(s)" : ""));
 
             if (saveOnArrival)
             {
                 saveOnArrival = false;
-                SaveNow();   // so closing the game mid-course is seen on the next load
+                SaveNow("Challenge: saved at the start of the attempt");   // so closing the game mid-course is seen on the next load
             }
         }
 
@@ -248,7 +248,7 @@ namespace DeityRun.Challenges
             if (safe != onSafeSpot)
             {
                 onSafeSpot = safe;
-                DeityRunMod.Instance.Log(safe ? "Challenge: on a safe spot (Save and Quit allowed)" : "Challenge: off the safe spot");
+                BorrowedLightMod.Instance.Log(safe ? "Challenge: on a safe spot (Save and Quit allowed)" : "Challenge: off the safe spot");
             }
         }
 
@@ -268,11 +268,11 @@ namespace DeityRun.Challenges
         private static int SpareDeath(int damage)
         {
             ChallengeCourse c = Current;
-            if (c == null || (c.DeathIsReal && !DeityRunMod.GS.DevMode) || ending != null || damage <= 0 || PlayerData.instance == null) return damage;
+            if (c == null || (c.DeathIsReal && !BorrowedLightMod.GS.DevMode) || ending != null || damage <= 0 || PlayerData.instance == null) return damage;
             int left = PlayerData.instance.GetInt(nameof(PlayerData.health)) + PlayerData.instance.GetInt(nameof(PlayerData.healthBlue));
             if (damage < left) return damage;
 
-            DeityRunMod.Instance.Log($"Challenge: a fatal blow on the {c.Side} course; sent home instead{(c.DeathIsReal ? " (dev mode)" : "")}");
+            BorrowedLightMod.Instance.Log($"Challenge: a fatal blow on the {c.Side} course; sent home instead{(c.DeathIsReal ? " (dev mode)" : "")}");
             ending = "fail";
             GameManager.instance.StartCoroutine(SendHomeSoon(c, 0.6f));
             return 0;
@@ -286,7 +286,7 @@ namespace DeityRun.Challenges
             ChallengeCourse c = Current;
             if (c == null || c.Side != side)
             {
-                DeityRunMod.Instance.LogWarn($"Challenge: the {side} token was taken outside its course");
+                BorrowedLightMod.Instance.LogWarn($"Challenge: the {side} token was taken outside its course");
                 return;
             }
             ending = "clear";
@@ -299,7 +299,7 @@ namespace DeityRun.Challenges
             string favorName = d == null ? null : side == "Left" ? d.LeftName : d.RightName;
             if (favor != null && favorName != null) favor = $"<b>{favorName}</b>: {favor}";
             if (favor != null && side == "Right" && d.RightExtraName != null) favor += $".<br><b>{d.RightExtraName}</b>: {d.RightExtraFavor}";
-            DeityRunMod.Instance.Log($"Challenge: {side} course cleared; favor granted: {favor ?? "(none: Go Alone)"}");
+            BorrowedLightMod.Instance.Log($"Challenge: {side} course cleared; favor granted: {favor ?? "(none: Go Alone)"}");
             string text = d == null || LS.Deity == "Alone"
                 ? "The course is run, start to finish.<br>No god watched. That was the point."
                 : $"The course is run, start to finish.<page>{d.Name} is pleased.<br>{favor}." +
@@ -333,11 +333,11 @@ namespace DeityRun.Challenges
             End(how);
             if (how == "clear" && LS.Deity != "Alone") Blessings.BlessingPane.ShowUnlock(c.Side);
             if (how == "fail")
-                SayWhenSettled(c.OncePerLoop && !DeityRunMod.GS.DevMode
+                SayWhenSettled(c.OncePerLoop && !BorrowedLightMod.GS.DevMode
                     ? "You come to in Dirtmouth, aching. The course spat you out.<br>It opens again after your next descent."
                     : "You come to in Dirtmouth, aching. The course spat you out.");
             else if (how == "gave up")
-                SayWhenSettled(c.OncePerLoop && !DeityRunMod.GS.DevMode
+                SayWhenSettled(c.OncePerLoop && !BorrowedLightMod.GS.DevMode
                     ? "You turned back. The way closes behind you until your next descent."
                     : "You turned back. The course will wait.");
         }
@@ -375,7 +375,7 @@ namespace DeityRun.Challenges
 
         private static void End(string how)
         {
-            DeityRunMod.Instance.Log($"Challenge: the {LS.ChallengeSide} attempt ends: {how}" + (how == "nightmare" ? $" (nightmares: {LS.Nightmares})" : ""));
+            BorrowedLightMod.Instance.Log($"Challenge: the {LS.ChallengeSide} attempt ends: {how}" + (how == "nightmare" ? $" (nightmares: {LS.Nightmares})" : ""));
             LS.ChallengeSide = null;
             LS.ChallengeQuitClean = false;
             ending = null;
@@ -403,7 +403,7 @@ namespace DeityRun.Challenges
         }
 
         /// <summary>Saves the game now, whichever SaveGame overload this game version has.</summary>
-        private static void SaveNow()
+        internal static void SaveNow(string said)
         {
             try
             {
@@ -412,11 +412,11 @@ namespace DeityRun.Challenges
                     .Where(x => x.Name == "SaveGame")
                     .OrderBy(x => x.GetParameters().Length)
                     .FirstOrDefault(x => x.GetParameters().All(p => p.ParameterType == typeof(Action<bool>)));
-                if (m == null) { DeityRunMod.Instance.LogWarn("Challenge: couldn't find a way to save"); return; }
+                if (m == null) { BorrowedLightMod.Instance.LogWarn("Save: couldn't find a way to save"); return; }
                 m.Invoke(gm, m.GetParameters().Length == 0 ? new object[0] : new object[] { null });
-                DeityRunMod.Instance.Log("Challenge: saved at the start of the attempt");
+                BorrowedLightMod.Instance.Log(said);
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Challenge: couldn't save: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Save: couldn't save: {e.Message}"); }
         }
     }
 }

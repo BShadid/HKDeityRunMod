@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
-namespace DeityRun.Logic
+namespace BorrowedLight.Logic
 {
     /// <summary>
     /// A parsed Randomizer logic expression: terms joined by '+' (and) and '|' (or),

@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Logic;
+using BorrowedLight.Logic;
 using ItemChanger;
 using ItemChanger.Items;
 
-namespace DeityRun.Rewards
+namespace BorrowedLight.Rewards
 {
     /// <summary>
     /// At the start of a run, every base-game charm, mask shard, vessel fragment, charm notch and
@@ -43,7 +43,7 @@ namespace DeityRun.Rewards
             ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
             NoCityCrest();
             WellShrine.Apply();
-            DeityRunMod.Instance.Log($"Replaced {placements.Count} base-game charms, mask shards, vessel fragments, notches and Pale Ore with {GeoPerPickup} Geo each");
+            BorrowedLightMod.Instance.Log($"Replaced {placements.Count} base-game charms, mask shards, vessel fragments, notches and Pale Ore with {GeoPerPickup} Geo each");
         }
 
         /// <summary>
@@ -75,7 +75,7 @@ namespace DeityRun.Rewards
             if (!dropsLogged)
             {
                 dropsLogged = true;
-                DeityRunMod.Instance.Log("Guardians' own drops now: " + string.Join("; ", GuardianDrops.Select(n =>
+                BorrowedLightMod.Instance.Log("Guardians' own drops now: " + string.Join("; ", GuardianDrops.Select(n =>
                 {
                     AbstractPlacement p = ItemChanger.Internal.Ref.Settings.GetPlacements().FirstOrDefault(x => x.Name == n);
                     return p == null ? $"{n} unplaced" : $"{n} [{string.Join(", ", p.Items.Select(i => i.name + (i.WasEverObtained() ? " (taken)" : "")).ToArray())}]";
@@ -83,7 +83,7 @@ namespace DeityRun.Rewards
             }
             if (placements.Count == 0) return;
             ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
-            DeityRunMod.Instance.Log($"Guardians' own drops: none ({string.Join(", ", emptied.ToArray())}); their rewards are the run's");
+            BorrowedLightMod.Instance.Log($"Guardians' own drops: none ({string.Join(", ", emptied.ToArray())}); their rewards are the run's");
         }
 
         private static bool dropsLogged;

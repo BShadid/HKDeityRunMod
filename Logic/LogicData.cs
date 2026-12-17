@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace DeityRun.Logic
+namespace BorrowedLight.Logic
 {
     /// <summary>One room exit, combining the Randomizer's data and logic entries for it.</summary>
     public sealed class GateInfo

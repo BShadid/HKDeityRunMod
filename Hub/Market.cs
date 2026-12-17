@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// The market: the City of Tears plaza (Ruins2_04), reached through Jiji's door in Dirtmouth.
@@ -63,13 +63,13 @@ namespace DeityRun.Hub
         public static readonly string[] Scenes = new[] { Plaza, "Room_Charm_Shop", "Fungus2_26", "Room_nailsmith", "Ruins1_05b", "Room_Jinn", "Crossroads_38", ExchangeSites.MachineRoom }
             .Concat(Dojos.Scenes).ToArray();
 
-        public static bool Open => DeityRunMod.LS != null && DeityRunMod.LS.MarketOpen;
+        public static bool Open => BorrowedLightMod.LS != null && BorrowedLightMod.LS.MarketOpen;
 
         /// <summary>Between loops, in the plaza or one of its stalls.</summary>
         public static bool InMarket()
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun || ls.LoopActive || GameManager.instance == null) return false;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight || ls.LoopActive || GameManager.instance == null) return false;
             return Scenes.Contains(GameManager.instance.sceneName);
         }
 
@@ -84,10 +84,10 @@ namespace DeityRun.Hub
         public static void Hook()
         {
             // The doors the market uses are locked in a fresh game (Jiji's needs a Simple Key, and
-            // two of the plaza's are opened from the far side). In a Deity Run they're open.
+            // two of the plaza's are opened from the far side). In a Borrowed Light run they're open.
             Modding.ModHooks.GetPlayerBoolHook += (name, orig) =>
             {
-                if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return orig;
+                if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return orig;
                 return name == nameof(PlayerData.jijiDoorUnlocked) || name == nameof(PlayerData.bathHouseOpened)
                     || name == nameof(PlayerData.city2_sewerDoor) ? true : orig;
             };
@@ -99,15 +99,15 @@ namespace DeityRun.Hub
             On.GameManager.BeginSceneTransition += (orig, self, info) =>
             {
                 try { Redirect(self.sceneName, info); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Market door check failed: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Market door check failed: {e.Message}"); }
                 orig(self, info);
             };
         }
 
         private static void Redirect(string from, GameManager.SceneLoadInfo info)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun || ls.LoopActive) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight || ls.LoopActive) return;
             string to = info.SceneName;
             if (string.IsNullOrEmpty(to) || to == from) return;
 
@@ -169,7 +169,7 @@ namespace DeityRun.Hub
 
         private static void Send(GameManager.SceneLoadInfo info, string why, string scene, string gate)
         {
-            DeityRunMod.Instance.Log($"Market: {why}; on to {scene}[{gate}]");
+            BorrowedLightMod.Instance.Log($"Market: {why}; on to {scene}[{gate}]");
             info.SceneName = scene;
             info.EntryGateName = gate;
         }
@@ -178,7 +178,7 @@ namespace DeityRun.Hub
         public static void OnRoomEntered(string scene)
         {
             ScreenNote.Hide();   // the plaza's count, if it was showing
-            if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || DeityRunMod.LS.LoopActive) return;
+            if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || BorrowedLightMod.LS.LoopActive) return;
             Dojos.OnRoomEntered(scene);
 
             if (scene == LoopChain.HubScene)
@@ -195,7 +195,7 @@ namespace DeityRun.Hub
                 GameManager.instance.StartCoroutine(LogExitsSoon(scene, visit));
                 if (Open) GameManager.instance.StartCoroutine(KeepQuiet());
                 else GameManager.instance.StartCoroutine(WatchForCleared(visit));
-                if (Open && !DeityRunMod.LS.PlazaQuietSaid) GameManager.instance.StartCoroutine(SayQuiet(visit));   // missed last time
+                if (Open && !BorrowedLightMod.LS.PlazaQuietSaid) GameManager.instance.StartCoroutine(SayQuiet(visit));   // missed last time
                 if (pendingNotice != null)
                 {
                     string notice = pendingNotice;
@@ -214,7 +214,7 @@ namespace DeityRun.Hub
                 if (!exits.Any(g => Exits(scene).Any(t => t.name == g)))
                 {
                     exits = Exits(scene).Select(t => t.name).ToArray();
-                    DeityRunMod.Instance.Log($"Market: {scene} has no {stall.Gate}; its exits are {string.Join(", ", exits)}");
+                    BorrowedLightMod.Instance.Log($"Market: {scene} has no {stall.Gate}; its exits are {string.Join(", ", exits)}");
                 }
                 foreach (string gate in exits) Point(scene, gate, Plaza, stall.Door);
                 foreach (string gate in stall.SealInRoom) Shut(scene, gate);
@@ -248,9 +248,9 @@ namespace DeityRun.Hub
         internal static void Point(string scene, string gate, string toScene, string toGate)
         {
             TransitionPoint tp = Exits(scene).FirstOrDefault(t => t.name == gate);
-            if (tp == null) { DeityRunMod.Instance.LogWarn($"Market: no {scene}[{gate}]"); return; }
+            if (tp == null) { BorrowedLightMod.Instance.LogWarn($"Market: no {scene}[{gate}]"); return; }
             if (tp.targetScene != toScene)
-                DeityRunMod.Instance.Log($"Market: {scene}[{gate}] led to {tp.targetScene}[{tp.entryPoint}]; now {toScene}[{toGate}]");
+                BorrowedLightMod.Instance.Log($"Market: {scene}[{gate}] led to {tp.targetScene}[{tp.entryPoint}]; now {toScene}[{toGate}]");
             tp.targetScene = toScene;
             tp.entryPoint = toGate;
             Collider2D c = tp.GetComponent<Collider2D>();
@@ -283,7 +283,7 @@ namespace DeityRun.Hub
 
         private static IEnumerator WatchForCleared(int visit)
         {
-            List<string> fallen = DeityRunMod.LS.PlazaFallen;
+            List<string> fallen = BorrowedLightMod.LS.PlazaFallen;
             var alive = new Dictionary<string, HealthManager>();
 
             // The room's enemies come in over the first second or so: put away the fallen as they appear.
@@ -297,7 +297,7 @@ namespace DeityRun.Hub
                 yield return new WaitForSeconds(0.25f);
                 if (visit != plazaVisit || GameManager.instance.sceneName != Plaza) yield break;
             }
-            DeityRunMod.Instance.Log($"Market: the plaza holds {alive.Count} enemies ({fallen.Count} already fallen): {string.Join(", ", alive.Keys)}");
+            BorrowedLightMod.Instance.Log($"Market: the plaza holds {alive.Count} enemies ({fallen.Count} already fallen): {string.Join(", ", alive.Keys)}");
 
             int lastCount = alive.Count;
             float sinceChange = 0f;
@@ -329,7 +329,7 @@ namespace DeityRun.Hub
                     {
                         alive.Remove(name);
                         if (!fallen.Contains(name)) fallen.Add(name);
-                        if (h == null) DeityRunMod.Instance.Log($"Market: {name} fell (its body was removed)");
+                        if (h == null) BorrowedLightMod.Instance.Log($"Market: {name} fell (its body was removed)");
                     }
                 }
                 if (alive.Count == 0)
@@ -344,7 +344,7 @@ namespace DeityRun.Hub
                 if (alive.Count != lastCount) { lastCount = alive.Count; sinceChange = 0f; }
                 sinceChange += 0.5f;
                 if (sinceChange == 60f)   // a minute with no kills: say who's left, in case one can't be reached
-                    DeityRunMod.Instance.Log($"Market: still {alive.Count} left: {string.Join(", ", alive.Values.Select(h => $"{h.name} at ({h.transform.position.x:0}, {h.transform.position.y:0})"))}");
+                    BorrowedLightMod.Instance.Log($"Market: still {alive.Count} left: {string.Join(", ", alive.Values.Select(h => $"{h.name} at ({h.transform.position.x:0}, {h.transform.position.y:0})"))}");
                 yield return new WaitForSeconds(0.5f);
             }
         }
@@ -361,7 +361,7 @@ namespace DeityRun.Hub
             foreach (TransitionPoint tp in Exits(scene))
             {
                 Collider2D c = tp.GetComponent<Collider2D>();
-                DeityRunMod.Instance.Log($"Market: {scene}[{tp.name}] -> {tp.targetScene}[{tp.entryPoint}], trigger {(c == null ? "none" : c.enabled ? "on" : "off")}");
+                BorrowedLightMod.Instance.Log($"Market: {scene}[{tp.name}] -> {tp.targetScene}[{tp.entryPoint}], trigger {(c == null ? "none" : c.enabled ? "on" : "off")}");
             }
         }
 
@@ -382,8 +382,8 @@ namespace DeityRun.Hub
 
         private static void OpenMarket()
         {
-            DeityRunMod.LS.MarketOpen = true;
-            DeityRunMod.Instance.Log("Market: the plaza is clear; rescued vendors move in");
+            BorrowedLightMod.LS.MarketOpen = true;
+            BorrowedLightMod.Instance.Log("Market: the plaza is clear; rescued vendors move in");
             WirePlaza();   // open the rescued vendors' doors now
             ExchangeSites.OnMarketOpened();
             GameManager.instance.StartCoroutine(KeepQuiet());
@@ -403,7 +403,7 @@ namespace DeityRun.Hub
             {
                 if (visit != plazaVisit || GameManager.instance.sceneName != Plaza)
                 {
-                    DeityRunMod.Instance.Log("Market: left the plaza before the quiet could be said; it'll be said next time");
+                    BorrowedLightMod.Instance.Log("Market: left the plaza before the quiet could be said; it'll be said next time");
                     yield break;
                 }
                 HeroController hero = HeroController.instance;
@@ -411,11 +411,11 @@ namespace DeityRun.Hub
                 waited += 0.1f;
                 yield return new WaitForSeconds(0.1f);
             }
-            DeityRunMod.Instance.Log($"Market: saying the plaza is quiet ({1f + waited:0.0}s after the last fall)");
+            BorrowedLightMod.Instance.Log($"Market: saying the plaza is quiet ({1f + waited:0.0}s after the last fall)");
             Talk.Say(QuietLine, afterwards: () =>
             {
-                DeityRunMod.LS.PlazaQuietSaid = true;
-                DeityRunMod.Instance.Log("Market: the quiet was said and read");
+                BorrowedLightMod.LS.PlazaQuietSaid = true;
+                BorrowedLightMod.Instance.Log("Market: the quiet was said and read");
             });
         }
 

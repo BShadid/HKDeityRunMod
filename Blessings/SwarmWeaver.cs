@@ -4,7 +4,7 @@ using System.Linq;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// A Weaversong weaverling under Devouring Swarm (0.9.106): it hungers like the Womb's
@@ -62,7 +62,7 @@ namespace DeityRun.Blessings
             try
             {
                 FsmState hit = attack?.FsmStates.FirstOrDefault(s => s.Name == "Hit");
-                if (hit == null) { DeityRunMod.Instance.LogWarn("Swarm: a weaverling has no \"Hit\" to feed it"); return; }
+                if (hit == null) { BorrowedLightMod.Instance.LogWarn("Swarm: a weaverling has no \"Hit\" to feed it"); return; }
                 Feed already = hit.Actions.OfType<Feed>().FirstOrDefault();
                 if (already != null) { already.Keeper = this; return; }
                 var actions = hit.Actions.ToList();
@@ -71,7 +71,7 @@ namespace DeityRun.Blessings
                 hit.Actions = actions.ToArray();
                 mine.Init(hit);
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Swarm: couldn't teach a weaverling to feed: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't teach a weaverling to feed: {e.Message}"); }
             SeeTheFoe();
         }
 
@@ -95,7 +95,7 @@ namespace DeityRun.Blessings
                 launch.Actions = actions.ToArray();
                 mine.Init(launch);
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Swarm: couldn't fix a weaverling's eye: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't fix a weaverling's eye: {e.Message}"); }
         }
 
         /// <summary>In place of the leap's ground check: no leap if ground stands between it and the foe's middle.</summary>
@@ -249,8 +249,8 @@ namespace DeityRun.Blessings
             bool hungry = Hunger >= DevouringSwarm.StarveTime / 3f;
             Hunger = 0f;
             AudioClip eat = SwarmScout.EatClip;
-            if (hungry && eat != null && voice != null) voice.PlayOneShot(eat, DeityRunMod.GS.SwarmBiteVolume * 0.8f);
-            if (feeds++ < 3) DeityRunMod.Instance.Log($"Swarm: a weaverling fed{(hungry ? " (hungry: Divine's eating)" : "")}");
+            if (hungry && eat != null && voice != null) voice.PlayOneShot(eat, BorrowedLightMod.GS.SwarmBiteVolume * 0.8f);
+            if (feeds++ < 3) BorrowedLightMod.Instance.Log($"Swarm: a weaverling fed{(hungry ? " (hungry: Divine's eating)" : "")}");
         }
 
         /// <summary>
@@ -269,9 +269,9 @@ namespace DeityRun.Blessings
                 sleepFor = landedFor = 0f;
                 landed = false;
                 Play("Sleep");
-                if (!IsTwin) DeityRunMod.LS.SwarmWeaverStarved++;
-                else DeityRunMod.LS.SwarmWeaverTwinStarved++;
-                DeityRunMod.Instance.Log($"Swarm: a {(IsTwin ? "Mitosis twin " : "")}weaverling starved ({DeityRunMod.LS.SwarmWeaverStarved + DeityRunMod.LS.SwarmWeaverTwinStarved} starved)");
+                if (!IsTwin) BorrowedLightMod.LS.SwarmWeaverStarved++;
+                else BorrowedLightMod.LS.SwarmWeaverTwinStarved++;
+                BorrowedLightMod.Instance.Log($"Swarm: a {(IsTwin ? "Mitosis twin " : "")}weaverling starved ({BorrowedLightMod.LS.SwarmWeaverStarved + BorrowedLightMod.LS.SwarmWeaverTwinStarved} starved)");
             }
             else
             {
@@ -295,8 +295,8 @@ namespace DeityRun.Blessings
             SetMachines(true, true);   // "Control" starts at Init: Launch, flung up, lands and runs
             mode = Mode.Waking;
             left = 0.8f;
-            if (!IsTwin) DeityRunMod.LS.SwarmWeaverStarved = Math.Max(0, DeityRunMod.LS.SwarmWeaverStarved - 1);
-            else DeityRunMod.LS.SwarmWeaverTwinStarved = Math.Max(0, DeityRunMod.LS.SwarmWeaverTwinStarved - 1);
+            if (!IsTwin) BorrowedLightMod.LS.SwarmWeaverStarved = Math.Max(0, BorrowedLightMod.LS.SwarmWeaverStarved - 1);
+            else BorrowedLightMod.LS.SwarmWeaverTwinStarved = Math.Max(0, BorrowedLightMod.LS.SwarmWeaverTwinStarved - 1);
         }
 
         /// <summary>Back to itself (the tithe is off): seen, machines on.</summary>

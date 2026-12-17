@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Economy;
+using BorrowedLight.Economy;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// The charm exchange's screen: your charms in a grid, pick the ones to give up, then Exchange.
@@ -41,7 +41,7 @@ namespace DeityRun.Hub
             Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
             if (rb != null) rb.velocity = new Vector2(0f, rb.velocity.y);
 
-            GameObject canvas = Hud.Canvas($"DeityRun Exchange ({kind})", 80, out CanvasGroup group);
+            GameObject canvas = Hud.Canvas($"BorrowedLight Exchange ({kind})", 80, out CanvasGroup group);
             open = canvas.AddComponent<ExchangeMenu>();
             open.kind = kind;
             open.group = group;
@@ -49,7 +49,7 @@ namespace DeityRun.Hub
             open.openedAt = Time.unscaledTime;
             open.Build(canvas.transform);
             open.Refresh();
-            DeityRunMod.Instance.Log($"Exchange ({kind}) opened: {open.charms.Count} charms to choose from, {PlayerData.instance.GetInt(nameof(PlayerData.geo))} Geo");
+            BorrowedLightMod.Instance.Log($"Exchange ({kind}) opened: {open.charms.Count} charms to choose from, {PlayerData.instance.GetInt(nameof(PlayerData.geo))} Geo");
         }
 
         private void Build(Transform canvas)

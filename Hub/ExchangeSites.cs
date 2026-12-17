@@ -1,10 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Economy;
+using BorrowedLight.Economy;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Where the charm exchanges stand.
@@ -38,15 +38,15 @@ namespace DeityRun.Hub
                 foreach (Collider2D c in go.GetComponentsInChildren<Collider2D>(true)) Object.Destroy(c);
                 foreach (AudioSource a in go.GetComponentsInChildren<AudioSource>(true)) Object.Destroy(a);
                 machineTemplate = go;
-                DeityRunMod.Instance.Log($"Exchange: the machine is {MachineScene}/{MachinePath}\n{NpcRoster.Describe(go)}");
+                BorrowedLightMod.Instance.Log($"Exchange: the machine is {MachineScene}/{MachinePath}\n{NpcRoster.Describe(go)}");
             }
-            else DeityRunMod.Instance.LogWarn($"Exchange: no {MachineScene}/{MachinePath}; the machine will be a floating charm");
+            else BorrowedLightMod.Instance.LogWarn($"Exchange: no {MachineScene}/{MachinePath}; the machine will be a floating charm");
         }
 
         public static void OnRoomEntered(string scene)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun || ls.LoopActive) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight || ls.LoopActive) return;
             if (scene == MachineRoom && Market.Open)
             {
                 GameManager.instance.StartCoroutine(PlaceMachine(scene));
@@ -66,17 +66,17 @@ namespace DeityRun.Hub
 
             var doors = Object.FindObjectsOfType<TransitionPoint>().Where(t => SceneObjects.IsLive(t.gameObject, scene)).ToList();
             TransitionPoint door = doors.FirstOrDefault(t => t.name == MachineRoomGate) ?? doors.FirstOrDefault();
-            if (door == null) { DeityRunMod.Instance.LogWarn($"Exchange: no way into {scene} to stand the machine by"); yield break; }
+            if (door == null) { BorrowedLightMod.Instance.LogWarn($"Exchange: no way into {scene} to stand the machine by"); yield break; }
             if (door.name != MachineRoomGate)
-                DeityRunMod.Instance.LogWarn($"Exchange: {scene} has no {MachineRoomGate}; its exits are {string.Join(", ", doors.Select(t => t.name).ToArray())}");
+                BorrowedLightMod.Instance.LogWarn($"Exchange: {scene} has no {MachineRoomGate}; its exits are {string.Join(", ", doors.Select(t => t.name).ToArray())}");
             Vector3 d = door.respawnMarker != null ? door.respawnMarker.transform.position : door.transform.position;
             // Its own room (0.9.149): in the middle of it, on the floor; else a few steps in from the door.
             float width = GameManager.instance.sceneWidth;
-            float x = width > 4f ? width / 2f : d.x + (door.name.StartsWith("left") ? 1f : -1f) * DeityRunMod.GS.ExchangeMachineSteps;
+            float x = width > 4f ? width / 2f : d.x + (door.name.StartsWith("left") ? 1f : -1f) * BorrowedLightMod.GS.ExchangeMachineSteps;
             float? floor = FigureBuilder.FloorBelow(new Vector2(x, d.y + 4f), 20f);
             if (!floor.HasValue)
             {
-                x = d.x + (door.name.StartsWith("left") ? 1f : -1f) * DeityRunMod.GS.ExchangeMachineSteps;
+                x = d.x + (door.name.StartsWith("left") ? 1f : -1f) * BorrowedLightMod.GS.ExchangeMachineSteps;
                 floor = FigureBuilder.FloorBelow(new Vector2(x, d.y + 2f), 14f);
             }
             float step = Mathf.Abs(x - d.x);
@@ -86,19 +86,19 @@ namespace DeityRun.Hub
             if (machineTemplate != null)
             {
                 look = Object.Instantiate(machineTemplate);
-                look.name = "DeityRun Charm Exchange";
+                look.name = "BorrowedLight Charm Exchange";
                 look.transform.position = new Vector3(at.x, at.y, machineTemplate.transform.position.z);
                 look.SetActive(true);
                 if (floor.HasValue) FigureBuilder.GroundTo(new List<GameObject> { look }, floor.Value, onlyLift: false);
             }
-            else look = FloatingCharm("DeityRun Charm Exchange", at + Vector3.up * 1.6f, 1.6f);
+            else look = FloatingCharm("BorrowedLight Charm Exchange", at + Vector3.up * 1.6f, 1.6f);
 
-            var point = new GameObject("DeityRun Charm Exchange point");
+            var point = new GameObject("BorrowedLight Charm Exchange point");
             point.transform.position = at + Vector3.up * 0.5f;
             var p = point.AddComponent<ExchangePoint>();
             p.Kind = CharmExchange.Kind.Machine;
             p.Prompt = $"Up: charm exchange (2 for 1, {CharmExchange.Fee(CharmExchange.Kind.Machine)} Geo)";
-            DeityRunMod.Instance.Log($"Exchange: the machine stands in {scene} at ({at.x:0.0}, {at.y:0.0}), {step:0.#} in from {door.name}{(floor.HasValue ? "" : " (no floor found)")}");
+            BorrowedLightMod.Instance.Log($"Exchange: the machine stands in {scene} at ({at.x:0.0}, {at.y:0.0}), {step:0.#} in from {door.name}{(floor.HasValue ? "" : " (no floor found)")}");
         }
 
         // What doesn't belong in the machine's room (0.9.150): the Menderbug's diary on its desk, and its glow.
@@ -127,16 +127,16 @@ namespace DeityRun.Hub
             if (!clearLogged || gone.Count == 0)
             {
                 clearLogged = true;
-                if (gone.Count > 0) DeityRunMod.Instance.Log($"Exchange: cleared from the machine's room: {string.Join(", ", gone.ToArray())}");
+                if (gone.Count > 0) BorrowedLightMod.Instance.Log($"Exchange: cleared from the machine's room: {string.Join(", ", gone.ToArray())}");
                 if (diaryAt.HasValue)
                 {
                     // Anything still glowing near where the diary lay, to name it if a shine is left.
                     var near = all.Where(g => g != null && g.activeInHierarchy && Vector2.Distance(g.transform.position, diaryAt.Value) < 2.5f
                             && (g.GetComponent<ParticleSystem>() != null || g.GetComponent<SpriteRenderer>() != null || g.GetComponent<MeshRenderer>() != null))
                         .Select(g => $"{g.name} [{(g.GetComponent<ParticleSystem>() != null ? "particles" : "picture")}] ({g.transform.position.x - diaryAt.Value.x:0.0}, {g.transform.position.y - diaryAt.Value.y:0.0})").ToArray();
-                    DeityRunMod.Instance.Log($"Exchange: still showing within 2.5 of the diary's spot: {(near.Length > 0 ? string.Join("; ", near) : "nothing")}");
+                    BorrowedLightMod.Instance.Log($"Exchange: still showing within 2.5 of the diary's spot: {(near.Length > 0 ? string.Join("; ", near) : "nothing")}");
                 }
-                else DeityRunMod.Instance.LogWarn("Exchange: nothing named for the diary in the machine's room; its scripted objects: " +
+                else BorrowedLightMod.Instance.LogWarn("Exchange: nothing named for the diary in the machine's room; its scripted objects: " +
                     string.Join("; ", all.Where(g => g.GetComponent<PlayMakerFSM>() != null)
                         .Select(g => $"{g.name} ({string.Join(", ", g.GetComponents<PlayMakerFSM>().Select(f => f.FsmName).ToArray())})").ToArray()));
             }
@@ -158,13 +158,13 @@ namespace DeityRun.Hub
                 .FirstOrDefault();
             if (divine == null)
             {
-                DeityRunMod.Instance.LogWarn($"Exchange: Divine wasn't found in {scene}; no exchange there (the scout line for {scene} lists what's there)");
+                BorrowedLightMod.Instance.LogWarn($"Exchange: Divine wasn't found in {scene}; no exchange there (the scout line for {scene} lists what's there)");
                 yield break;
             }
             TransitionPoint door = Object.FindObjectsOfType<TransitionPoint>().FirstOrDefault(t => SceneObjects.IsLive(t.gameObject, scene));
             Vector3 dv = divine.transform.position;
             float toward = door != null && door.transform.position.x < dv.x ? -1f : 1f;
-            float x = dv.x + toward * DeityRunMod.GS.ExchangeDivineSteps;
+            float x = dv.x + toward * BorrowedLightMod.GS.ExchangeDivineSteps;
             float? floor = FigureBuilder.FloorBelow(new Vector2(x, dv.y + 2f), 10f);
             Vector3 at = new Vector3(x, floor ?? dv.y, 0f);
 
@@ -177,16 +177,16 @@ namespace DeityRun.Hub
                     "Ohh, such pretty charms on you, little one... and they smell so <i>delicious</i>.<br>" +
                     $"Give me one, and I'll give you one of mine. And {fee} Geo, for my trouble. Mmm...",
                     () => ExchangeMenu.Open(CharmExchange.Kind.Divine), once: false, replace: true);
-                DeityRunMod.Instance.Log($"Exchange: Divine ({divine.name}) at ({dv.x:0.0}, {dv.y:0.0}) trades when talked to");
+                BorrowedLightMod.Instance.Log($"Exchange: Divine ({divine.name}) at ({dv.x:0.0}, {dv.y:0.0}) trades when talked to");
                 yield break;
             }
-            FloatingCharm("DeityRun Divine Exchange", at + Vector3.up * 1.4f, 0.9f);
-            var point = new GameObject("DeityRun Divine Exchange point");
+            FloatingCharm("BorrowedLight Divine Exchange", at + Vector3.up * 1.4f, 0.9f);
+            var point = new GameObject("BorrowedLight Divine Exchange point");
             point.transform.position = at + Vector3.up * 0.5f;
             var p = point.AddComponent<ExchangePoint>();
             p.Kind = CharmExchange.Kind.Divine;
             p.Prompt = $"Up: trade with Divine (1 for 1, {CharmExchange.Fee(CharmExchange.Kind.Divine)} Geo)";
-            DeityRunMod.Instance.Log($"Exchange: Divine ({divine.name}) at ({dv.x:0.0}, {dv.y:0.0}); her exchange at ({at.x:0.0}, {at.y:0.0}), toward {(door != null ? door.name : "no door")}");
+            BorrowedLightMod.Instance.Log($"Exchange: Divine ({divine.name}) at ({dv.x:0.0}, {dv.y:0.0}); her exchange at ({at.x:0.0}, {at.y:0.0}), toward {(door != null ? door.name : "no door")}");
         }
 
         /// <summary>A charm's picture, hanging in the air and bobbing gently.</summary>

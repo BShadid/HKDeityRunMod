@@ -3,7 +3,7 @@ using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Excess's favors.
@@ -32,11 +32,11 @@ namespace DeityRun.Blessings
         private static int lastOver = -1;
 
         public static bool RightActive =>
-            DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && BlessingRules.Current?.Id == "Excess"
-            && (DeityRunMod.LS.RightFavor || DeityRunMod.GS.TestRightFavor);
+            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Excess"
+            && (BorrowedLightMod.LS.RightFavor || BorrowedLightMod.GS.TestRightFavor);
 
         public static bool LeftActive =>
-            DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && BlessingRules.Current?.Id == "Excess" && BlessingRules.LeftFavor;
+            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Excess" && BlessingRules.LeftFavor;
 
         public static void Hook()
         {
@@ -119,23 +119,23 @@ namespace DeityRun.Blessings
                 Transform charms = GameCameras.instance?.GetComponentsInChildren<Transform>(true)
                     .FirstOrDefault(t => t.name == "Charms" && t.parent != null && t.parent.name == "Inventory");
                 PlayMakerFSM ui = charms?.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "UI Charms");
-                if (ui == null) { DeityRunMod.Instance.LogWarn("Excess: no charm screen (Inventory/Charms \"UI Charms\") to allow the second overcharm on"); return; }
+                if (ui == null) { BorrowedLightMod.Instance.LogWarn("Excess: no charm screen (Inventory/Charms \"UI Charms\") to allow the second overcharm on"); return; }
                 FsmState state = ui.FsmStates.FirstOrDefault(st => st.Name == "Slot Open?");
-                if (state == null) { DeityRunMod.Instance.LogWarn("Excess: the charm screen has no \"Slot Open?\" state"); return; }
+                if (state == null) { BorrowedLightMod.Instance.LogWarn("Excess: the charm screen has no \"Slot Open?\" state"); return; }
                 if (charms.GetComponent<UnbearableLook>() == null) charms.gameObject.AddComponent<UnbearableLook>();
                 if (state.Actions.OfType<AllowSecondOvercharm>().Any()) return;
                 int compare = System.Array.FindIndex(state.Actions, a => a is HutongGames.PlayMaker.Actions.IntCompare);
-                if (compare < 0) { DeityRunMod.Instance.LogWarn("Excess: \"Slot Open?\" has no comparison to come before"); return; }
+                if (compare < 0) { BorrowedLightMod.Instance.LogWarn("Excess: \"Slot Open?\" has no comparison to come before"); return; }
                 var actions = state.Actions.ToList();
                 var mine = new AllowSecondOvercharm();
                 actions.Insert(compare, mine);
                 state.Actions = actions.ToArray();
                 mine.Init(state);
-                DeityRunMod.Instance.Log($"Excess: second overcharm check put in the charm screen's \"Slot Open?\" (before action {compare})");
+                BorrowedLightMod.Instance.Log($"Excess: second overcharm check put in the charm screen's \"Slot Open?\" (before action {compare})");
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Excess: couldn't reach the charm screen: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Excess: couldn't reach the charm screen: {e.Message}");
             }
         }
 
@@ -157,13 +157,13 @@ namespace DeityRun.Blessings
                         if (notches != null)
                         {
                             notches.Value = pd.charmSlotsFilled + 1;
-                            DeityRunMod.Instance.Log($"Excess: second overcharm: a charm may go on ({pd.charmSlotsFilled} of {pd.charmSlots} notches filled)");
+                            BorrowedLightMod.Instance.Log($"Excess: second overcharm: a charm may go on ({pd.charmSlotsFilled} of {pd.charmSlots} notches filled)");
                         }
                     }
                 }
                 catch (System.Exception e)
                 {
-                    DeityRunMod.Instance.LogWarn($"Excess: second overcharm check: {e.Message}");
+                    BorrowedLightMod.Instance.LogWarn($"Excess: second overcharm check: {e.Message}");
                 }
                 Finish();
             }
@@ -212,7 +212,7 @@ namespace DeityRun.Blessings
                 }
                 string labelWas = label != null && labelColor != null ? ((Color)labelColor.GetValue(label, null)).ToString() : "none";
                 string pieceWas = string.Join(", ", pieces.Take(3).Select(p => $"{p.name} {Get(p)}"));
-                DeityRunMod.Instance.Log($"Excess: the second overcharm's look covers the label ({(label != null ? "found" : "not found")}, colour {labelWas}) and {pieces.Count} notch and streak pieces ({pieceWas}…)");
+                BorrowedLightMod.Instance.Log($"Excess: the second overcharm's look covers the label ({(label != null ? "found" : "not found")}, colour {labelWas}) and {pieces.Count} notch and streak pieces ({pieceWas}…)");
             }
 
             private static Color Get(Component c) => c is SpriteRenderer r ? r.color : c is tk2dSprite s ? s.color : Color.white;
@@ -229,7 +229,7 @@ namespace DeityRun.Blessings
                     bool isDouble = DoubleOvercharmed;
                     if (!isDouble && !wasDouble) return;
                     if (!found) Find();
-                    Color hot = ColorUtility.TryParseHtmlString(DeityRunMod.GS.ExcessDoubleColor, out Color c) ? c : new Color(1f, 0.16f, 0.33f);
+                    Color hot = ColorUtility.TryParseHtmlString(BorrowedLightMod.GS.ExcessDoubleColor, out Color c) ? c : new Color(1f, 0.16f, 0.33f);
 
                     if (label != null && labelText != null && labelColor != null)
                     {
@@ -241,17 +241,17 @@ namespace DeityRun.Blessings
                         // The Easter egg (0.9.30): overcharmed twice and up to eleven notches filled,
                         // the label quotes Spinal Tap for a few seconds before it settles.
                         int filled = PlayerData.instance.charmSlotsFilled;
-                        if (isDouble && filled >= DeityRunMod.GS.ExcessElevenAt && lastFilled < DeityRunMod.GS.ExcessElevenAt)
+                        if (isDouble && filled >= BorrowedLightMod.GS.ExcessElevenAt && lastFilled < BorrowedLightMod.GS.ExcessElevenAt)
                         {
                             elevenStart = Time.unscaledTime;
-                            DeityRunMod.Instance.Log($"Excess: {filled} notches filled: {DeityRunMod.GS.ExcessElevenText}");
+                            BorrowedLightMod.Instance.Log($"Excess: {filled} notches filled: {BorrowedLightMod.GS.ExcessElevenText}");
                         }
                         lastFilled = filled;
                         // 0.9.32: it rolls out left to right over ExcessElevenReveal seconds, then holds.
                         float since = Time.unscaledTime - elevenStart;
-                        float reveal = Mathf.Max(0.01f, DeityRunMod.GS.ExcessElevenReveal);
-                        bool eleven = isDouble && since < reveal + DeityRunMod.GS.ExcessElevenHold;
-                        string quote = DeityRunMod.GS.ExcessElevenText ?? "";
+                        float reveal = Mathf.Max(0.01f, BorrowedLightMod.GS.ExcessElevenReveal);
+                        bool eleven = isDouble && since < reveal + BorrowedLightMod.GS.ExcessElevenHold;
+                        string quote = BorrowedLightMod.GS.ExcessElevenText ?? "";
                         int shownChars = eleven ? Mathf.Clamp(Mathf.CeilToInt(quote.Length * since / reveal), 0, quote.Length) : quote.Length;
                         bool byVisible = labelVisible != null && labelVisible.PropertyType == typeof(int);
                         if (byVisible)
@@ -261,7 +261,7 @@ namespace DeityRun.Blessings
                         }
                         string elevenText = byVisible ? quote : quote.Substring(0, shownChars);
                         Color now = (Color)labelColor.GetValue(label, null);
-                        labelText.SetValue(label, eleven ? elevenText : isDouble ? DeityRunMod.GS.ExcessDoubleName : gameText, null);
+                        labelText.SetValue(label, eleven ? elevenText : isDouble ? BorrowedLightMod.GS.ExcessDoubleName : gameText, null);
                         // The quote is far longer than OVERCHARMED: kept on one line while it shows (0.9.31).
                         if (labelWrap != null && labelWrap.PropertyType == typeof(bool))
                         {
@@ -282,13 +282,13 @@ namespace DeityRun.Blessings
                     if (isDouble != wasDouble && (isDouble || logged))
                     {
                         logged = true;
-                        DeityRunMod.Instance.Log(isDouble ? $"Excess: overcharmed twice: {DeityRunMod.GS.ExcessDoubleName}" : "Excess: no longer overcharmed twice");
+                        BorrowedLightMod.Instance.Log(isDouble ? $"Excess: overcharmed twice: {BorrowedLightMod.GS.ExcessDoubleName}" : "Excess: no longer overcharmed twice");
                     }
                     wasDouble = isDouble;
                 }
                 catch (System.Exception e)
                 {
-                    DeityRunMod.Instance.LogWarn($"Excess: the second overcharm's look: {e.Message}");
+                    BorrowedLightMod.Instance.LogWarn($"Excess: the second overcharm's look: {e.Message}");
                     enabled = false;
                 }
             }
@@ -296,7 +296,7 @@ namespace DeityRun.Blessings
 
         internal static class UnbearableColors
         {
-            public static Color Hot => ColorUtility.TryParseHtmlString(DeityRunMod.GS.ExcessDoubleColor, out Color c) ? c : new Color(1f, 0.16f, 0.33f);
+            public static Color Hot => ColorUtility.TryParseHtmlString(BorrowedLightMod.GS.ExcessDoubleColor, out Color c) ? c : new Color(1f, 0.16f, 0.33f);
             public static Color Get(Component c) => c is SpriteRenderer r ? r.color : c is tk2dSprite s ? s.color : Color.white;
             public static void Set(Component c, Color col)
             {
@@ -312,8 +312,8 @@ namespace DeityRun.Blessings
         {
             get
             {
-                float bonus = NotchesOver * Mathf.Max(0f, DeityRunMod.GS.ExcessDamagePerNotch);
-                float max = DeityRunMod.GS.ExcessDamageMax;
+                float bonus = NotchesOver * Mathf.Max(0f, BorrowedLightMod.GS.ExcessDamagePerNotch);
+                float max = BorrowedLightMod.GS.ExcessDamageMax;
                 return max > 0f ? Mathf.Min(bonus, max) : bonus;
             }
         }
@@ -328,7 +328,7 @@ namespace DeityRun.Blessings
                     if (over != lastOver)
                     {
                         lastOver = over;
-                        DeityRunMod.Instance.Log(over > 0
+                        BorrowedLightMod.Instance.Log(over > 0
                             ? $"Excess: {over} notch{(over == 1 ? "" : "es")} over the limit, +{Bonus * 100f:0}% damage"
                             : "Excess: not overcharmed, no extra damage");
                     }
@@ -338,7 +338,7 @@ namespace DeityRun.Blessings
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogError($"Excess: {e.Message}");
+                BorrowedLightMod.Instance.LogError($"Excess: {e.Message}");
             }
             orig(self, hit);
         }

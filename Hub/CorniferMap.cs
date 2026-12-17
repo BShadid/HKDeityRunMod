@@ -1,12 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
-using DeityRun.Logic;
+using BorrowedLight.Generation;
+using BorrowedLight.Logic;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Cornifer's map (0.9.213). A letter Iselda has read for a descent comes with his map of it:
@@ -21,7 +21,7 @@ namespace DeityRun.Hub
     /// 0.9.214: joins line up. A room goes with its gate straight across from the gate it's reached
     /// by, touching it if there's room, else further out along the same line (a straight line drawn
     /// between); only if that line is blocked is it put aside (a bent join). Loop generation scores
-    /// each layout this way and keeps the cleanest of several tries (DeityRunMod.GenerateLayout), so
+    /// each layout this way and keeps the cleanest of several tries (BorrowedLightMod.GenerateLayout), so
     /// most maps read as one connected map. A gate's place on its room comes from where the Knight
     /// has actually seen it (GS.GateSpots, learned in every room entered), or else from where it leads
     /// in the base game.
@@ -39,7 +39,7 @@ namespace DeityRun.Hub
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Cornifer Map");
+            var go = new GameObject("BorrowedLight Cornifer Map");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<CorniferMap>();
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) => { if (instance != null) instance.StartCoroutine(instance.LearnGates(to.name)); };
@@ -55,9 +55,9 @@ namespace DeityRun.Hub
         {
             get
             {
-                LocalSettings ls = DeityRunMod.LS;
+                LocalSettings ls = BorrowedLightMod.LS;
                 // 0.9.217: kept for every descent once a letter's been read (its level: LS.MapTier).
-                return ls != null && ls.IsDeityRun && ls.LoopActive && ls.Layout != null && ls.MapTier > 0;
+                return ls != null && ls.IsBorrowedLight && ls.LoopActive && ls.Layout != null && ls.MapTier > 0;
             }
         }
 
@@ -163,7 +163,7 @@ namespace DeityRun.Hub
         /// </summary>
         internal static IEnumerator Remind()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null || ls.MapHintShown) yield break;
             ls.MapHintShown = true;
             yield return new WaitForSeconds(1.5f);
@@ -216,7 +216,7 @@ namespace DeityRun.Hub
             if (found == null && which == "walk") found = names.Contains("Walk") ? "Walk" : null;
             clips[which] = found;
             if (clips.Count == 4)
-                DeityRunMod.Instance.Log($"Cornifer's map: the Knight's map clips: open {clips["open"] ?? "none"}, idle {clips["idle"] ?? "none"}, walk {clips["walk"] ?? "none"}, away {clips["away"] ?? "none"}");
+                BorrowedLightMod.Instance.Log($"Cornifer's map: the Knight's map clips: open {clips["open"] ?? "none"}, idle {clips["idle"] ?? "none"}, walk {clips["walk"] ?? "none"}, away {clips["away"] ?? "none"}");
             return found;
         }
 
@@ -229,7 +229,7 @@ namespace DeityRun.Hub
             if (gm == null || gm.sceneName != scene || !RandoDataLoader.Load().GatesByScene.ContainsKey(scene)) yield break;
             float w = gm.sceneWidth, h = gm.sceneHeight;
             if (w < 1f || h < 1f) yield break;
-            var spots = DeityRunMod.GS.GateSpots;
+            var spots = BorrowedLightMod.GS.GateSpots;
             int added = 0;
             foreach (TransitionPoint tp in FindObjectsOfType<TransitionPoint>())
             {
@@ -240,7 +240,7 @@ namespace DeityRun.Hub
                 spots[key] = new[] { Mathf.Clamp01(p.x / w), Mathf.Clamp01(p.y / h) };
                 added++;
             }
-            if (added > 0) DeityRunMod.Instance.Log($"Cornifer's map: learned where {added} gate(s) of {scene} are ({spots.Count} known)");
+            if (added > 0) BorrowedLightMod.Instance.Log($"Cornifer's map: learned where {added} gate(s) of {scene} are ({spots.Count} known)");
         }
 
         // ---------------------------------------------------------------- drawing
@@ -257,20 +257,20 @@ namespace DeityRun.Hub
 
         private bool Built()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             return board != null && builtFor == ls.LoopsCompleted + 1 && builtKey == MapLayout.Key(ls.Layout) + "|" + ls.MapTier + "|" + MapLayout.Grubs;
         }
 
         private void Build()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (MapLayout.Root() == null) return;   // the game's map isn't there yet
             try { map = new MapLayout(ls.Layout); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Cornifer's map: couldn't lay it out: {e}"); return; }
-            DeityRunMod.Instance.Log($"Cornifer's map: {map.Drawn.Count} rooms drawn; {map.Summary}");
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Cornifer's map: couldn't lay it out: {e}"); return; }
+            BorrowedLightMod.Instance.Log($"Cornifer's map: {map.Drawn.Count} rooms drawn; {map.Summary}");
 
             if (group != null) Destroy(group.gameObject);
-            GameObject canvas = Hud.Canvas("DeityRun Cornifer's Map", 60, out group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Cornifer's Map", 60, out group);
             var shade = new GameObject("Shade", typeof(RectTransform), typeof(Image));
             shade.transform.SetParent(canvas.transform, false);
             var sr = shade.GetComponent<RectTransform>();
@@ -310,7 +310,7 @@ namespace DeityRun.Hub
                 t.color = new Color(0.75f, 0.9f, 1f);
                 shownPins.Add($"{lost.Id} in {lost.Scene}");
             }
-            DeityRunMod.Instance.Log($"Cornifer's map: level {tier}; marked: {(shownPins.Count > 0 ? string.Join(", ", shownPins.ToArray()) : "nothing yet")}");
+            BorrowedLightMod.Instance.Log($"Cornifer's map: level {tier}; marked: {(shownPins.Count > 0 ? string.Join(", ", shownPins.ToArray()) : "nothing yet")}");
 
             if (map.Drawn.TryGetValue(map.GuardianScene ?? "", out MapLayout.Placed g))
             {
@@ -539,7 +539,7 @@ namespace DeityRun.Hub
                 var knights = Resources.FindObjectsOfTypeAll<Sprite>().Where(x => x != null && x.name.StartsWith("Map_Knight_Pin_Compass_"))
                     .GroupBy(x => x.name).Select(g => g.First()).OrderBy(x => x.name).ToList();
                 Compass = knights.FirstOrDefault();
-                DeityRunMod.Instance.Log(knights.Count > 0
+                BorrowedLightMod.Instance.Log(knights.Count > 0
                     ? $"Cornifer's map: the Knight's map icons: {string.Join(", ", knights.Select(x => x.name).ToArray())}; using {Compass.name}"
                     : "Cornifer's map: no Map_Knight_Pin_Compass_ icon loaded; the Knight is a plain mark");
             }
@@ -593,7 +593,7 @@ namespace DeityRun.Hub
             foreach (var pin in pins)
                 p.Pins.Add(new Part { Kind = pin.kind, Sprite = pin.s, At = new Rect(pin.r.min - all.min, pin.r.size), Color = pin.c });
             if (found.Count > 1 && partsLogged.Add(scene))
-                DeityRunMod.Instance.Log($"Cornifer's map: {scene} is drawn in {found.Count} pieces: {string.Join(", ", found.Select(f => f.s.name).ToArray())}");
+                BorrowedLightMod.Instance.Log($"Cornifer's map: {scene} is drawn in {found.Count} pieces: {string.Join(", ", found.Select(f => f.s.name).ToArray())}");
             return p;
         }
 
@@ -611,7 +611,7 @@ namespace DeityRun.Hub
             if (n.Contains("grub")) return "grub";
             // Any other pin's name, once, to find the grubs' if they're named otherwise.
             if (n.StartsWith("pin") && otherPins.Add(n))
-                DeityRunMod.Instance.Log($"Cornifer's map: another pin on the game map: {name}");
+                BorrowedLightMod.Instance.Log($"Cornifer's map: another pin on the game map: {name}");
             return null;
         }
 
@@ -644,7 +644,7 @@ namespace DeityRun.Hub
 
             // Seen in play: its place in the room, as a share of the room's size.
             Vector2? seen = null;
-            if (DeityRunMod.GS.GateSpots.TryGetValue(gateName, out float[] s) && s != null && s.Length == 2)
+            if (BorrowedLightMod.GS.GateSpots.TryGetValue(gateName, out float[] s) && s != null && s.Length == 2)
                 seen = new Vector2(r.xMin + s[0] * r.width, r.yMin + s[1] * r.height);
 
             Rect? n = p.Real != null && g.VanillaTarget != null ? PicOf(SceneOf(g.VanillaTarget)).Real : null;

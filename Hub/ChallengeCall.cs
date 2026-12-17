@@ -1,11 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Challenges;
-using DeityRun.Generation;
+using BorrowedLight.Challenges;
+using BorrowedLight.Generation;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// The challenges' call (0.9.203). Once the Knight has every ability a challenge course needs,
@@ -31,7 +31,7 @@ namespace DeityRun.Hub
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Challenge Call");
+            var go = new GameObject("BorrowedLight Challenge Call");
             DontDestroyOnLoad(go);
             go.AddComponent<ChallengeCall>();
         }
@@ -39,9 +39,9 @@ namespace DeityRun.Hub
         /// <summary>The sides whose courses just opened: every ability in hand, not yet called, favor not yet earned.</summary>
         private static List<ChallengeCourse> Due()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             var due = new List<ChallengeCourse>();
-            if (ls == null || !ls.IsDeityRun || ls.LoopActive) return due;
+            if (ls == null || !ls.IsBorrowedLight || ls.LoopActive) return due;
             Dictionary<string, int> have;
             try { have = Abilities.Current(); } catch { return due; }
             foreach (ChallengeCourse c in ChallengeCourses.All)
@@ -64,13 +64,13 @@ namespace DeityRun.Hub
                 && !Run.LoopReportScreen.Showing && !Run.FinaleCard.Showing;
             if (!free) { settled = 0f; return; }
             settled += Time.deltaTime;
-            if (settled < Mathf.Max(0.2f, DeityRunMod.GS.ChallengeCallSettle)) return;
+            if (settled < Mathf.Max(0.2f, BorrowedLightMod.GS.ChallengeCallSettle)) return;
             settled = 0f;
             List<ChallengeCourse> due = Due();
             if (Replay)
             {
                 Replay = false;
-                DeityRunMod.Instance.Log($"Challenge call (dev replay): {(due.Count == 0 ? "no course has its abilities in hand" : string.Join(", ", due.Select(c => c.Side)))}");
+                BorrowedLightMod.Instance.Log($"Challenge call (dev replay): {(due.Count == 0 ? "no course has its abilities in hand" : string.Join(", ", due.Select(c => c.Side)))}");
             }
             if (due.Count > 0) StartCoroutine(Call(hero, due));
         }
@@ -78,7 +78,7 @@ namespace DeityRun.Hub
         private IEnumerator Call(HeroController hero, List<ChallengeCourse> courses)
         {
             calling = true;
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             foreach (ChallengeCourse c in courses) ls.ChallengesCalled.Add(c.Side);   // marked first: a quit mid-call doesn't call again
             tk2dSpriteAnimator anim = hero.GetComponent<tk2dSpriteAnimator>();
             try
@@ -88,7 +88,7 @@ namespace DeityRun.Hub
                 Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
                 if (rb != null) rb.velocity = Vector2.zero;
             }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Challenge call: couldn't stop the Knight ({e.Message})"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Challenge call: couldn't stop the Knight ({e.Message})"); }
 
             foreach (ChallengeCourse c in courses)
             {
@@ -99,10 +99,10 @@ namespace DeityRun.Hub
                 string look = LookClip(anim);
                 if (look != null) anim.Play(look);
                 AudioClip sound = Sound();
-                if (sound != null) Sfx.Play(sound, Mathf.Clamp01(DeityRunMod.GS.ChallengeCallVolume));
-                DeityRunMod.Instance.Log($"Challenge call: the {c.Side.ToLower()} course is open (needs {string.Join(", ", c.Needs)}); the Knight looks up {c.Side.ToLower()}" +
-                    $" (clip {look ?? "none found"}; sound {(sound != null ? sound.name : $"none (\"{DeityRunMod.GS.ChallengeCallSound}\" not loaded)")})");
-                yield return new WaitForSeconds(Mathf.Max(0.5f, DeityRunMod.GS.ChallengeCallHold));
+                if (sound != null) Sfx.Play(sound, Mathf.Clamp01(BorrowedLightMod.GS.ChallengeCallVolume));
+                BorrowedLightMod.Instance.Log($"Challenge call: the {c.Side.ToLower()} course is open (needs {string.Join(", ", c.Needs)}); the Knight looks up {c.Side.ToLower()}" +
+                    $" (clip {look ?? "none found"}; sound {(sound != null ? sound.name : $"none (\"{BorrowedLightMod.GS.ChallengeCallSound}\" not loaded)")})");
+                yield return new WaitForSeconds(Mathf.Max(0.5f, BorrowedLightMod.GS.ChallengeCallHold));
                 if (anim != null && look != null && anim.GetClipByName(look + "End") != null)
                 {
                     anim.Play(look + "End");
@@ -117,7 +117,7 @@ namespace DeityRun.Hub
                     hero.StartAnimationControl();
                     hero.RegainControl();
                 }
-                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Challenge call: couldn't hand control back ({e.Message})"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Challenge call: couldn't hand control back ({e.Message})"); }
             }
             calling = false;
         }
@@ -132,7 +132,7 @@ namespace DeityRun.Hub
             if (!loggedClips)
             {
                 loggedClips = true;
-                DeityRunMod.Instance.Log("Challenge call: the Knight's look clips: " + string.Join(", ", names.Where(n => n.IndexOf("look", System.StringComparison.OrdinalIgnoreCase) >= 0)));
+                BorrowedLightMod.Instance.Log("Challenge call: the Knight's look clips: " + string.Join(", ", names.Where(n => n.IndexOf("look", System.StringComparison.OrdinalIgnoreCase) >= 0)));
             }
             return names.FirstOrDefault(n => n == "LookUp")
                 ?? names.FirstOrDefault(n => n.Replace(" ", "").Equals("LookUp", System.StringComparison.OrdinalIgnoreCase));
@@ -144,7 +144,7 @@ namespace DeityRun.Hub
         /// <summary>The call's sound, by name (<see cref="GlobalSettings.ChallengeCallSound"/>), from whatever is loaded.</summary>
         private static AudioClip Sound()
         {
-            string want = DeityRunMod.GS.ChallengeCallSound ?? "";
+            string want = BorrowedLightMod.GS.ChallengeCallSound ?? "";
             if (want.Length == 0) return null;
             if (sound != null && soundFor == want) return sound;
             soundFor = want;

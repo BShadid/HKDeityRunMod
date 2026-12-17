@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Deep Cut, reworked (0.9.151): the wounds are the enemy's, not the Knight's. Each nail hit that
@@ -50,7 +50,7 @@ namespace DeityRun.Blessings
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Deep Cut Wounds");
+            var go = new GameObject("BorrowedLight Deep Cut Wounds");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<DeepCutWounds>();
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) => Clear();
@@ -65,7 +65,7 @@ namespace DeityRun.Blessings
             get
             {
                 int nail = PlayerData.instance != null ? PlayerData.instance.nailDamage : 5;
-                return Mathf.Max(1, Mathf.FloorToInt(nail * Mathf.Max(0f, DeityRunMod.GS.BladeWoundMaxShare) + 0.0001f));
+                return Mathf.Max(1, Mathf.FloorToInt(nail * Mathf.Max(0f, BorrowedLightMod.GS.BladeWoundMaxShare) + 0.0001f));
             }
         }
 
@@ -74,7 +74,7 @@ namespace DeityRun.Blessings
         /// moment a hit lands, after the meter has drained since the last; at 100 exactly the full bonus
         /// would never be there when it counted. With this, a meter topped up by every hit stays full.
         /// </summary>
-        private static float Full => Mathf.Clamp(100f - DeityRunMod.GS.BladeWoundPerHit, 10f, 100f);
+        private static float Full => Mathf.Clamp(100f - BorrowedLightMod.GS.BladeWoundPerHit, 10f, 100f);
 
         private static int Steps(float blood) => Mathf.Clamp(Mathf.FloorToInt(blood / Full * Max + 0.0001f), 0, Max);
 
@@ -85,7 +85,7 @@ namespace DeityRun.Blessings
         /// holds most of it.
         /// </summary>
         private static float DrainAt(float blood) =>
-            Mathf.Max(0f, DeityRunMod.GS.BladeWoundDrain) + Mathf.Max(0f, DeityRunMod.GS.BladeWoundDrainDeep) * Mathf.Clamp01(blood / 100f);
+            Mathf.Max(0f, BorrowedLightMod.GS.BladeWoundDrain) + Mathf.Max(0f, BorrowedLightMod.GS.BladeWoundDrainDeep) * Mathf.Clamp01(blood / 100f);
 
         /// <summary>The bonus the nail does to this foe now.</summary>
         // The deeper cut's sound (0.9.157): the game's enemy_damage, played again under its own hit,
@@ -103,19 +103,19 @@ namespace DeityRun.Blessings
             if (clip == null) return;
             lastThud = Time.time;
             float f = Mathf.Clamp01((float)woundDamage / Max);
-            Sfx.PlayPitched(clip, Mathf.Lerp(0.55f, 1f, f) * Mathf.Max(0f, DeityRunMod.GS.BladeWoundSoundVolume), Mathf.Lerp(0.85f, 0.55f, f));
+            Sfx.PlayPitched(clip, Mathf.Lerp(0.55f, 1f, f) * Mathf.Max(0f, BorrowedLightMod.GS.BladeWoundSoundVolume), Mathf.Lerp(0.85f, 0.55f, f));
         }
 
         private static AudioClip ThudClip()
         {
-            string named = DeityRunMod.GS.BladeWoundSound;
+            string named = BorrowedLightMod.GS.BladeWoundSound;
             if (string.IsNullOrEmpty(named)) named = "enemy_damage";
             if (thud != null && thud.name == named) return thud;
             string room = GameManager.instance != null ? GameManager.instance.sceneName : "";
             if (thudMissingIn == room) return null;
             thud = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == named);
-            if (thud == null) { thudMissingIn = room; DeityRunMod.Instance.LogWarn($"Deep Cut: the sound {named} isn't loaded in {room}"); }
-            else DeityRunMod.Instance.Log($"Deep Cut: the deeper cuts sound as {named} ({thud.length:0.00}s), pitched 0.85 down to 0.55");
+            if (thud == null) { thudMissingIn = room; BorrowedLightMod.Instance.LogWarn($"Deep Cut: the sound {named} isn't loaded in {room}"); }
+            else BorrowedLightMod.Instance.Log($"Deep Cut: the deeper cuts sound as {named} ({thud.length:0.00}s), pitched 0.85 down to 0.55");
             return thud;
         }
 
@@ -135,7 +135,7 @@ namespace DeityRun.Blessings
             int before = Steps(w.Blood);
             w.Blood = Mathf.Min(100f, w.Blood + blood);
             if (Steps(w.Blood) == Max && before < Max)
-                DeityRunMod.Instance.Log($"Deep Cut: {foe.name} is cut to the bone (+{Max} nail damage on it)");
+                BorrowedLightMod.Instance.Log($"Deep Cut: {foe.name} is cut to the bone (+{Max} nail damage on it)");
         }
 
         public static void Clear()
@@ -182,7 +182,7 @@ namespace DeityRun.Blessings
             int steps = Steps(w.Blood);
             if (w.Marks == null)
             {
-                w.Marks = new GameObject($"DeityRun Wounds ({foe.name})");
+                w.Marks = new GameObject($"BorrowedLight Wounds ({foe.name})");
                 w.Shown = -1;
                 w.Strokes.Clear();
                 w.Claw = w.Glow = null;
@@ -228,7 +228,7 @@ namespace DeityRun.Blessings
             {
                 Shader sh = Shader.Find("GUI/Text Shader");
                 if (sh != null) solid = new Material(sh);
-                DeityRunMod.Instance.Log(sh != null ? "Deep Cut: the claw drawn in flat colour (GUI/Text Shader)"
+                BorrowedLightMod.Instance.Log(sh != null ? "Deep Cut: the claw drawn in flat colour (GUI/Text Shader)"
                     : "Deep Cut: no GUI/Text Shader; the claw tinted over its picture instead");
                 solidLogged = true;
             }
@@ -237,7 +237,7 @@ namespace DeityRun.Blessings
         // How tall the mark is drawn. 0.9.153 sized the picture's whole rectangle (8 tall; mostly empty
         // around the mark); from 0.9.154 the mark's own shape (the picture's outline, where the game
         // trimmed it) is BladeWoundMarkHeight tall, or the rectangle BladeWoundHeight if it isn't trimmed.
-        private static float MarkHeight => shapeTrimmed ? Mathf.Max(0.1f, DeityRunMod.GS.BladeWoundMarkHeight) : Mathf.Max(0.1f, DeityRunMod.GS.BladeWoundHeight);
+        private static float MarkHeight => shapeTrimmed ? Mathf.Max(0.1f, BorrowedLightMod.GS.BladeWoundMarkHeight) : Mathf.Max(0.1f, BorrowedLightMod.GS.BladeWoundHeight);
         private static Bounds? shape;
         private static bool shapeTrimmed;
 
@@ -255,7 +255,7 @@ namespace DeityRun.Blessings
             }
             shapeTrimmed = b.size.y < sprite.bounds.size.y * 0.9f;
             shape = b;
-            DeityRunMod.Instance.Log($"Deep Cut: the claw's drawn part is {b.size.x:0.00}x{b.size.y:0.00} of its {sprite.bounds.size.x:0.00}x{sprite.bounds.size.y:0.00} picture " +
+            BorrowedLightMod.Instance.Log($"Deep Cut: the claw's drawn part is {b.size.x:0.00}x{b.size.y:0.00} of its {sprite.bounds.size.x:0.00}x{sprite.bounds.size.y:0.00} picture " +
                 $"({v?.Length ?? 0} outline points{(shapeTrimmed ? "" : "; not trimmed, sized by the whole picture")}); drawn {MarkHeight:0.##} tall");
             return b;
         }
@@ -286,7 +286,7 @@ namespace DeityRun.Blessings
             // A throb, not a sway (0.9.156: the old pulse was 0.4 to 1.4 a second and a few percent wide,
             // too faint to see in a fight): a sharp beat 1.5 to 4 times a second, the mark swelling up to
             // a third larger and flaring hot at each beat, the glow flaring with it.
-            float pulse = Mathf.Max(0f, DeityRunMod.GS.BladeWoundPulse);
+            float pulse = Mathf.Max(0f, BorrowedLightMod.GS.BladeWoundPulse);
             float hz = Mathf.Lerp(1.5f, 4f, f);
             float beat = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.time * hz * 2f * Mathf.PI + w.Phase), 3f) * pulse;
             float size = Mathf.Lerp(0.85f, 1.35f, f) * (1f + Mathf.Lerp(0.12f, 0.32f, f) * beat);
@@ -329,7 +329,7 @@ namespace DeityRun.Blessings
         private static Sprite ClawSprite()
         {
             if (claw != null) return claw;
-            string named = DeityRunMod.GS.BladeWoundSprite;
+            string named = BorrowedLightMod.GS.BladeWoundSprite;
             if (string.IsNullOrEmpty(named)) named = DefaultClaw;
             if (named == "tally") return null;
             string room = GameManager.instance != null ? GameManager.instance.sceneName : "";
@@ -338,10 +338,10 @@ namespace DeityRun.Blessings
             if (claw == null)
             {
                 clawMissingIn = room;
-                if (!clawLogged) DeityRunMod.Instance.LogWarn($"Deep Cut: {named} isn't loaded in {room}; tally scratches until it is");
+                if (!clawLogged) BorrowedLightMod.Instance.LogWarn($"Deep Cut: {named} isn't loaded in {room}; tally scratches until it is");
                 clawLogged = true;
             }
-            else DeityRunMod.Instance.Log($"Deep Cut: wounds drawn as {named} (found in {room}): rect {claw.rect.width:0}x{claw.rect.height:0} px, " +
+            else BorrowedLightMod.Instance.Log($"Deep Cut: wounds drawn as {named} (found in {room}): rect {claw.rect.width:0}x{claw.rect.height:0} px, " +
                 $"{claw.pixelsPerUnit:0.#} px a unit, bounds {claw.bounds.size.x:0.00}x{claw.bounds.size.y:0.00}, pivot ({claw.pivot.x:0}, {claw.pivot.y:0})");
             return claw;
         }
@@ -397,11 +397,11 @@ namespace DeityRun.Blessings
         private static Sprite StrokeSprite()
         {
             if (stroke != null) return stroke;
-            string named = DeityRunMod.GS.BladeWoundSprite;
+            string named = BorrowedLightMod.GS.BladeWoundSprite;
             if (!string.IsNullOrEmpty(named) && named != "tally" && named != DefaultClaw)
             {
                 stroke = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(s => s.name == named);
-                DeityRunMod.Instance.Log(stroke != null ? $"Deep Cut: scratches drawn with {named}" : $"Deep Cut: no picture named {named}; plain strokes");
+                BorrowedLightMod.Instance.Log(stroke != null ? $"Deep Cut: scratches drawn with {named}" : $"Deep Cut: no picture named {named}; plain strokes");
             }
             if (stroke == null)
                 stroke = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, Texture2D.whiteTexture.width, Texture2D.whiteTexture.height),
@@ -412,13 +412,13 @@ namespace DeityRun.Blessings
         /// <summary>Once a session: the loaded pictures named like scratches, claws, tallies or marks.</summary>
         private static void Scout()
         {
-            if (scouted || !DeityRunMod.GS.ScoutWoundSprites) return;
+            if (scouted || !BorrowedLightMod.GS.ScoutWoundSprites) return;
             scouted = true;
             string[] words = { "scratch", "claw", "tally", "mark", "crack", "cut", "slash", "strike", "scar" };
             var names = Resources.FindObjectsOfTypeAll<Sprite>()
                 .Select(s => s.name).Where(n => words.Any(w => n.ToLowerInvariant().Contains(w)))
                 .Distinct().OrderBy(n => n).Take(80).ToList();
-            DeityRunMod.Instance.Log($"Deep Cut: pictures loaded that could be the scratches ({names.Count}; set BladeWoundSprite to one): {string.Join(", ", names.ToArray())}");
+            BorrowedLightMod.Instance.Log($"Deep Cut: pictures loaded that could be the scratches ({names.Count}; set BladeWoundSprite to one): {string.Join(", ", names.ToArray())}");
         }
     }
 }

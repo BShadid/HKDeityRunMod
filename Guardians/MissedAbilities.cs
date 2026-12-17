@@ -1,14 +1,14 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
-using DeityRun.Hub;
+using BorrowedLight.Generation;
+using BorrowedLight.Hub;
 using ItemChanger;
 using ItemChanger.Internal;
 using ItemChanger.Locations;
 using UnityEngine;
 
-namespace DeityRun.Guardians
+namespace BorrowedLight.Guardians
 {
     /// <summary>
     /// Abilities walked past in a loop (0.9.61). The loop's report names them, and they wait in
@@ -32,8 +32,8 @@ namespace DeityRun.Guardians
     /// </summary>
     internal static class MissedAbilities
     {
-        private const string SpellPlacement = "DeityRun_Missed_Vengeful_Spirit";
-        internal const string Nowhere = "DeityRun_Waiting";   // never loaded: only this class shows it
+        private const string SpellPlacement = "BorrowedLight_Missed_Vengeful_Spirit";
+        internal const string Nowhere = "BorrowedLight_Waiting";   // never loaded: only this class shows it
         private const float Clearance = 2.5f;                 // from a figure or a door
         private const float FirstStep = 3f, LastStep = 16f;   // either side of the bench
         private const float WellRight = 4f;   // right of the well, clear of the Knight coming up (where 0.9.62's fallback put it, and it looked right)
@@ -42,7 +42,7 @@ namespace DeityRun.Guardians
         public static List<string> AtLoopEnd(int loop, string abilityLocation)
         {
             var names = new List<string>();
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
 
             if (abilityLocation != null)
             {
@@ -55,20 +55,20 @@ namespace DeityRun.Guardians
                     bool sold = left.All(i => SlyShop.SellMissed(i.name, price));
                     if (!sold) Wait(abilityLocation, loop);
                     names.AddRange(left.Select(i => $"{Display(i.name)} ({price} Geo)"));
-                    DeityRunMod.Instance.Log($"Loop {loop}'s ability ({string.Join(", ", left.Select(i => i.name))}) was walked past; " +
+                    BorrowedLightMod.Instance.Log($"Loop {loop}'s ability ({string.Join(", ", left.Select(i => i.name))}) was walked past; " +
                         (sold ? $"Sly sells it for {price} Geo" : $"it waits beside Dirtmouth's bench, for {price} Geo"));
                 }
             }
 
             // Vengeful Spirit in loop 1, when it was off the way (everyone but the Sage).
-            if (loop == 1 && DeityRunMod.GS.SpellFirst && !LoopPlans.SpellRequiredInLoop1
+            if (loop == 1 && BorrowedLightMod.GS.SpellFirst && !LoopPlans.SpellRequiredInLoop1
                 && PlayerData.instance.GetInt(nameof(PlayerData.fireballLevel)) == 0
                 && SlyShop.SellMissed(ItemNames.Vengeful_Spirit, Price(loop)))
             {
                 names.Add($"Vengeful Spirit ({Price(loop)} Geo)");
-                DeityRunMod.Instance.Log($"Loop 1: the Ancestral Mound was passed by; Sly sells Vengeful Spirit for {Price(loop)} Geo");
+                BorrowedLightMod.Instance.Log($"Loop 1: the Ancestral Mound was passed by; Sly sells Vengeful Spirit for {Price(loop)} Geo");
             }
-            else if (loop == 1 && DeityRunMod.GS.SpellFirst && !LoopPlans.SpellRequiredInLoop1
+            else if (loop == 1 && BorrowedLightMod.GS.SpellFirst && !LoopPlans.SpellRequiredInLoop1
                 && PlayerData.instance.GetInt(nameof(PlayerData.fireballLevel)) == 0)
             {
                 if (Find(SpellPlacement) == null)
@@ -88,7 +88,7 @@ namespace DeityRun.Guardians
                 }
                 int price = Wait(SpellPlacement, loop);
                 names.Add($"Vengeful Spirit ({price} Geo)");
-                DeityRunMod.Instance.Log($"Loop 1: the Ancestral Mound was passed by; Vengeful Spirit waits beside Dirtmouth's bench, for {price} Geo");
+                BorrowedLightMod.Instance.Log($"Loop 1: the Ancestral Mound was passed by; Vengeful Spirit waits beside Dirtmouth's bench, for {price} Geo");
             }
             return names;
         }
@@ -96,14 +96,14 @@ namespace DeityRun.Guardians
         /// <summary>A guardian reward not taken in the arena: it waits right of the well.</summary>
         public static void WaitForGuardian(string placement)
         {
-            List<string> list = DeityRunMod.LS.WaitingGuardianRewards;
+            List<string> list = BorrowedLightMod.LS.WaitingGuardianRewards;
             if (!list.Contains(placement)) list.Add(placement);
         }
 
         /// <summary>In Dirtmouth: put out whatever is waiting.</summary>
         public static void OnTown()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null || ls.WaitingAbilities.Count == 0 && ls.WaitingGuardianRewards.Count == 0) return;
             GameManager.instance.StartCoroutine(PutOut());
         }
@@ -114,7 +114,7 @@ namespace DeityRun.Guardians
             yield return new WaitForSeconds(0.6f);
             if (GameManager.instance.sceneName != LoopChain.HubScene) yield break;
 
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             var taken = new List<float>();   // spots already used this visit
             PutOut(ls.WaitingAbilities, "beside the bench", BenchSpots, taken, priced: true);
             PutOut(ls.WaitingGuardianRewards, "right of the well", WellSpots, taken, priced: false);
@@ -138,11 +138,11 @@ namespace DeityRun.Guardians
                 // A walked-past ability is bought back: the pickup asks for its Geo (0.9.92).
                 Cost cost = null;
                 int price = 0;
-                if (priced && DeityRunMod.LS.WaitingPrices.TryGetValue(waiting[i].Placement.Name, out price) && price > 0)
+                if (priced && BorrowedLightMod.LS.WaitingPrices.TryGetValue(waiting[i].Placement.Name, out price) && price > 0)
                     cost = new GeoCost(price);
                 GuardianRewards.Place(waiting[i].Placement, waiting[i].Items, spots[i], cost);
                 taken.Add(spots[i].x);
-                DeityRunMod.Instance.Log($"Waiting in Dirtmouth, {where}: {string.Join(", ", waiting[i].Items.Select(it => it.name))} at ({spots[i].x:0.0}, {spots[i].y:0.0})" +
+                BorrowedLightMod.Instance.Log($"Waiting in Dirtmouth, {where}: {string.Join(", ", waiting[i].Items.Select(it => it.name))} at ({spots[i].x:0.0}, {spots[i].y:0.0})" +
                     (cost != null ? $", for {price} Geo" : ""));
             }
         }
@@ -153,7 +153,7 @@ namespace DeityRun.Guardians
             GameObject bench = GameObject.Find("RestBench");
             if (bench == null)
             {
-                DeityRunMod.Instance.LogWarn("Waiting in Dirtmouth: no bench found; right of the well instead");
+                BorrowedLightMod.Instance.LogWarn("Waiting in Dirtmouth: no bench found; right of the well instead");
                 return WellSpots(count, taken);
             }
             Vector3 b = bench.transform.position;
@@ -185,7 +185,7 @@ namespace DeityRun.Guardians
                 return spots;
             }
 
-            DeityRunMod.Instance.LogWarn($"Waiting in Dirtmouth: no {LoopChain.HubReturnGate} (the well) found; beside the Knight instead");
+            BorrowedLightMod.Instance.LogWarn($"Waiting in Dirtmouth: no {LoopChain.HubReturnGate} (the well) found; beside the Knight instead");
             Vector3 hero = HeroController.instance != null ? HeroController.instance.transform.position : Vector3.zero;
             var result = new List<Vector3>();
             for (int i = 0; i < count; i++) result.Add(hero + new Vector3(3f + 1.5f * i, 0.5f, 0f));
@@ -223,19 +223,19 @@ namespace DeityRun.Guardians
             }
             while (result.Count < count)
             {
-                DeityRunMod.Instance.LogWarn($"Waiting in Dirtmouth: no clear spot near x {originX:0.0}; just right of it");
+                BorrowedLightMod.Instance.LogWarn($"Waiting in Dirtmouth: no clear spot near x {originX:0.0}; just right of it");
                 result.Add(new Vector3(originX + first + 1.5f * result.Count, streetY + 1f, 0f));
             }
             return result;
         }
 
         /// <summary>A walked-past ability's price: MissedAbilityPrice plus MissedAbilityPerLoop for each loop.</summary>
-        private static int Price(int loop) => DeityRunMod.GS.MissedAbilityPrice + DeityRunMod.GS.MissedAbilityPerLoop * loop;
+        private static int Price(int loop) => BorrowedLightMod.GS.MissedAbilityPrice + BorrowedLightMod.GS.MissedAbilityPerLoop * loop;
 
         /// <summary>A walked-past ability joins the waiting list, priced by the loop it was missed in. Its price.</summary>
         private static int Wait(string placement, int loop)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (!ls.WaitingAbilities.Contains(placement)) ls.WaitingAbilities.Add(placement);
             if (!ls.WaitingPrices.TryGetValue(placement, out int price))
             {

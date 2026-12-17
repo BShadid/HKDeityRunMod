@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Rewards;
+using BorrowedLight.Rewards;
 using ItemChanger;
 using ItemChanger.Locations;
 using ItemChanger.Placements;
 
-namespace DeityRun.Generation
+namespace BorrowedLight.Generation
 {
     /// <summary>
     /// Puts a loop's ability and rewards into the world with ItemChanger:
@@ -52,11 +52,11 @@ namespace DeityRun.Generation
 
         public static void Place(LoopLayout layout, int loop, int runSeed)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls.LocationsByLoop.ContainsKey(loop))
             {
                 // Replaying an abandoned loop: its items are already in the world (or taken).
-                DeityRunMod.Instance.Log($"Loop {loop}'s items were already placed");
+                BorrowedLightMod.Instance.Log($"Loop {loop}'s items were already placed");
                 return;
             }
 
@@ -75,7 +75,7 @@ namespace DeityRun.Generation
                 if (charms.Count > 0)
                 {
                     Add(placements, spots, layout.ShrineLocation, CacheItem.Make($"L{loop}S", "Charm Shrine", charms, Blessings.BlessingRules.OfferPicks));
-                    DeityRunMod.Instance.Log($"  Charm shrine in room {layout.ShrineRoom} at {layout.ShrineLocation}: {string.Join(", ", charms)}");
+                    BorrowedLightMod.Instance.Log($"  Charm shrine in room {layout.ShrineRoom} at {layout.ShrineLocation}: {string.Join(", ", charms)}");
                 }
             }
 
@@ -86,7 +86,7 @@ namespace DeityRun.Generation
                 List<string> charms = CharmPool.Draw(loop, true, Blessings.BlessingRules.OfferCount(GuardianOptions), rng, offered);
                 offered.UnionWith(charms);
                 ls.GuardianOfferByLoop[loop] = charms;
-                DeityRunMod.Instance.Log($"  Guardian's offer: {string.Join(", ", charms)}");
+                BorrowedLightMod.Instance.Log($"  Guardian's offer: {string.Join(", ", charms)}");
             }
 
             for (int i = 0; i < layout.Branches.Count; i++)
@@ -108,7 +108,7 @@ namespace DeityRun.Generation
                         // that can't take a cost gives the tablet without asking.
                         if (tablet is ISingleCostPlacement priced) priced.Cost = new ChoiceCost { text = Run.Tithes.TrialPrompt(tithe) };
                         ls.TabletByLoop[loop] = tithe;
-                        DeityRunMod.Instance.Log($"  A tithe's tablet in room {layout.TabletRoom} at {layout.TabletLocation}: {Run.Tithes.Get(tithe)?.Name}" +
+                        BorrowedLightMod.Instance.Log($"  A tithe's tablet in room {layout.TabletRoom} at {layout.TabletLocation}: {Run.Tithes.Get(tithe)?.Name}" +
                             (tablet is ISingleCostPlacement ? "" : " (no prompt: the spot takes no cost)"));
                     }
                 }
@@ -132,7 +132,7 @@ namespace DeityRun.Generation
         /// </summary>
         public static void ExpireLeftovers(int throughLoop)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             var placements = ItemChanger.Internal.Ref.Settings.GetPlacements();
             var expired = new List<string>();
             var spent = new List<string>();
@@ -157,8 +157,8 @@ namespace DeityRun.Generation
                 }
             }
             ls.SpotsSettledThrough = Math.Max(ls.SpotsSettledThrough, throughLoop);
-            if (spent.Count > 0) DeityRunMod.Instance.Log($"Spots spent for the rest of the run: {string.Join(", ", spent)}");
-            if (expired.Count > 0) DeityRunMod.Instance.Log($"Loot left behind is gone, and its spot is free again: {string.Join(", ", expired)}");
+            if (spent.Count > 0) BorrowedLightMod.Instance.Log($"Spots spent for the rest of the run: {string.Join(", ", spent)}");
+            if (expired.Count > 0) BorrowedLightMod.Instance.Log($"Loot left behind is gone, and its spot is free again: {string.Join(", ", expired)}");
         }
 
         /// <summary>
@@ -167,7 +167,7 @@ namespace DeityRun.Generation
         /// </summary>
         public static HashSet<string> Unavailable(int loop)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             var off = new HashSet<string>(ls.SpentSpots);
             foreach (var kv in ls.LocationsByLoop)
                 if (kv.Key != loop && kv.Key > ls.SpotsSettledThrough) off.UnionWith(kv.Value);
@@ -179,7 +179,7 @@ namespace DeityRun.Generation
             AbstractLocation location = Finder.GetLocation(locationName);
             if (location == null || item == null)
             {
-                DeityRunMod.Instance.LogError($"Can't place {item?.name ?? "item"} at {locationName}");
+                BorrowedLightMod.Instance.LogError($"Can't place {item?.name ?? "item"} at {locationName}");
                 return;
             }
             AbstractPlacement p = location.Wrap();

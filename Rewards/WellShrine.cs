@@ -5,7 +5,7 @@ using ItemChanger.Internal;
 using ItemChanger.UIDefs;
 using UnityEngine;
 
-namespace DeityRun.Rewards
+namespace BorrowedLight.Rewards
 {
     /// <summary>
     /// The well's own charm shrine (0.9.202): the Hallownest Seal's spot in Crossroads_01, the room
@@ -32,19 +32,19 @@ namespace DeityRun.Rewards
             AbstractLocation loc = Finder.GetLocation(Location);
             if (loc == null)
             {
-                DeityRunMod.Instance.LogWarn($"Well shrine: ItemChanger has no location {Location}");
+                BorrowedLightMod.Instance.LogWarn($"Well shrine: ItemChanger has no location {Location}");
                 return;
             }
             AbstractPlacement p = loc.Wrap();
             p.Add(WellShrineItem.Make());
             ItemChangerMod.AddPlacements(new[] { p }, PlacementConflictResolution.Replace);
-            DeityRunMod.Instance.Log($"Well shrine: a charm shrine at {Location}, for any descent");
+            BorrowedLightMod.Instance.Log($"Well shrine: a charm shrine at {Location}, for any descent");
         }
 
         /// <summary>The loop whose tiers it would draw from now: the descent under way, else the next.</summary>
         public static int LoopNow()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             return ls == null ? 1 : Mathf.Max(1, ls.LoopsCompleted + 1);
         }
     }
@@ -54,7 +54,7 @@ namespace DeityRun.Rewards
     {
         public static WellShrineItem Make()
         {
-            var item = new WellShrineItem { name = "DeityRun_Cache_" + WellShrine.CacheId, cacheId = WellShrine.CacheId, options = new List<string>(), picks = 1 };
+            var item = new WellShrineItem { name = "BorrowedLight_Cache_" + WellShrine.CacheId, cacheId = WellShrine.CacheId, options = new List<string>(), picks = 1 };
             ISprite sprite = (Finder.GetItem("Wayward_Compass")?.UIDef as MsgUIDef)?.sprite ?? new ItemChangerSprite("ShopIcons.Geo");
             item.UIDef = new MsgUIDef
             {
@@ -67,7 +67,7 @@ namespace DeityRun.Rewards
 
         public override void GiveImmediate(GiveInfo info)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             int loop = WellShrine.LoopNow();
             var exclude = new HashSet<string>();
             if (ls != null && ls.GuardianOfferByLoop.TryGetValue(loop, out List<string> g)) exclude.UnionWith(g);
@@ -80,7 +80,7 @@ namespace DeityRun.Rewards
             var rng = new System.Random(unchecked((ls?.RunSeed ?? 0) * 53 + loop * 7907));
             picks = Mathf.Max(1, Blessings.BlessingRules.OfferPicks);
             options = CharmPool.Draw(loop, false, Blessings.BlessingRules.OfferCount(Generation.LoopPlacements.ShrineOptions), rng, exclude);
-            DeityRunMod.Instance.Log($"Well shrine opened in loop {loop}: {(options.Count == 0 ? "no charm left to offer" : string.Join(", ", options))}");
+            BorrowedLightMod.Instance.Log($"Well shrine opened in loop {loop}: {(options.Count == 0 ? "no charm left to offer" : string.Join(", ", options))}");
             if (options.Count == 0)
             {
                 HeroController.instance?.AddGeo(BaseGameReplacements.GeoPerPickup);

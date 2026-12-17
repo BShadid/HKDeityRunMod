@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Logic;
+using BorrowedLight.Logic;
 
-namespace DeityRun.Generation
+namespace BorrowedLight.Generation
 {
     /// <summary>One connection in a loop: leaving by Exit arrives at Entry (and back). "Scene[gate]" names.</summary>
     public sealed class ChainLink

@@ -1,11 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
+using BorrowedLight.Generation;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Guardians
+namespace BorrowedLight.Guardians
 {
     /// <summary>
     /// Watches the guardian's arena for the guardian falling, then opens the way home (for a dead
@@ -43,7 +43,7 @@ namespace DeityRun.Guardians
         /// </summary>
         public static bool IsFinalBlow(HealthManager h)
         {
-            if (h == null || current == null || DeityRunMod.LS == null || DeityRunMod.LS.GuardianDefeated) return false;
+            if (h == null || current == null || BorrowedLightMod.LS == null || BorrowedLightMod.LS.GuardianDefeated) return false;
             if (current.FinalBodies.Length > 0) return LastStanding(h);
             if (!current.BossObjects.Any(b => h.name.StartsWith(b))) return false;
             // 0.9.188: the body may live in the room's boss scene (Flukemarm in Waterways_12_boss), which
@@ -68,7 +68,7 @@ namespace DeityRun.Guardians
                 .Where(o => o != h && o.gameObject.activeInHierarchy && !o.isDead && o.hp > 0
                     && current.FinalBodies.Any(b => o.name.StartsWith(b)))
                 .Select(o => $"{o.name} ({o.hp} hp)").ToList();
-            DeityRunMod.Instance.Log($"Finisher check: {h.name} in {current.Name}'s last phase; others standing: {(standing.Count > 0 ? string.Join(", ", standing.ToArray()) : "none, so it's the final blow")}");
+            BorrowedLightMod.Instance.Log($"Finisher check: {h.name} in {current.Name}'s last phase; others standing: {(standing.Count > 0 ? string.Join(", ", standing.ToArray()) : "none, so it's the final blow")}");
             return standing.Count == 0;
         }
 
@@ -107,7 +107,7 @@ namespace DeityRun.Guardians
             foreach (string flag in GuardianPool.All.SelectMany(g => g.Flags).Distinct())
             {
                 if (typeof(PlayerData).GetField(flag) != null) knownFlags.Add(flag);
-                else DeityRunMod.Instance.LogWarn($"Guardian flag {flag} isn't a PlayerData field; relying on the boss's death instead");
+                else BorrowedLightMod.Instance.LogWarn($"Guardian flag {flag} isn't a PlayerData field; relying on the boss's death instead");
             }
         }
 
@@ -123,9 +123,9 @@ namespace DeityRun.Guardians
             wallsSeen = false;
             wallsDownFor = 0f;
             noneStandingFor = 0f;
-            if (!DeityRunMod.LoopIsRunning() || scene != LoopChain.GuardianScene) return;
+            if (!BorrowedLightMod.LoopIsRunning() || scene != LoopChain.GuardianScene) return;
 
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             current = GuardianPool.Get(ls.Layout?.GuardianId) ?? GuardianPool.Get("False_Knight");
             arenaScene = scene;
             dream = ls.Layout != null && ls.Layout.Dream;
@@ -150,7 +150,7 @@ namespace DeityRun.Guardians
             foreach (string flag in current.Flags)
                 if (knownFlags.Contains(flag) && !PlayerData.instance.GetBool(flag)) watchedFlags.Add(flag);
 
-            DeityRunMod.Instance.Log($"Entered the arena of {current.Name} (loop {loop}); " +
+            BorrowedLightMod.Instance.Log($"Entered the arena of {current.Name} (loop {loop}); " +
                 $"way home: {(LoopChain.GuardianIsArena ? "back the way you came, once it falls" : $"{LoopChain.GuardianExit}, past it")}");
             Blessings.ShadeAlly.OnArena();
             Blessings.BladeFeats.OnArenaEntered();
@@ -158,7 +158,7 @@ namespace DeityRun.Guardians
 
         private static void Poll()
         {
-            if (current == null || DeityRunMod.LS.GuardianDefeated || Time.time < nextPoll) return;
+            if (current == null || BorrowedLightMod.LS.GuardianDefeated || Time.time < nextPoll) return;
             nextPoll = Time.time + PollSeconds;
 
             foreach (string flag in watchedFlags)
@@ -185,7 +185,7 @@ namespace DeityRun.Guardians
                 if (standing > 0 && bossDeaths >= current.BossCount - 1 && Time.time >= nextStandingLog)
                 {
                     nextStandingLog = Time.time + 10f;
-                    DeityRunMod.Instance.Log($"  Still standing in {current.Name}'s arena: " + string.Join(", ", Object.FindObjectsOfType<HealthManager>()
+                    BorrowedLightMod.Instance.Log($"  Still standing in {current.Name}'s arena: " + string.Join(", ", Object.FindObjectsOfType<HealthManager>()
                         .Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy && InArena(h.gameObject, arenaScene)
                                     && current.BossObjects.Any(b => h.name.StartsWith(b)))
                         .Select(h => $"{h.name} ({h.hp} hp, at {h.transform.position.x:0}, {h.transform.position.y:0})")));
@@ -204,7 +204,7 @@ namespace DeityRun.Guardians
                 if (up && !wallsSeen)
                 {
                     wallsSeen = true;
-                    DeityRunMod.Instance.Log($"{current.Name}'s battle has begun (the arena's walls are up)");
+                    BorrowedLightMod.Instance.Log($"{current.Name}'s battle has begun (the arena's walls are up)");
                 }
                 wallsDownFor = wallsSeen && !up ? wallsDownFor + PollSeconds : 0f;
                 if (wallsDownFor >= 2f) Defeated("the arena's walls came down");
@@ -218,12 +218,12 @@ namespace DeityRun.Guardians
 
             if (current == null || !InArena(self.gameObject, arenaScene)) return;
             string name = self.gameObject.name;
-            DeityRunMod.Instance.Log($"  {name} died in {current.Name}'s arena ({self.gameObject.scene.name})");
-            if (DeityRunMod.LS.GuardianDefeated || !current.BossObjects.Any(b => name.StartsWith(b))) return;
+            BorrowedLightMod.Instance.Log($"  {name} died in {current.Name}'s arena ({self.gameObject.scene.name})");
+            if (BorrowedLightMod.LS.GuardianDefeated || !current.BossObjects.Any(b => name.StartsWith(b))) return;
             bossDeaths++;
             if (bossDeaths >= Mathf.Max(1, current.BossCount))
                 Defeated(current.BossCount > 1 ? $"{name} died, the last of {current.BossCount}" : $"{name} died");
-            else DeityRunMod.Instance.Log($"  {bossDeaths} of {current.BossCount} down");
+            else BorrowedLightMod.Instance.Log($"  {bossDeaths} of {current.BossCount} down");
         }
 
         /// <summary>
@@ -235,8 +235,8 @@ namespace DeityRun.Guardians
             current = boss;
             arenaScene = scene;
             finale = true;
-            DeityRunMod.LS.GuardianDefeated = false;
-            DeityRunMod.Instance.Log($"Entered the finale's arena: {boss.Name} in {scene}");
+            BorrowedLightMod.LS.GuardianDefeated = false;
+            BorrowedLightMod.Instance.Log($"Entered the finale's arena: {boss.Name} in {scene}");
             Blessings.ShadeAlly.OnArena();
             Blessings.BladeFeats.OnArenaEntered();
         }
@@ -244,16 +244,16 @@ namespace DeityRun.Guardians
         /// <summary>A Godhome arena's own word that its bosses are dead (BossSceneController.OnBossesDead).</summary>
         public static void ArenaSaysDead()
         {
-            if (current == null || DeityRunMod.LS.GuardianDefeated) return;
+            if (current == null || BorrowedLightMod.LS.GuardianDefeated) return;
             Defeated("the arena says its bosses are dead");
         }
 
         /// <summary>Dev mode: the guardian counts as fallen, if the Knight is in its arena and it hasn't.</summary>
         public static void EndByHand()
         {
-            if (current == null || DeityRunMod.LS.GuardianDefeated)
+            if (current == null || BorrowedLightMod.LS.GuardianDefeated)
             {
-                DeityRunMod.Instance.LogWarn(current == null ? "Dev: not in a guardian's arena" : "Dev: the guardian has already fallen");
+                BorrowedLightMod.Instance.LogWarn(current == null ? "Dev: not in a guardian's arena" : "Dev: the guardian has already fallen");
                 return;
             }
             Defeated("ended by hand (dev mode)");
@@ -261,18 +261,18 @@ namespace DeityRun.Guardians
 
         private static void Defeated(string how)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             ls.GuardianDefeated = true;
             int loop = ls.LoopsCompleted + 1;
-            DeityRunMod.Instance.Log($"{current.Name} has fallen ({how})");
+            BorrowedLightMod.Instance.Log($"{current.Name} has fallen ({how})");
             if (how != "already beaten earlier")
             {
                 try { Blessings.BladeFeats.OnGuardianDefeated(current.Name); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Blade feats: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Blade feats: {e.Message}"); }
             }
             // Brittle's charm is whole again, the build put back as it was (0.9.83).
             try { Run.TitheEffects.Mend(); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Tithes: Brittle: couldn't mend the charm: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Tithes: Brittle: couldn't mend the charm: {e.Message}"); }
             if (finale)
             {
                 Run.Finale.Won(how);
@@ -334,7 +334,7 @@ namespace DeityRun.Guardians
                     spawnWait += 0.25f;
                     if (GameManager.instance.sceneName != scene) yield break;
                 }
-                DeityRunMod.Instance.Log(spawnWait < 20f
+                BorrowedLightMod.Instance.Log(spawnWait < 20f
                     ? $"{guardian.Name}'s brood appeared {GateDelaySeconds + spawnWait:0.0}s after the fall"
                     : $"{guardian.Name}'s brood never appeared (20s); opening the gates anyway");
             }
@@ -352,7 +352,7 @@ namespace DeityRun.Guardians
                     quiet = 0f;
                     if (!logged)
                     {
-                        DeityRunMod.Instance.Log($"Gates in {scene} wait for the rest of the battle: {string.Join(", ", left.Select(h => h.name))}");
+                        BorrowedLightMod.Instance.Log($"Gates in {scene} wait for the rest of the battle: {string.Join(", ", left.Select(h => h.name))}");
                         logged = true;
                     }
                 }
@@ -365,7 +365,7 @@ namespace DeityRun.Guardians
             {
                 // Hornet Sentinel: she's talked to once she falls, and her walls hold the Knight in
                 // till then. Opening the gates as she fell (0.6.9) looked wrong: wait for the walls.
-                DeityRunMod.Instance.Log($"Gates in {scene} wait for the talk");
+                BorrowedLightMod.Instance.Log($"Gates in {scene} wait for the talk");
                 while (BattleWallsUp(scene))
                 {
                     yield return new WaitForSeconds(0.5f);
@@ -376,7 +376,7 @@ namespace DeityRun.Guardians
             }
             // Every battle gate listens for this event (ItemChanger opens Hornet's gates the same way).
             PlayMakerFSM.BroadcastEvent("BG OPEN");
-            DeityRunMod.Instance.Log($"Opened the battle gates in {scene}");
+            BorrowedLightMod.Instance.Log($"Opened the battle gates in {scene}");
 
             // Hornet's gates opened in 0.4.0, but something unseen still blocked the way out. Once
             // the gates have had time to open, anything solid left on a gate is switched off, and
@@ -416,12 +416,12 @@ namespace DeityRun.Guardians
                 Bounds b = c.bounds;
                 solid.Add($"{path} [layer {c.gameObject.layer}, {b.size.x:0.0}x{b.size.y:0.0} at ({b.center.x - hero.x:0.0}, {b.center.y - hero.y:0.0}) from the Knight]");
             }
-            DeityRunMod.Instance.Log(cleared.Count > 0
+            BorrowedLightMod.Instance.Log(cleared.Count > 0
                 ? $"Switched off what still blocked the way: {string.Join("; ", cleared.Distinct())}"
                 : "Nothing named gate, barrier or block was still solid");
             // Only worth the space when nothing was found to switch off.
             if (cleared.Count == 0)
-                DeityRunMod.Instance.Log($"  Solid things the Knight can touch in {scene} (besides terrain chunks), from the Knight at ({hero.x:0.0}, {hero.y:0.0}):\n    " +
+                BorrowedLightMod.Instance.Log($"  Solid things the Knight can touch in {scene} (besides terrain chunks), from the Knight at ({hero.x:0.0}, {hero.y:0.0}):\n    " +
                     string.Join("\n    ", solid.Distinct().Take(60)));
         }
     }

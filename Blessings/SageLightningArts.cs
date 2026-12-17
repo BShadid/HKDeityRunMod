@@ -4,7 +4,7 @@ using HutongGames.PlayMaker;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Sage's right favor, Stormblade: harnessing lightning. As a nail art starts, if the Knight
@@ -63,7 +63,7 @@ namespace DeityRun.Blessings
         {
             if (preloaded == null || !preloaded.TryGetValue(ZapScene, out var objects) || !objects.TryGetValue(ZapPath, out GameObject zap) || zap == null)
             {
-                DeityRunMod.Instance.LogWarn($"Sage: no Charged Lumafly preloaded from {ZapScene}/{ZapPath}; the lightning lands as drawn flashes");
+                BorrowedLightMod.Instance.LogWarn($"Sage: no Charged Lumafly preloaded from {ZapScene}/{ZapPath}; the lightning lands as drawn flashes");
                 return;
             }
             zapLibrary = zap.GetComponent<tk2dSpriteAnimator>()?.Library;
@@ -94,24 +94,24 @@ namespace DeityRun.Blessings
             foreach (var (state, clip) in byState.OrderBy(x => x.state.ToLower().Contains("zap") && !x.state.ToLower().Contains("antic") ? 0 : x.clip.name.ToLower().Contains("zap") ? 1 : 2))
                 if (!zapSounds.Contains(clip) && (state.ToLower().Contains("zap") || state.ToLower().Contains("attack") || clip.name.ToLower().Contains("zap"))) zapSounds.Add(clip);
 
-            DeityRunMod.Instance.Log($"Sage: Charged Lumafly kept: animations {(zapLibrary != null ? zapLibrary.name : "none")}, particles {(zapParticles != null ? zapParticles.name : "none")}; " +
+            BorrowedLightMod.Instance.Log($"Sage: Charged Lumafly kept: animations {(zapLibrary != null ? zapLibrary.name : "none")}, particles {(zapParticles != null ? zapParticles.name : "none")}; " +
                 $"sounds by state: {(byState.Count == 0 ? "none" : string.Join(", ", byState.Select(x => $"{x.state}: {x.clip.name}").Distinct()))}; zap sounds used: {(zapSounds.Count == 0 ? "none" : string.Join(", ", zapSounds.Select(c => c.name)))}");
         }
 
         public static bool Active =>
-            DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && BlessingRules.Current?.Id == "Sage"
-            && (DeityRunMod.LS.RightFavor || DeityRunMod.GS.TestRightFavor);
+            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Sage"
+            && (BorrowedLightMod.LS.RightFavor || BorrowedLightMod.GS.TestRightFavor);
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Lightning Arts");
+            var go = new GameObject("BorrowedLight Lightning Arts");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<SageLightningArts>();
             source = go;
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) => instance.ScoutScene(to);
             Modding.ModHooks.SlashHitHook += OnSlashHit;   // 0.9.204: static
             On.HeroController.TakeDamage += OnTakeDamageCloak;   // 0.9.210: Storm Cloak
-            var hud = new GameObject("DeityRun Storm Cloak HUD");
+            var hud = new GameObject("BorrowedLight Storm Cloak HUD");
             DontDestroyOnLoad(hud);
             hud.AddComponent<StormCloakHud>();
             On.HealthManager.Die += (orig, self, dir, type, ignoreEvasion) =>
@@ -155,21 +155,21 @@ namespace DeityRun.Blessings
             arts[Art.Cyclone] = Named("Cyclone Slash");
             arts[Art.Great] = Named("Great Slash");
             arts[Art.Dash] = Named("Dash Slash");
-            DeityRunMod.Instance.Log("Sage: nail art objects: " + string.Join(", ", arts.Select(kv => $"{kv.Key} {(kv.Value != null ? Path(kv.Value.transform) : "not found")}")));
+            BorrowedLightMod.Instance.Log("Sage: nail art objects: " + string.Join(", ", arts.Select(kv => $"{kv.Key} {(kv.Value != null ? Path(kv.Value.transform) : "not found")}")));
             if (arts.Values.Any(v => v == null))
             {
                 Transform attacks = all.FirstOrDefault(t => t.name == "Attacks");
                 if (attacks != null)
-                    DeityRunMod.Instance.Log("Sage: the Knight's attacks: " + string.Join(", ", attacks.Cast<Transform>().Select(t => t.name)));
+                    BorrowedLightMod.Instance.Log("Sage: the Knight's attacks: " + string.Join(", ", attacks.Cast<Transform>().Select(t => t.name)));
             }
 
             // The Baldur Shell's shield lives on the Knight: its animations, for the lightning.
-            if (DeityRunMod.GS.ScoutLightning)
+            if (BorrowedLightMod.GS.ScoutLightning)
                 foreach (Transform t in all)
                     if (Lightningish(t)) Scout(t.gameObject, "the Knight");
             crackLibrary = all.Where(t => t.parent != null && t.parent.name == "Blocker Shield")
                 .Select(t => t.GetComponent<tk2dSpriteAnimator>()?.Library).FirstOrDefault(l => l != null);
-            DeityRunMod.Instance.Log($"Sage: the Baldur Shell's animations for the bolts: {(crackLibrary != null ? crackLibrary.name : "not found; drawn bolts instead")}");
+            BorrowedLightMod.Instance.Log($"Sage: the Baldur Shell's animations for the bolts: {(crackLibrary != null ? crackLibrary.name : "not found; drawn bolts instead")}");
         }
 
         // ---------------------------------------------------------------- the lightning
@@ -177,10 +177,10 @@ namespace DeityRun.Blessings
         private void Discharge(Art art)
         {
             PlayerData pd = PlayerData.instance;
-            int cost = Mathf.Max(0, DeityRunMod.GS.SageArtSoul);
+            int cost = Mathf.Max(0, BorrowedLightMod.GS.SageArtSoul);
             if (pd == null || pd.GetInt(nameof(PlayerData.MPCharge)) < cost)
             {
-                DeityRunMod.Instance.Log($"Sage: {art} Slash without the soul for lightning ({pd?.GetInt(nameof(PlayerData.MPCharge)) ?? 0} of {cost})");
+                BorrowedLightMod.Instance.Log($"Sage: {art} Slash without the soul for lightning ({pd?.GetInt(nameof(PlayerData.MPCharge)) ?? 0} of {cost})");
                 return;
             }
             hero.TakeMP(cost);
@@ -200,7 +200,7 @@ namespace DeityRun.Blessings
         private static int Spell(int damage, float? boost = null)
         {
             bool shaman = PlayerData.instance != null && PlayerData.instance.GetBool("equippedCharm_19");
-            float share = Mathf.Max(0f, boost ?? DeityRunMod.GS.SageArtShamanBoost);
+            float share = Mathf.Max(0f, boost ?? BorrowedLightMod.GS.SageArtShamanBoost);
             return Mathf.Max(1, shaman ? Mathf.RoundToInt(damage * (1f + share)) : damage);
         }
 
@@ -249,7 +249,7 @@ namespace DeityRun.Blessings
             if (evasion == null)
                 evasion = typeof(HealthManager).GetField("evasionByHitRemaining", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
             if (evasion != null) { try { evasion.SetValue(h, 0f); } catch { } }
-            else if (!evasionLogged) { evasionLogged = true; DeityRunMod.Instance.LogWarn("Sage: HealthManager has no evasionByHitRemaining; a bolt right after a hit may be ignored"); }
+            else if (!evasionLogged) { evasionLogged = true; BorrowedLightMod.Instance.LogWarn("Sage: HealthManager has no evasionByHitRemaining; a bolt right after a hit may be ignored"); }
             h.Hit(new HitInstance
             {
                 Source = source,
@@ -271,7 +271,7 @@ namespace DeityRun.Blessings
         /// </summary>
         private IEnumerator Chain(Vector3 at, bool right)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             int damage = Spell(gs.SageChainDamage), max = Mathf.Max(1, gs.SageChainHits);
             List<HealthManager> foes = Foes();
             HealthManager first = foes
@@ -288,7 +288,7 @@ namespace DeityRun.Blessings
                     Strike(at, at + dir * (wall.collider != null ? wall.distance : len), flash: false);
                 }
                 PlayCrackle(at);
-                DeityRunMod.Instance.Log("Sage: Great Slash's chain: nothing in reach");
+                BorrowedLightMod.Instance.Log("Sage: Great Slash's chain: nothing in reach");
                 yield break;
             }
 
@@ -312,7 +312,7 @@ namespace DeityRun.Blessings
                 current = Foes().Where(h => !hit.Contains(h) && Reach(from, h) <= gs.SageChainHop && InSight(from, Aim(from, h)))
                     .OrderBy(h => Reach(from, h)).FirstOrDefault();
             }
-            DeityRunMod.Instance.Log($"Sage: Great Slash's chain struck {struck.Count}: {string.Join(" -> ", struck)} for {damage} each; {soul} soul back");
+            BorrowedLightMod.Instance.Log($"Sage: Great Slash's chain struck {struck.Count}: {string.Join(" -> ", struck)} for {damage} each; {soul} soul back");
         }
 
         /// <summary>
@@ -322,7 +322,7 @@ namespace DeityRun.Blessings
         /// </summary>
         private void Burst(Vector3 at, bool right)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             HealthManager target = Foes()
                 .Where(h => Reach(at, h) <= gs.SageArtDashRange && InCone(at, Aim(at, h), right, gs.SageArtDashAngle) && InSight(at, Aim(at, h)))
                 .OrderBy(h => Reach(at, h)).FirstOrDefault();
@@ -332,14 +332,14 @@ namespace DeityRun.Blessings
                 RaycastHit2D wall = Physics2D.Raycast(at, dir, gs.SageArtDashRange, 1 << 8);
                 Strike(at, at + dir * (wall.collider != null ? wall.distance : gs.SageArtDashRange), flash: false);
                 PlayCrackle(at);
-                DeityRunMod.Instance.Log("Sage: Dash Slash's bolt: nothing in reach");
+                BorrowedLightMod.Instance.Log("Sage: Dash Slash's bolt: nothing in reach");
                 return;
             }
             Vector3 c = Centre(target.gameObject);
             int damage = Spell(gs.SageDashBurstDamage, gs.SageDashShamanBoost);   // Shaman Stone: half again (0.9.207)
             int hpBefore = target.hp;
             // A guardian, or anything of its size, is only held a moment.
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             string guardianScene = ls?.Layout?.GuardianId != null ? Generation.GuardianPool.Get(ls.Layout.GuardianId)?.Scene : null;
             bool big = target.hp >= gs.SageStunBigHp || (ls != null && ls.LoopActive && GameManager.instance != null && GameManager.instance.sceneName == guardianScene);
             Strike(at, c);
@@ -348,7 +348,7 @@ namespace DeityRun.Blessings
             Zap(target, damage, at);
             float stun = big ? gs.SageDashStunLarge : gs.SageDashStun;
             if (!target.isDead && stun > 0f) Stunned.Hold(target, stun, this);
-            DeityRunMod.Instance.Log($"Sage: Dash Slash's bolt: {target.name} for {damage} (health {hpBefore} -> {Mathf.Max(0, target.hp)}){(target.isDead ? ", felled" : $", stunned {stun:0.0}s{(big ? " (a big foe)" : "")}")}");
+            BorrowedLightMod.Instance.Log($"Sage: Dash Slash's bolt: {target.name} for {damage} (health {hpBefore} -> {Mathf.Max(0, target.hp)}){(target.isDead ? ", felled" : $", stunned {stun:0.0}s{(big ? " (a big foe)" : "")}")}");
         }
 
         /// <summary>
@@ -397,7 +397,7 @@ namespace DeityRun.Blessings
                     if (a.Playing) { a.Pause(); s.anims.Add(a); }
                 s.body = h.GetComponent<Rigidbody2D>();
                 if (s.body != null) { s.gravity = s.body.gravityScale; s.body.gravityScale = 0f; s.body.velocity = Vector2.zero; }
-                DeityRunMod.Instance.Log($"Sage: holding {h.name} {seconds:0.0}s: machines {(s.paused.Count == 0 ? "none" : string.Join(", ", s.paused.Select(f => (f.gameObject == h.gameObject ? "" : f.gameObject.name + "/") + f.FsmName)))}; " +
+                BorrowedLightMod.Instance.Log($"Sage: holding {h.name} {seconds:0.0}s: machines {(s.paused.Count == 0 ? "none" : string.Join(", ", s.paused.Select(f => (f.gameObject == h.gameObject ? "" : f.gameObject.name + "/") + f.FsmName)))}; " +
                     $"{s.anims.Count} animation(s); body {(s.body != null ? (s.body.isKinematic ? "kinematic" : "dynamic") : "none (held by its position)")}");
             }
 
@@ -461,7 +461,7 @@ namespace DeityRun.Blessings
         private void Static()
         {
             if (hero == null) return;
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             // 0.9.206: a turn is the Knight facing the other way while running, never while
             // recoiling: a nail hit's knock-back reverses the body's speed without a turn, so
             // walking into one foe and hitting it again and again built static.
@@ -482,13 +482,13 @@ namespace DeityRun.Blessings
                     rubs = 0;
                     Sparks(Centre(hero.gameObject), 0.3f);
                     PlayCrackle(Centre(hero.gameObject));
-                    DeityRunMod.Instance.Log("Sage: static built up; the next foe the nail hits gets a jolt");
+                    BorrowedLightMod.Instance.Log("Sage: static built up; the next foe the nail hits gets a jolt");
                 }
             }
             if (dir != 0) lastDir = dir;
             if (charged)
             {
-                if (Time.time - chargedAt > gs.SageStaticHold) { charged = false; DeityRunMod.Instance.Log("Sage: the static faded"); return; }
+                if (Time.time - chargedAt > gs.SageStaticHold) { charged = false; BorrowedLightMod.Instance.Log("Sage: the static faded"); return; }
                 if (Time.time >= nextStaticSpark)
                 {
                     nextStaticSpark = Time.time + 0.35f;
@@ -507,9 +507,9 @@ namespace DeityRun.Blessings
             Vector3 c = Centre(h.gameObject);
             instance.Strike(c + new Vector3(Random.Range(-0.6f, 0.6f), 7f, 0f), c);
             instance.PlayCrackle(c);
-            int damage = Spell(DeityRunMod.GS.SageStaticDamage);
+            int damage = Spell(BorrowedLightMod.GS.SageStaticDamage);
             Zap(h, damage, HeroController.instance != null ? HeroController.instance.transform.position : c);
-            DeityRunMod.Instance.Log($"Sage: static discharged into {h.name} for {damage}");
+            BorrowedLightMod.Instance.Log($"Sage: static discharged into {h.name} for {damage}");
         }
 
         private static bool InCone(Vector3 from, Vector3 to, bool facingRight, float halfAngle)
@@ -531,8 +531,8 @@ namespace DeityRun.Blessings
             float z = hero != null ? hero.transform.position.z - 0.05f : -0.05f;
             a.z = b.z = z;
             bool cracked = CrackBolt(a, b);
-            if (!cracked || DeityRunMod.GS.SageArtDrawnBolts)
-                new GameObject("DeityRun Bolt").AddComponent<BoltLine>().Init(a, b, Bolt);
+            if (!cracked || BorrowedLightMod.GS.SageArtDrawnBolts)
+                new GameObject("BorrowedLight Bolt").AddComponent<BoltLine>().Init(a, b, Bolt);
             if (flash)
             {
                 if (!ZapAt(b)) Flash(b, z);
@@ -550,26 +550,26 @@ namespace DeityRun.Blessings
         /// <summary>The Baldur Shell's crack, stretched and turned to run from a to b.</summary>
         private bool CrackBolt(Vector3 a, Vector3 b)
         {
-            tk2dSpriteAnimationClip clip = crackLibrary?.GetClipByName(DeityRunMod.GS.SageArtBoltClip);
+            tk2dSpriteAnimationClip clip = crackLibrary?.GetClipByName(BorrowedLightMod.GS.SageArtBoltClip);
             if (clip == null || clip.frames == null || clip.frames.Length == 0 || clip.frames[0].spriteCollection == null) return false;
 
             Vector3 d = b - a;
             float len = d.magnitude;
             if (len < 0.2f) return true;
-            var go = new GameObject("DeityRun Crack Bolt");
+            var go = new GameObject("BorrowedLight Crack Bolt");
             go.transform.position = (a + b) / 2f;
             go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
             var sprite = go.AddComponent<tk2dSprite>();
             sprite.SetSprite(clip.frames[0].spriteCollection, clip.frames[0].spriteId);
             Bounds native = sprite.GetUntrimmedBounds();
             float w = Mathf.Max(0.05f, native.size.x);
-            float thick = DeityRunMod.GS.SageArtBoltThickness * (Random.value < 0.5f ? 1f : -1f);   // flipped at random, for variety
+            float thick = BorrowedLightMod.GS.SageArtBoltThickness * (Random.value < 0.5f ? 1f : -1f);   // flipped at random, for variety
             sprite.scale = new Vector3(len / w, thick, 1f);
             sprite.color = new Color(0.85f, 0.95f, 1f, 1f);
             if (!loggedCrackSize)
             {
                 loggedCrackSize = true;
-                DeityRunMod.Instance.Log($"Sage: the bolt is the Baldur Shell's \"{clip.name}\" ({clip.frames.Length} frames @{clip.fps:0}), {native.size.x:0.00} x {native.size.y:0.00} units, stretched along each bolt");
+                BorrowedLightMod.Instance.Log($"Sage: the bolt is the Baldur Shell's \"{clip.name}\" ({clip.frames.Length} frames @{clip.fps:0}), {native.size.x:0.00} x {native.size.y:0.00} units, stretched along each bolt");
             }
             var anim = go.AddComponent<tk2dSpriteAnimator>();
             anim.Library = crackLibrary;
@@ -582,18 +582,18 @@ namespace DeityRun.Blessings
         /// <summary>A Charged Lumafly's zap where a bolt strikes: its "Zap", then "Zap End".</summary>
         private bool ZapAt(Vector3 at)
         {
-            tk2dSpriteAnimationClip zap = zapLibrary?.GetClipByName(DeityRunMod.GS.SageArtHitClip);
+            tk2dSpriteAnimationClip zap = zapLibrary?.GetClipByName(BorrowedLightMod.GS.SageArtHitClip);
             if (zap == null || zap.frames == null || zap.frames.Length == 0 || zap.frames[0].spriteCollection == null) return false;
-            var go = new GameObject("DeityRun Zap");
+            var go = new GameObject("BorrowedLight Zap");
             go.transform.position = at;
             var sprite = go.AddComponent<tk2dSprite>();
             sprite.SetSprite(zap.frames[0].spriteCollection, zap.frames[0].spriteId);
-            sprite.scale = Vector3.one * DeityRunMod.GS.SageArtZapScale;
+            sprite.scale = Vector3.one * BorrowedLightMod.GS.SageArtZapScale;
             var anim = go.AddComponent<tk2dSpriteAnimator>();
             anim.Library = zapLibrary;
             anim.Play(zap);
             Sort(go.GetComponent<MeshRenderer>(), 10);
-            StartCoroutine(ThenEnd(go, anim, zap, zapLibrary.GetClipByName(DeityRunMod.GS.SageArtHitClip + " End")));
+            StartCoroutine(ThenEnd(go, anim, zap, zapLibrary.GetClipByName(BorrowedLightMod.GS.SageArtHitClip + " End")));
             return true;
         }
 
@@ -614,7 +614,7 @@ namespace DeityRun.Blessings
         {
             if (zapParticles == null) return;
             GameObject p = Instantiate(zapParticles, at, Quaternion.identity);
-            p.name = "DeityRun Sparks";
+            p.name = "BorrowedLight Sparks";
             p.SetActive(true);
             foreach (ParticleSystem ps in p.GetComponentsInChildren<ParticleSystem>(true))
             {
@@ -636,7 +636,7 @@ namespace DeityRun.Blessings
 
         private static void Flash(Vector3 at, float z)
         {
-            var go = new GameObject("DeityRun Bolt Flash");
+            var go = new GameObject("BorrowedLight Bolt Flash");
             go.transform.position = new Vector3(at.x, at.y, z + 0.01f);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = ShieldAura.Soft();
@@ -661,7 +661,7 @@ namespace DeityRun.Blessings
                     .OrderBy(c => c.name.ToLower().Contains("zap") ? 0 : c.name.ToLower().Contains("lightning") ? 1 : c.name.ToLower().Contains("electr") ? 2 : 9)
                     .FirstOrDefault(c => { string n = c.name.ToLower(); return n.Contains("zap") || n.Contains("lightning") || n.Contains("electr"); });
                 if (first || crackle != null)
-                    DeityRunMod.Instance.Log($"Sage: the lightning's crackle: {(crackle != null ? crackle.name : "none loaded yet (Fog Canyon's lumaflies bring one)")}");
+                    BorrowedLightMod.Instance.Log($"Sage: the lightning's crackle: {(crackle != null ? crackle.name : "none loaded yet (Fog Canyon's lumaflies bring one)")}");
             }
             if (crackle != null) Sfx.Play(crackle, 0.8f);
         }
@@ -685,25 +685,25 @@ namespace DeityRun.Blessings
         private float nextSweep;
 
         /// <summary>
-        /// Scouting runs in any save, not only a Deity Run (0.9.19: a Randomizer run through the
+        /// Scouting runs in any save, not only a Borrowed Light run (0.9.19: a Randomizer run through the
         /// Archives logged nothing): it only writes to the log. Each room is searched when it loads,
         /// inactive objects too; and every 1.5 s whatever is showing, for effects spawned mid-fight.
         /// </summary>
         private void ScoutScene(UnityEngine.SceneManagement.Scene scene)
         {
-            if (!DeityRunMod.GS.ScoutLightning || !scene.IsValid()) return;
+            if (!BorrowedLightMod.GS.ScoutLightning || !scene.IsValid()) return;
             try
             {
                 foreach (GameObject root in scene.GetRootGameObjects())
                     foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                         if (Lightningish(t)) Scout(t.gameObject, scene.name);
             }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Sage: couldn't scout {scene.name}: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Sage: couldn't scout {scene.name}: {e.Message}"); }
         }
 
         private void SweepShowing()
         {
-            if (!DeityRunMod.GS.ScoutLightning || Time.unscaledTime < nextSweep) return;
+            if (!BorrowedLightMod.GS.ScoutLightning || Time.unscaledTime < nextSweep) return;
             nextSweep = Time.unscaledTime + 1.5f;
             string scene = GameManager.instance != null ? GameManager.instance.sceneName : "?";
             try
@@ -715,7 +715,7 @@ namespace DeityRun.Blessings
                 foreach (ParticleSystem p in FindObjectsOfType<ParticleSystem>())
                     if (p != null && Lightningish(p.transform)) Scout(p.gameObject, scene + ", showing");
             }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Sage: scouting sweep failed: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Sage: scouting sweep failed: {e.Message}"); }
         }
 
         /// <summary>One object's look and sound into the log, once per object name and animation library.</summary>
@@ -748,7 +748,7 @@ namespace DeityRun.Blessings
                 parts.Add($"particles (material {(pr != null && pr.sharedMaterial != null ? pr.sharedMaterial.name : "none")})");
             }
             if (audio != null && audio.clip != null) parts.Add($"sound {audio.clip.name}");
-            DeityRunMod.Instance.Log($"Sage scout ({where}): {Path(go.transform)}{(go.activeInHierarchy ? "" : " (inactive)")}; {string.Join("; ", parts)}");
+            BorrowedLightMod.Instance.Log($"Sage scout ({where}): {Path(go.transform)}{(go.activeInHierarchy ? "" : " (inactive)")}; {string.Join("; ", parts)}");
         }
 
         private static string FirstSprite(tk2dSpriteAnimationClip c)

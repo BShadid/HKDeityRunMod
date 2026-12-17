@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Rewards;
+using BorrowedLight.Rewards;
 using ItemChanger;
 using ItemChanger.Placements;
 using ItemChanger.Tags;
 using Newtonsoft.Json;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Hub stage 3a: Sly keeps his shop in Dirtmouth from the start of a run (he never needs
@@ -76,7 +76,7 @@ namespace DeityRun.Hub
             }
 
             ItemChangerMod.AddPlacements(new AbstractPlacement[] { sly, slyKey }, PlacementConflictResolution.Replace);
-            DeityRunMod.Instance.Log($"Sly's stock for the run (first five of each list): {string.Join("; ", log)}");
+            BorrowedLightMod.Instance.Log($"Sly's stock for the run (first five of each list): {string.Join("; ", log)}");
         }
 
         /// <summary>
@@ -90,14 +90,14 @@ namespace DeityRun.Hub
             AbstractItem item = Finder.GetItem(itemName);
             if (sly == null || item == null)
             {
-                DeityRunMod.Instance.LogWarn($"Sly: couldn't stock {itemName} ({(sly == null ? "no shop of his" : "no such item")})");
+                BorrowedLightMod.Instance.LogWarn($"Sly: couldn't stock {itemName} ({(sly == null ? "no shop of his" : "no such item")})");
                 return false;
             }
             if (sly.Items.Any(i => i.name == itemName && !i.IsObtained())) return true;   // already for sale
             sly.AddItemWithCost(item, price);
             ItemChangerMod.AddPlacements(new AbstractPlacement[] { sly }, PlacementConflictResolution.Replace);
             FitPreviews(sly);
-            DeityRunMod.Instance.Log($"Sly: now sells {itemName}, walked past, for {price} Geo");
+            BorrowedLightMod.Instance.Log($"Sly: now sells {itemName}, walked past, for {price} Geo");
             return true;
         }
 
@@ -117,24 +117,24 @@ namespace DeityRun.Hub
                 string[] grown = new string[sly.Items.Count];
                 Array.Copy(record.previewTexts, grown, record.previewTexts.Length);
                 record.previewTexts = grown;
-                DeityRunMod.Instance.Log($"Sly: the shop's preview list grown to {grown.Length} for the new stock");
+                BorrowedLightMod.Instance.Log($"Sly: the shop's preview list grown to {grown.Length} for the new stock");
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Sly: couldn't fit the preview list: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Sly: couldn't fit the preview list: {e.Message}"); }
         }
 
-        /// <summary>Sly is in his Dirtmouth shop from the start of a Deity Run.</summary>
+        /// <summary>Sly is in his Dirtmouth shop from the start of a Borrowed Light run.</summary>
         public static void Hook()
         {
             Modding.ModHooks.GetPlayerBoolHook += (name, orig) =>
-                name == nameof(PlayerData.slyRescued) && DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun ? true : orig;
+                name == nameof(PlayerData.slyRescued) && BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight ? true : orig;
             // 0.9.190: with all three nail arts, the game sends Sly down to his storeroom to wait as a
-            // Nailmaster, and the shop stands empty: a missed ability couldn't be bought. In a Deity Run's
+            // Nailmaster, and the shop stands empty: a missed ability couldn't be bought. In a Borrowed Light run's
             // shop he hasn't heard about the arts.
             Modding.ModHooks.GetPlayerBoolHook += (name, orig) =>
             {
-                if (!orig || name != nameof(PlayerData.hasAllNailArts) || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return orig;
+                if (!orig || name != nameof(PlayerData.hasAllNailArts) || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return orig;
                 if (GameManager.instance == null || GameManager.instance.sceneName != ShopScene) return orig;
-                if (!storeroomLogged) { storeroomLogged = true; DeityRunMod.Instance.Log("Sly: all three nail arts known, but he keeps the shop (not the storeroom)"); }
+                if (!storeroomLogged) { storeroomLogged = true; BorrowedLightMod.Instance.Log("Sly: all three nail arts known, but he keeps the shop (not the storeroom)"); }
                 return false;
             };
         }
@@ -154,8 +154,8 @@ namespace DeityRun.Hub
         /// </summary>
         internal static bool Shows(SlyStockTag tag)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun) return false;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight) return false;
             int visit = Math.Min(ls.LoopsCompleted, Visits - 1);
             if (tag.Visit != visit) return false;
             var showing = registered

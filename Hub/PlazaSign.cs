@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// A sign right of the well (0.9.95), pointing on toward Jiji's old door, which leads to the
@@ -18,8 +18,8 @@ namespace DeityRun.Hub
 
         public static void OnTown()
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun || !DeityRunMod.GS.PlazaSign) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight || !BorrowedLightMod.GS.PlazaSign) return;
             GameManager.instance.StartCoroutine(Place());
         }
 
@@ -42,40 +42,40 @@ namespace DeityRun.Hub
             {
                 TransitionPoint well = UnityEngine.Object.FindObjectsOfType<TransitionPoint>().FirstOrDefault(t => t.gameObject.name == LoopChain.HubReturnGate);
                 TransitionPoint door = UnityEngine.Object.FindObjectsOfType<TransitionPoint>().FirstOrDefault(t => t.gameObject.name == "door_jiji");
-                if (well == null || door == null) { DeityRunMod.Instance.LogWarn($"Plaza sign: no {(well == null ? "well" : "door_jiji")} found"); yield break; }
+                if (well == null || door == null) { BorrowedLightMod.Instance.LogWarn($"Plaza sign: no {(well == null ? "well" : "door_jiji")} found"); yield break; }
 
                 // Switched-off ones too (0.9.133): before the Troupe comes to town its signs are in the
                 // room but off, and the first sign found then was Sly's.
                 var signs = UnityEngine.Object.FindObjectsOfType<Renderer>(true)
                     .Where(r => r != null && r.gameObject.scene.name == LoopChain.HubScene && r.gameObject.name.IndexOf("sign", StringComparison.OrdinalIgnoreCase) >= 0
-                        && (r is SpriteRenderer || r.GetComponent<tk2dSprite>() != null) && !r.gameObject.name.StartsWith("DeityRun"))
+                        && (r is SpriteRenderer || r.GetComponent<tk2dSprite>() != null) && !r.gameObject.name.StartsWith("BorrowedLight"))
                     .ToList();
                 if (!scouted)
                 {
                     scouted = true;
-                    DeityRunMod.Instance.Log($"Plaza sign: signs in Dirtmouth: {(signs.Count == 0 ? "none" : string.Join(", ", signs.Select(s => $"{s.gameObject.name}{(s.gameObject.activeInHierarchy ? "" : " (off)")} at ({s.transform.position.x:0.0}, {s.transform.position.y:0.0}), {s.bounds.size.x:0.0}x{s.bounds.size.y:0.0}")))}");
+                    BorrowedLightMod.Instance.Log($"Plaza sign: signs in Dirtmouth: {(signs.Count == 0 ? "none" : string.Join(", ", signs.Select(s => $"{s.gameObject.name}{(s.gameObject.activeInHierarchy ? "" : " (off)")} at ({s.transform.position.x:0.0}, {s.transform.position.y:0.0}), {s.bounds.size.x:0.0}x{s.bounds.size.y:0.0}")))}");
                 }
                 // Always the Troupe's sign, flipped and tinted (0.9.133), whether the Troupe is in town or not.
-                string want = string.IsNullOrEmpty(DeityRunMod.GS.PlazaSignObject) ? TroupeSign : DeityRunMod.GS.PlazaSignObject;
+                string want = string.IsNullOrEmpty(BorrowedLightMod.GS.PlazaSignObject) ? TroupeSign : BorrowedLightMod.GS.PlazaSignObject;
                 Renderer source = signs.FirstOrDefault(s => s.gameObject.name.Equals(want, StringComparison.OrdinalIgnoreCase));
                 if (source == null)
                 {
                     source = signs.FirstOrDefault();
-                    DeityRunMod.Instance.LogWarn($"Plaza sign: no {want} in Dirtmouth, on or off; {source?.gameObject.name ?? "nothing"} stands in");
+                    BorrowedLightMod.Instance.LogWarn($"Plaza sign: no {want} in Dirtmouth, on or off; {source?.gameObject.name ?? "nothing"} stands in");
                 }
-                if (source == null) { DeityRunMod.Instance.LogWarn("Plaza sign: Dirtmouth has no sign to copy"); yield break; }
+                if (source == null) { BorrowedLightMod.Instance.LogWarn("Plaza sign: Dirtmouth has no sign to copy"); yield break; }
 
                 float dir = Mathf.Sign(door.transform.position.x - well.transform.position.x);
-                float x = well.transform.position.x + dir * DeityRunMod.GS.PlazaSignFromWell;
+                float x = well.transform.position.x + dir * BorrowedLightMod.GS.PlazaSignFromWell;
                 GameObject bench = GameObject.Find("RestBench");
                 float? street = FigureBuilder.FloorBelow(new Vector2(x, (bench != null ? bench.transform.position.y : well.transform.position.y) + 4f), 14f);
 
                 // Made inside a switched-off holder and stripped of everything but its pictures before
                 // it's switched on: the Troupe's sign carries whatever keeps it off until they come.
-                var holder = new GameObject("DeityRun Plaza Sign holder");
+                var holder = new GameObject("BorrowedLight Plaza Sign holder");
                 holder.SetActive(false);
                 GameObject copy = UnityEngine.Object.Instantiate(source.gameObject, holder.transform);
-                copy.name = "DeityRun Plaza Sign";
+                copy.name = "BorrowedLight Plaza Sign";
                 foreach (MonoBehaviour mb in copy.GetComponentsInChildren<MonoBehaviour>(true))
                     if (!(mb is tk2dBaseSprite) && !(mb is tk2dSpriteAnimator)) UnityEngine.Object.DestroyImmediate(mb);
                 foreach (Collider2D c in copy.GetComponentsInChildren<Collider2D>(true)) c.enabled = false;
@@ -87,7 +87,7 @@ namespace DeityRun.Hub
                 if (own != null) own.enabled = true;   // its picture, in case it was kept off rather than its object
                 Vector3 s = copy.transform.localScale;
                 // Pointing toward the door: flipped if the original points the other way.
-                float facing = DeityRunMod.GS.PlazaSignPointsRight ? 1f : -1f;
+                float facing = BorrowedLightMod.GS.PlazaSignPointsRight ? 1f : -1f;
                 copy.transform.localScale = new Vector3(Mathf.Abs(s.x) * dir * facing, s.y, s.z);
                 copy.transform.position = new Vector3(x, street ?? well.transform.position.y, source.transform.position.z);
                 Renderer r = copy.GetComponent<Renderer>();
@@ -95,12 +95,12 @@ namespace DeityRun.Hub
                 // Not the Troupe's red (0.9.96): a tint over the sign's own picture, toward the
                 // town's pale blue. A tint only multiplies, so the red becomes a cool lilac-grey,
                 // not a new hue (PlazaSignTint, r g b).
-                Color tint = ParseTint(DeityRunMod.GS.PlazaSignTint);
+                Color tint = ParseTint(BorrowedLightMod.GS.PlazaSignTint);
                 foreach (SpriteRenderer sr in copy.GetComponentsInChildren<SpriteRenderer>(true)) sr.color = sr.color * tint;
                 foreach (tk2dSprite ts in copy.GetComponentsInChildren<tk2dSprite>(true)) ts.color = ts.color * tint;
-                DeityRunMod.Instance.Log($"Plaza sign: {source.gameObject.name} copied, {DeityRunMod.GS.PlazaSignFromWell:0} {(dir > 0 ? "right" : "left")} of the well at ({copy.transform.position.x:0.0}, {copy.transform.position.y:0.0}), toward door_jiji");
+                BorrowedLightMod.Instance.Log($"Plaza sign: {source.gameObject.name} copied, {BorrowedLightMod.GS.PlazaSignFromWell:0} {(dir > 0 ? "right" : "left")} of the well at ({copy.transform.position.x:0.0}, {copy.transform.position.y:0.0}), toward door_jiji");
             }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Plaza sign: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Plaza sign: {e.Message}"); }
         }
     }
 }

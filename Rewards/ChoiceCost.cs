@@ -1,6 +1,6 @@
 using ItemChanger;
 
-namespace DeityRun.Rewards
+namespace BorrowedLight.Rewards
 {
     /// <summary>
     /// A free "cost" on each cache option. Its only job is to make ItemChanger show the Yes/No
@@ -25,7 +25,7 @@ namespace DeityRun.Rewards
             if (UnityEngine.Time.unscaledTime - lastAsked > 1f)
             {
                 lastAsked = UnityEngine.Time.unscaledTime;
-                DeityRun.DeityRunMod.Instance.Log($"Choice: the Yes/No prompt asked for{(cacheId != null ? $" ({cacheId})" : "")} in {GameManager.instance?.sceneName}");
+                BorrowedLight.BorrowedLightMod.Instance.Log($"Choice: the Yes/No prompt asked for{(cacheId != null ? $" ({cacheId})" : "")} in {GameManager.instance?.sceneName}");
             }
             if (text != null) return text;
             int left = cacheId == null ? 1 : Caches.PicksLeft(cacheId);

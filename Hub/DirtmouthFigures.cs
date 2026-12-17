@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Rescued NPCs standing in Dirtmouth. Stage 1 of the hub: figures only. Their own state machines
@@ -23,7 +23,7 @@ namespace DeityRun.Hub
             GameObject bench = GameObject.Find("RestBench");
             if (bench == null)
             {
-                DeityRunMod.Instance.LogWarn("Hub: no RestBench in Dirtmouth to place figures by");
+                BorrowedLightMod.Instance.LogWarn("Hub: no RestBench in Dirtmouth to place figures by");
                 return;
             }
             Vector3 origin = bench.transform.position;
@@ -64,10 +64,10 @@ namespace DeityRun.Hub
                     : FigureBuilder.Ground(group, onlyLift: true);
                 if (below.HasValue && loggedGround.Add(n.Id))
                 {
-                    DeityRunMod.Instance.Log($"Hub: {n.Name} sprite bottom {-below.Value:0.00} from the street{(below.Value > FigureBuilder.SinkTolerance ? $", lifted {below.Value:0.00}" : "")}");
+                    BorrowedLightMod.Instance.Log($"Hub: {n.Name} sprite bottom {-below.Value:0.00} from the street{(below.Value > FigureBuilder.SinkTolerance ? $", lifted {below.Value:0.00}" : "")}");
                     // Each piece's bottom against the street, and the floor right under the figure, to tell a stray reading from a stray sprite.
                     float? under = FigureBuilder.FloorBelow(new Vector2(origin.x + spotX, origin.y + 4f), 12f);
-                    DeityRunMod.Instance.Log($"Hub:   street {street:0.00}, floor under {n.Name} {under:0.00}; pieces' bottoms: " +
+                    BorrowedLightMod.Instance.Log($"Hub:   street {street:0.00}, floor under {n.Name} {under:0.00}; pieces' bottoms: " +
                         string.Join(", ", group.Select(g => g.GetComponent<Renderer>()).Where(r => r != null).Select(r => $"{r.name} {r.bounds.min.y - (street ?? 0f):0.00}")));
                 }
                 // Something to say until their shops and lessons open (hub stages 3 and 4).
@@ -77,7 +77,7 @@ namespace DeityRun.Hub
             }
             if (placed.Count > 0) GameManager.instance.StartCoroutine(KeepElderbugClear(origin));
             if (placed.Count > 0)
-                DeityRunMod.Instance.Log($"Hub: in Dirtmouth: {string.Join(", ", placed.Where(f => !f.name.EndsWith(" prop")).Select(f => f.name.Substring(9)))}");
+                BorrowedLightMod.Instance.Log($"Hub: in Dirtmouth: {string.Join(", ", placed.Where(f => !f.name.EndsWith(" prop")).Select(f => f.name.Substring(9)))}");
         }
 
         private static readonly HashSet<string> loggedGround = new HashSet<string>();
@@ -132,7 +132,7 @@ namespace DeityRun.Hub
                 spots[Nailmasters[next++]] = x;
                 last = x;
             }
-            DeityRunMod.Instance.Log($"Hub: Troupe in town; Nailmasters' spots right of the bench: " +
+            BorrowedLightMod.Instance.Log($"Hub: Troupe in town; Nailmasters' spots right of the bench: " +
                 $"{string.Join(", ", spots.Select(kv => $"{kv.Key} {kv.Value:0.0}"))}" +
                 $"{(next < Nailmasters.Length ? $" (no room for {string.Join(", ", Nailmasters.Skip(next))}: they keep their usual spots)" : "")}. " +
                 $"Kept clear of: {string.Join(", ", blockers.Where(b => b.Item2 > 0f && b.Item2 < 75f).OrderBy(b => b.Item2).Select(b => $"{b.Item1} {b.Item2:0.0}"))}");
@@ -157,7 +157,7 @@ namespace DeityRun.Hub
             if (dx > -48f && dx < -7.5f)
             {
                 elderbug.transform.position = new Vector3(bench.x + ElderbugSpot, p.y, p.z);
-                DeityRunMod.Instance.Log($"Hub: Elderbug stood among the figures at {dx:0.0}; moved back to {ElderbugSpot:0.0}");
+                BorrowedLightMod.Instance.Log($"Hub: Elderbug stood among the figures at {dx:0.0}; moved back to {ElderbugSpot:0.0}");
             }
         }
 
@@ -165,23 +165,23 @@ namespace DeityRun.Hub
 
 
         public static bool IsRescued(string id) =>
-            DeityRunMod.GS.TestRescueAll || DeityRunMod.LS.Rescued.Contains(id);
+            BorrowedLightMod.GS.TestRescueAll || BorrowedLightMod.LS.Rescued.Contains(id);
 
         /// <summary>
-        /// Dirtmouth's own Bretta appears once the game thinks she's rescued. In a Deity Run that's
+        /// Dirtmouth's own Bretta appears once the game thinks she's rescued. In a Borrowed Light run that's
         /// when she's rescued in a loop; in any other save the game decides as usual.
         /// </summary>
         public static void Hook()
         {
             Modding.ModHooks.GetPlayerBoolHook += (name, orig) =>
-                name == nameof(PlayerData.brettaRescued) && DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun
+                name == nameof(PlayerData.brettaRescued) && BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight
                     ? IsRescued("Bretta")
                     : orig;
             // If her own room (Fungus2_23) turns up in a loop, rescuing her there the base-game way counts too.
             Modding.ModHooks.SetPlayerBoolHook += (name, value) =>
             {
-                if (name == nameof(PlayerData.brettaRescued) && value && DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun)
-                    DeityRunMod.LS.Rescued.Add("Bretta");
+                if (name == nameof(PlayerData.brettaRescued) && value && BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight)
+                    BorrowedLightMod.LS.Rescued.Add("Bretta");
                 return value;
             };
         }
@@ -197,7 +197,7 @@ namespace DeityRun.Hub
                 if (Mathf.Abs(d.y) < 6f && Mathf.Abs(d.x) < 80f)
                     near.Add($"{root.name} ({d.x:0.0}, {d.y:0.0})");
             }
-            DeityRunMod.Instance.Log($"Hub: Dirtmouth bench at {origin}; objects near the street (x, y from it): {string.Join("; ", near)}");
+            BorrowedLightMod.Instance.Log($"Hub: Dirtmouth bench at {origin}; objects near the street (x, y from it): {string.Join("; ", near)}");
         }
     }
 }

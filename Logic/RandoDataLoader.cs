@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
 
-namespace DeityRun.Logic
+namespace BorrowedLight.Logic
 {
     /// <summary>
     /// Reads room data and logic from the installed RandomizerMod at runtime.
@@ -23,7 +23,7 @@ namespace DeityRun.Logic
             Assembly rando = AppDomain.CurrentDomain.GetAssemblies()
                 .FirstOrDefault(a => a.GetName().Name == "RandomizerMod");
             if (rando == null)
-                throw new InvalidOperationException("RandomizerMod is not installed; Deity Run needs it for room logic.");
+                throw new InvalidOperationException("RandomizerMod is not installed; Borrowed Light needs it for room logic.");
 
             var data = new LogicData();
 
@@ -59,7 +59,7 @@ namespace DeityRun.Logic
             LoadPickups(rando, data);
 
             int pickups = data.PickupsByScene.Values.Sum(l => l.Count);
-            DeityRunMod.Instance.Log($"Loaded room logic: {data.Gates.Count} exits, {data.Waypoints.Count} waypoints, {pickups} pickup spots");
+            BorrowedLightMod.Instance.Log($"Loaded room logic: {data.Gates.Count} exits, {data.Waypoints.Count} waypoints, {pickups} pickup spots");
             cached = data;
             return data;
         }
@@ -78,12 +78,12 @@ namespace DeityRun.Logic
         };
 
         /// <summary>
-        /// Deity Run's own additions to a spot's logic, added with "+": jumps the randomizer's logic
+        /// Borrowed Light's own additions to a spot's logic, added with "+": jumps the randomizer's logic
         /// allows that are too precise to ask of a regular player. Fungus1_11's journal (0.9.194):
         /// reachable with the left claw alone only by a very tight jump, so it needs the right claw.
         /// </summary>
         /// <summary>
-        /// 0.9.218: whole rooms Deity Run asks more of, added with "+" to every exit's logic in them.
+        /// 0.9.218: whole rooms Borrowed Light asks more of, added with "+" to every exit's logic in them.
         /// Fungus1_15, outside Sheo's hut: its way across needs a dash (Mothwing Cloak or Crystal Heart),
         /// whatever the randomizer's logic allows.
         /// </summary>
@@ -93,7 +93,7 @@ namespace DeityRun.Logic
         };
 
         /// <summary>
-        /// 0.9.222: single exits Deity Run asks more of. Waterways_06[right1] needs Crystal Heart, or
+        /// 0.9.222: single exits Borrowed Light asks more of. Waterways_06[right1] needs Crystal Heart, or
         /// Monarch Wings with Isma's Tear.
         /// </summary>
         public static readonly Dictionary<string, string> StricterGates = new Dictionary<string, string>

@@ -4,7 +4,7 @@ using System.Linq;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Shell and lifeblood: a big blue porcupine.
@@ -25,7 +25,7 @@ namespace DeityRun.Blessings
     /// </summary>
     internal static class ShellLifeblood
     {
-        private static bool InRun => DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun;
+        private static bool InRun => BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight;
         public static bool IsShell => InRun && BlessingRules.Current?.Id == "Shell";
         public static bool BurstActive => IsShell;
 
@@ -79,7 +79,7 @@ namespace DeityRun.Blessings
                 int back = Mathf.Min(returning, blue - lastBlue);
                 returning -= back;
                 int rest = blue - lastBlue - back;
-                if (rest > 0 && DeityRunMod.LS.LoopActive) wildHeld += rest;
+                if (rest > 0 && BorrowedLightMod.LS.LoopActive) wildHeld += rest;
             }
             else if (blue > lastBlue && hiveGrowing)
             {
@@ -87,14 +87,14 @@ namespace DeityRun.Blessings
                 // to be put back goes on now, after it.
                 hiveGrowing = false;
                 int rest = blue - lastBlue - 1;
-                if (rest > 0 && DeityRunMod.LS.LoopActive) wildHeld += rest;
-                DeityRunMod.Instance.Log($"Shell: Hiveblood grew a Joni mask back after {Time.time - hiveSince:0.0}s");
+                if (rest > 0 && BorrowedLightMod.LS.LoopActive) wildHeld += rest;
+                BorrowedLightMod.Instance.Log($"Shell: Hiveblood grew a Joni mask back after {Time.time - hiveSince:0.0}s");
                 if (waitingReturns.Count > 0) GameManager.instance.StartCoroutine(ReleaseSoon());
             }
-            else if (blue > lastBlue && DeityRunMod.LS.LoopActive)
+            else if (blue > lastBlue && BorrowedLightMod.LS.LoopActive)
             {
                 wildHeld += blue - lastBlue;
-                DeityRunMod.Instance.Log($"Shell: wild lifeblood picked up ({wildHeld} held this loop)");
+                BorrowedLightMod.Instance.Log($"Shell: wild lifeblood picked up ({wildHeld} held this loop)");
             }
             else if (blue < lastBlue && wildHeld > 0)
             {
@@ -103,7 +103,7 @@ namespace DeityRun.Blessings
             lastBlue = blue;
 
             // Hiveblood gave up (taken off, or far longer than it takes): don't keep a mask waiting.
-            if (hiveGrowing && (!HiveJoni(pd) || Time.time - hiveSince > DeityRunMod.GS.ShellHiveWait))
+            if (hiveGrowing && (!HiveJoni(pd) || Time.time - hiveSince > BorrowedLightMod.GS.ShellHiveWait))
             {
                 hiveGrowing = false;
                 ReleaseWaiting("Hiveblood didn't grow it back in time");
@@ -124,7 +124,7 @@ namespace DeityRun.Blessings
         private static void ReleaseWaiting(string why)
         {
             if (waitingReturns.Count == 0) return;
-            DeityRunMod.Instance.Log($"Shell: the waiting lifeseed mask{(waitingReturns.Count > 1 ? "s go" : " goes")} back on the bar ({why})");
+            BorrowedLightMod.Instance.Log($"Shell: the waiting lifeseed mask{(waitingReturns.Count > 1 ? "s go" : " goes")} back on the bar ({why})");
             foreach (bool wild in waitingReturns.ToList()) PutBackNow(wild);
             waitingReturns.Clear();
         }
@@ -156,7 +156,7 @@ namespace DeityRun.Blessings
             if (hiveGrowing && HiveJoni(PlayerData.instance))
             {
                 waitingReturns.Add(wasWild);
-                DeityRunMod.Instance.Log("Shell: the lifeseed's mask waits for Hiveblood to grow its Joni mask back");
+                BorrowedLightMod.Instance.Log("Shell: the lifeseed's mask waits for Hiveblood to grow its Joni mask back");
                 return;
             }
             PutBackNow(wasWild);
@@ -192,7 +192,7 @@ namespace DeityRun.Blessings
             wildHeld = 0;
             if (brought <= 0)
             {
-                DeityRunMod.Instance.Log($"Shell: no wild lifeblood brought home (bank stays {DeityRunMod.LS.ShellBankedBlue})");
+                BorrowedLightMod.Instance.Log($"Shell: no wild lifeblood brought home (bank stays {BorrowedLightMod.LS.ShellBankedBlue})");
                 return;
             }
             Bank(brought, "brought home");
@@ -204,12 +204,12 @@ namespace DeityRun.Blessings
         private static void Bank(int masks, string how)
         {
             if (masks <= 0) return;
-            int max = DeityRunMod.GS.ShellBankMax;
-            int before = DeityRunMod.LS.ShellBankedBlue;
-            DeityRunMod.LS.ShellBankedBlue = max > 0 ? Mathf.Min(max, before + masks) : before + masks;
-            int added = DeityRunMod.LS.ShellBankedBlue - before;
+            int max = BorrowedLightMod.GS.ShellBankMax;
+            int before = BorrowedLightMod.LS.ShellBankedBlue;
+            BorrowedLightMod.LS.ShellBankedBlue = max > 0 ? Mathf.Min(max, before + masks) : before + masks;
+            int added = BorrowedLightMod.LS.ShellBankedBlue - before;
             toAnnounce += added;
-            DeityRunMod.Instance.Log($"Shell: {masks} wild lifeblood {how}; bank {before} -> {DeityRunMod.LS.ShellBankedBlue}" +
+            BorrowedLightMod.Instance.Log($"Shell: {masks} wild lifeblood {how}; bank {before} -> {BorrowedLightMod.LS.ShellBankedBlue}" +
                 (added < masks ? $" (the bank holds {max} at most)" : ""));
         }
 
@@ -235,8 +235,8 @@ namespace DeityRun.Blessings
             PlayerData pd = PlayerData.instance;
             if (pd == null || !IsShell) { refilling = false; yield break; }
 
-            int bank = DeityRunMod.LS.ShellBankedBlue;
-            int keep = DeityRunMod.LS.LoopActive ? wildHeld : 0;
+            int bank = BorrowedLightMod.LS.ShellBankedBlue;
+            int keep = BorrowedLightMod.LS.LoopActive ? wildHeld : 0;
             int target = CharmBlue(pd) + bank + keep;
             int missing = target - pd.healthBlue;
             if (missing > 0)
@@ -250,10 +250,10 @@ namespace DeityRun.Blessings
                 yield return new WaitForSeconds(0.3f);
                 if (pd.healthBlue < target)
                 {
-                    DeityRunMod.Instance.Log($"Shell: the HUD added {pd.healthBlue - before} of {missing}; setting the rest directly");
+                    BorrowedLightMod.Instance.Log($"Shell: the HUD added {pd.healthBlue - before} of {missing}; setting the rest directly");
                     pd.healthBlue = target;
                 }
-                DeityRunMod.Instance.Log($"Shell: bench lifeblood {before} -> {pd.healthBlue} (charms {CharmBlue(pd)}, bank {bank}{(keep > 0 ? $", {keep} wild kept" : "")})");
+                BorrowedLightMod.Instance.Log($"Shell: bench lifeblood {before} -> {pd.healthBlue} (charms {CharmBlue(pd)}, bank {bank}{(keep > 0 ? $", {keep} wild kept" : "")})");
             }
             lastBlue = pd.healthBlue;
             refilling = false;
@@ -261,7 +261,7 @@ namespace DeityRun.Blessings
             {
                 int added = toAnnounce;
                 toAnnounce = 0;
-                GameManager.instance.StartCoroutine(BloodbankNotice(added, DeityRunMod.LS.ShellBankedBlue));
+                GameManager.instance.StartCoroutine(BloodbankNotice(added, BorrowedLightMod.LS.ShellBankedBlue));
             }
         }
 
@@ -271,8 +271,8 @@ namespace DeityRun.Blessings
         /// </summary>
         private static IEnumerator BloodbankNotice(int added, int total)
         {
-            DeityRunMod.Instance.Log($"Shell: notice: Bloodbank +{total} ({added} just banked)");
-            GameObject canvas = Hud.Canvas("DeityRun Bloodbank", 70, out CanvasGroup group);
+            BorrowedLightMod.Instance.Log($"Shell: notice: Bloodbank +{total} ({added} just banked)");
+            GameObject canvas = Hud.Canvas("BorrowedLight Bloodbank", 70, out CanvasGroup group);
             UnityEngine.UI.Text big = Hud.Label(canvas.transform, "Bank", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 200f), 54, TextAnchor.MiddleCenter);
             big.text = $"Bloodbank +{total}";
             big.color = new Color(0.55f, 0.85f, 1f);
@@ -303,7 +303,7 @@ namespace DeityRun.Blessings
             GameObject go, GlobalEnums.CollisionSide damageSide, int damageAmount, int hazardType)
         {
             int before = PlayerData.instance != null ? PlayerData.instance.healthBlue : 0;
-            HashSet<int> shown = before > 0 && BurstActive && DeityRunMod.GS.ScoutLifebloodHit && !scoutedHit ? ActiveNow() : null;
+            HashSet<int> shown = before > 0 && BurstActive && BorrowedLightMod.GS.ScoutLifebloodHit && !scoutedHit ? ActiveNow() : null;
             orig(self, go, damageSide, damageAmount, hazardType);
             if (!BurstActive || PlayerData.instance == null) return;
             int broken = before - PlayerData.instance.healthBlue;
@@ -317,7 +317,7 @@ namespace DeityRun.Blessings
                 GameManager.instance.StartCoroutine(ScoutHit(shown));
             }
             if (broken > 0) BurstAt(self.transform.position, broken, self.gameObject,
-                DeityRunMod.GS.ShellBurstRadius, DeityRunMod.GS.ShellBurstNailMultiple, "lifeblood");
+                BorrowedLightMod.GS.ShellBurstRadius, BorrowedLightMod.GS.ShellBurstNailMultiple, "lifeblood");
         }
 
         // ---- Scouting the game's own lifeblood break (0.9.40), for the grenade's look ----
@@ -349,7 +349,7 @@ namespace DeityRun.Blessings
             }
             var sounds = Object.FindObjectsOfType<AudioSource>().Where(a => a != null && a.isPlaying && a.clip != null && !a.loop)
                 .Select(a => $"{a.clip.name} from {PathOf(a.transform)}").Distinct();
-            DeityRunMod.Instance.Log("Shell scouting: a lifeblood mask broke; what appeared:\n    " + string.Join("\n    ", lines) +
+            BorrowedLightMod.Instance.Log("Shell scouting: a lifeblood mask broke; what appeared:\n    " + string.Join("\n    ", lines) +
                 "\n  playing: " + string.Join("; ", sounds));
         }
 
@@ -381,7 +381,7 @@ namespace DeityRun.Blessings
                 });
                 struck++;
             }
-            DeityRunMod.Instance.Log($"Shell: {masks} {what} burst for {damage}, {struck} enemies within {radius:0.0}");
+            BorrowedLightMod.Instance.Log($"Shell: {masks} {what} burst for {damage}, {struck} enemies within {radius:0.0}");
             BlueRing.Play(at, radius);
         }
     }
@@ -396,7 +396,7 @@ namespace DeityRun.Blessings
 
         public static void Play(Vector2 at, float radius)
         {
-            var go = new GameObject("DeityRun Lifeblood Burst");
+            var go = new GameObject("BorrowedLight Lifeblood Burst");
             go.transform.position = new Vector3(at.x, at.y, -0.5f);
             var r = go.AddComponent<BlueRing>();
             r.radius = radius;

@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
+using BorrowedLight.Generation;
 using HutongGames.PlayMaker;
 using ItemChanger;
 using ItemChanger.Extensions;
@@ -11,7 +11,7 @@ using ItemChanger.Internal;
 using UnityEngine;
 using Random = System.Random;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Hub stage 2: each loop, one NPC is lost in a room of the main path. They stand a little inside
@@ -49,16 +49,16 @@ namespace DeityRun.Hub
         /// <summary>When a loop starts: who's lost in it, and in which room.</summary>
         public static void Schedule(int loop, LoopLayout layout, int runSeed)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls.RescueOrder.Count == 0)
             {
                 var rng = new Random(unchecked(runSeed * 31 + 12345));
                 ls.RescueOrder = NpcRoster.All.Select(n => n.Id).OrderBy(_ => rng.Next()).ToList();
-                DeityRunMod.Instance.Log($"Lost this run, loop by loop: {string.Join(", ", ls.RescueOrder)}");
+                BorrowedLightMod.Instance.Log($"Lost this run, loop by loop: {string.Join(", ", ls.RescueOrder)}");
             }
 
-            string id = !string.IsNullOrEmpty(DeityRunMod.GS.ForceRescue) && NpcRoster.Get(DeityRunMod.GS.ForceRescue) != null
-                ? DeityRunMod.GS.ForceRescue
+            string id = !string.IsNullOrEmpty(BorrowedLightMod.GS.ForceRescue) && NpcRoster.Get(BorrowedLightMod.GS.ForceRescue) != null
+                ? BorrowedLightMod.GS.ForceRescue
                 : loop <= ls.RescueOrder.Count && !ls.Rescued.Contains(ls.RescueOrder[loop - 1])
                     ? ls.RescueOrder[loop - 1]
                     // Already rescued (Bretta the base-game way): the next one still lost, if any.
@@ -66,7 +66,7 @@ namespace DeityRun.Hub
             if (id == null || ls.Rescued.Contains(id))
             {
                 ls.RescueByLoop.Remove(loop);
-                DeityRunMod.Instance.Log($"  Nobody is lost in loop {loop}");
+                BorrowedLightMod.Instance.Log($"  Nobody is lost in loop {loop}");
                 return;
             }
 
@@ -88,7 +88,7 @@ namespace DeityRun.Hub
             if (candidates.Count == 0)
             {
                 ls.RescueByLoop.Remove(loop);
-                DeityRunMod.Instance.LogWarn($"  No room for {id} in loop {loop}; they stay lost");
+                BorrowedLightMod.Instance.LogWarn($"  No room for {id} in loop {loop}; they stay lost");
                 return;
             }
             var later = candidates.Where(i => i >= layout.MainPath.Count / 3).ToList();
@@ -97,13 +97,13 @@ namespace DeityRun.Hub
             int chosen = pick[roomRng.Next(pick.Count)];
             string at = layout.MainPath[chosen].Entry;
             ls.RescueByLoop[loop] = new RescueSpot { Id = id, Scene = SceneOf(at), Gate = GateOf(at) };
-            DeityRunMod.Instance.Log($"  {NpcRoster.Get(id).Name} is lost in room {chosen + 1}, {at}");
+            BorrowedLightMod.Instance.Log($"  {NpcRoster.Get(id).Name} is lost in room {chosen + 1}, {at}");
         }
 
         /// <summary>Every room entered during a loop: stands the lost NPC in theirs.</summary>
         public static void OnRoomEntered(string scene)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             int loop = ls.LoopsCompleted + 1;
             if (!ls.LoopActive || !ls.RescueByLoop.TryGetValue(loop, out RescueSpot spot)) return;
             if (spot.Scene != scene || DirtmouthFigures.IsRescued(spot.Id)) return;
@@ -115,7 +115,7 @@ namespace DeityRun.Hub
         {
             yield return null;
             try { Spawn(spot); }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Couldn't stand {spot.Id} in {spot.Scene}: {e}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Couldn't stand {spot.Id} in {spot.Scene}: {e}"); }
         }
 
         private static void Spawn(RescueSpot spot)
@@ -126,7 +126,7 @@ namespace DeityRun.Hub
             GameObject template = cornifer ? CorniferVisit.Template : NpcRoster.LostTemplate(spot.Id) ?? NpcRoster.Template(spot.Id);
             if (n == null || template == null)
             {
-                DeityRunMod.Instance.LogWarn($"No figure to stand {spot.Id} in {spot.Scene}");
+                BorrowedLightMod.Instance.LogWarn($"No figure to stand {spot.Id} in {spot.Scene}");
                 return;
             }
             var doors = UnityEngine.Object.FindObjectsOfType<TransitionPoint>().Where(t => t.gameObject.scene.name == spot.Scene).ToList();
@@ -135,7 +135,7 @@ namespace DeityRun.Hub
                 ?? doors.Where(t => SideDoor(t.name)).OrderBy(t => t.name).FirstOrDefault();
             if (door == null)
             {
-                DeityRunMod.Instance.LogWarn($"No side door in {spot.Scene} to stand {n.Name} by");
+                BorrowedLightMod.Instance.LogWarn($"No side door in {spot.Scene} to stand {n.Name} by");
                 return;
             }
 
@@ -147,7 +147,7 @@ namespace DeityRun.Hub
             // The door they came in by first; if there's no floor to walk in on there, the door the
             // loop leaves the room by (the Knight passes both).
             var tryDoors = new List<TransitionPoint> { door };
-            string exitGate = DeityRunMod.LS.Links?.Where(l => SceneOf(l.Exit) == spot.Scene).Select(l => GateOf(l.Exit)).FirstOrDefault(g => SideDoor(g) && g != door.name);
+            string exitGate = BorrowedLightMod.LS.Links?.Where(l => SceneOf(l.Exit) == spot.Scene).Select(l => GateOf(l.Exit)).FirstOrDefault(g => SideDoor(g) && g != door.name);
             TransitionPoint exitDoor = exitGate == null ? null : doors.FirstOrDefault(t => t.name == exitGate);
             if (exitDoor != null) tryDoors.Add(exitDoor);
 
@@ -164,7 +164,7 @@ namespace DeityRun.Hub
                 d = door.respawnMarker != null ? door.respawnMarker.transform.position : door.transform.position;
                 walk = WalkIn(new Vector2(d.x, d.y), fromLeft ? 1f : -1f, 10f, out stopped);
                 if (walk.Count > 0) break;
-                DeityRunMod.Instance.Log($"Lost {n.Name}: no floor to stand on inside {spot.Scene}[{door.name}] ({stopped})");
+                BorrowedLightMod.Instance.Log($"Lost {n.Name}: no floor to stand on inside {spot.Scene}[{door.name}] ({stopped})");
             }
             if (walk.Count > 0)
             {
@@ -196,15 +196,15 @@ namespace DeityRun.Hub
                     // 0.9.218: Cornifer has no rescue to fall back on: any wide enough floor in the room
                     // will do (Waterways_07's doors open over drops, so he was never placed in loop 5).
                     Vector3? anywhere = Platform(-2.8f, 2.8f, new Vector2(d.x, d.y), out string where);
-                    if (anywhere == null) { DeityRunMod.Instance.LogWarn($"Cornifer: no floor anywhere in {spot.Scene} for him; he isn't met this descent"); return; }
+                    if (anywhere == null) { BorrowedLightMod.Instance.LogWarn($"Cornifer: no floor anywhere in {spot.Scene} for him; he isn't met this descent"); return; }
                     at = anywhere;
                     how = where;
                 }
                 else
                 {
-                DeityRunMod.Instance.LogWarn($"No solid floor inside {spot.Scene}[{door.name}] to stand {n.Name} on: {how}; they're rescued without being met");
-                if (DeityRunMod.LS.Rescued.Add(spot.Id))
-                    DeityRunMod.Instance.Log($"Rescued {n.Name}: they'll be in Dirtmouth");
+                BorrowedLightMod.Instance.LogWarn($"No solid floor inside {spot.Scene}[{door.name}] to stand {n.Name} on: {how}; they're rescued without being met");
+                if (BorrowedLightMod.LS.Rescued.Add(spot.Id))
+                    BorrowedLightMod.Instance.Log($"Rescued {n.Name}: they'll be in Dirtmouth");
                 return;
                 }
             }
@@ -239,15 +239,15 @@ namespace DeityRun.Hub
             FigureBuilder.GroundTo(group, at.Value.y, onlyLift: true);
             GameObject fig = group[0];
 
-            if (cornifer) { CorniferVisit.MakeTalkable(fig, spot); DeityRunMod.Instance.Log($"Cornifer stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}; {how}"); return; }
+            if (cornifer) { CorniferVisit.MakeTalkable(fig, spot); BorrowedLightMod.Instance.Log($"Cornifer stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}; {how}"); return; }
             if (!MakeTalkable(fig, spot, group))
             {
                 // Without a working conversation, rescue them on approach so the run isn't stuck.
-                DeityRunMod.Instance.LogWarn($"{n.Name}'s conversation couldn't be set up; they're rescued on sight");
+                BorrowedLightMod.Instance.LogWarn($"{n.Name}'s conversation couldn't be set up; they're rescued on sight");
                 Rescue(spot, group);
                 return;
             }
-            DeityRunMod.Instance.Log($"Lost {n.Name} stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}, {at.Value.y - d.y:+0.0;-0.0} from where the Knight comes in; {how}");
+            BorrowedLightMod.Instance.Log($"Lost {n.Name} stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}, {at.Value.y - d.y:+0.0;-0.0} from where the Knight comes in; {how}");
             GameManager.instance.StartCoroutine(ReportState(fig, n.Name));
         }
 
@@ -448,8 +448,8 @@ namespace DeityRun.Hub
 
         private static void Rescue(RescueSpot spot, List<GameObject> group)
         {
-            if (DeityRunMod.LS.Rescued.Add(spot.Id))
-                DeityRunMod.Instance.Log($"Rescued {NpcRoster.Get(spot.Id)?.Name ?? spot.Id}: they'll be in Dirtmouth");
+            if (BorrowedLightMod.LS.Rescued.Add(spot.Id))
+                BorrowedLightMod.Instance.Log($"Rescued {NpcRoster.Get(spot.Id)?.Name ?? spot.Id}: they'll be in Dirtmouth");
             GameManager.instance.StartCoroutine(FadeAway(group));
         }
 
@@ -474,7 +474,7 @@ namespace DeityRun.Hub
         {
             yield return new WaitForSeconds(1f);
             PlayMakerFSM control = fig != null ? fig.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "npc_control") : null;
-            if (control != null) DeityRunMod.Instance.Log($"Lost {name}'s npc_control is in state {control.ActiveStateName}");
+            if (control != null) BorrowedLightMod.Instance.Log($"Lost {name}'s npc_control is in state {control.ActiveStateName}");
         }
     }
 }

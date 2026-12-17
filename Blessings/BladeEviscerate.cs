@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Trained Great Slash (0.9.166), after the Mercenary's Eviscerate in Risk of Rain: let go from
@@ -37,7 +37,7 @@ namespace DeityRun.Blessings
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Blade Eviscerate");
+            var go = new GameObject("BorrowedLight Blade Eviscerate");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<BladeEviscerate>();
             source = go;
@@ -63,10 +63,10 @@ namespace DeityRun.Blessings
             Vector2 at = Centre(h.gameObject);
             string scene = GameManager.instance != null ? GameManager.instance.sceneName : "";
             var foes = InReach(h, at, scene, out string skipped);
-            if (skipped.Length > 0) DeityRunMod.Instance.Log($"Blade: Eviscerate left out {skipped}");
+            if (skipped.Length > 0) BorrowedLightMod.Instance.Log($"Blade: Eviscerate left out {skipped}");
             if (foes.Count == 0)
             {
-                DeityRunMod.Instance.Log("Blade: trained Great Slash with no foe in reach: as usual");
+                BorrowedLightMod.Instance.Log("Blade: trained Great Slash with no foe in reach: as usual");
                 return;
             }
             StartCoroutine(Run(h, foes));
@@ -78,7 +78,7 @@ namespace DeityRun.Blessings
         /// </summary>
         private static List<HealthManager> InReach(HeroController h, Vector2 at, string scene, out string skipped)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             float facing = h.cState.facingRight ? 1f : -1f;
             float ahead = Mathf.Max(1f, gs.BladeEviscerateAhead);
             float behind = Mathf.Max(0f, gs.BladeEviscerateBehind);
@@ -162,15 +162,15 @@ namespace DeityRun.Blessings
             // found to give back later: in 0.9.166 that left the Knight floating until the next room.
             if (rb != null) { rb.gravityScale = 0f; rb.velocity = Vector2.zero; }
 
-            int cuts = Mathf.Max(1, DeityRunMod.GS.BladeEviscerateCuts);
+            int cuts = Mathf.Max(1, BorrowedLightMod.GS.BladeEviscerateCuts);
             int nail = PlayerData.instance != null ? PlayerData.instance.nailDamage : 5;
-            int damage = Mathf.Max(1, Mathf.RoundToInt(nail * Mathf.Max(0.1f, DeityRunMod.GS.BladeEviscerateDamage)));
-            float gap = Mathf.Max(0.02f, DeityRunMod.GS.BladeEviscerateInterval);
+            int damage = Mathf.Max(1, Mathf.RoundToInt(nail * Mathf.Max(0.1f, BorrowedLightMod.GS.BladeEviscerateDamage)));
+            float gap = Mathf.Max(0.02f, BorrowedLightMod.GS.BladeEviscerateInterval);
             var struck = new List<string>();
             // 0.9.168: a guardian takes up to BladeEviscerateBossCuts (3) cuts in a row before the next
             // foe; any other foe one at a time; round again until all the cuts are spent. Each cut goes
             // out from where the Knight vanished, not foe to foe.
-            int bossCuts = Mathf.Max(1, DeityRunMod.GS.BladeEviscerateBossCuts);
+            int bossCuts = Mathf.Max(1, BorrowedLightMod.GS.BladeEviscerateBossCuts);
             int at = 0, inRow = 0;
             for (int i = 0; i < cuts; i++)
             {
@@ -200,7 +200,7 @@ namespace DeityRun.Blessings
                 yield return new WaitForSeconds(gap);
             }
             Restore();
-            DeityRunMod.Instance.Log($"Blade: trained Great Slash: {struck.Count} cuts of {damage}: {string.Join(", ", struck.ToArray())}");
+            BorrowedLightMod.Instance.Log($"Blade: trained Great Slash: {struck.Count} cuts of {damage}: {string.Join(", ", struck.ToArray())}");
             yield return new WaitForSeconds(0.25f);   // a moment's grace on reappearing
             if (h != null) h.cState.invulnerable = false;
         }
@@ -228,7 +228,7 @@ namespace DeityRun.Blessings
                     hero.RegainControl();
                     hero.StartAnimationControl();
                 }
-                else DeityRunMod.Instance.Log($"Blade: the Eviscerate's over with the Great Slash's machine in \"{art}\"; it finishes the art");
+                else BorrowedLightMod.Instance.Log($"Blade: the Eviscerate's over with the Great Slash's machine in \"{art}\"; it finishes the art");
                 RecentUntil = Time.time + 2f;
                 StartCoroutine(KeepGravity(hero));
             }
@@ -260,7 +260,7 @@ namespace DeityRun.Blessings
                 if (!gravityLogged)
                 {
                     gravityLogged = true;
-                    DeityRunMod.Instance.Log($"Blade: the Knight's gravity was {rb.gravityScale:0.00} {t:0.00}s after the Eviscerate (held at {gravity:0.00}); put back to {Gravity(h):0.00}");
+                    BorrowedLightMod.Instance.Log($"Blade: the Knight's gravity was {rb.gravityScale:0.00} {t:0.00}s after the Eviscerate (held at {gravity:0.00}); put back to {Gravity(h):0.00}");
                 }
                 rb.gravityScale = Gravity(h);
             }
@@ -284,7 +284,7 @@ namespace DeityRun.Blessings
             beamPrefab = typeof(HeroController).GetField("grubberFlyBeamPrefabR", any)?.GetValue(h) as GameObject;
             cutClip = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name.ToLowerInvariant().Contains("great_slash"))
                 ?? Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == "hero_sword_1");
-            DeityRunMod.Instance.Log($"Blade: trained Great Slash draws with {(beamPrefab != null ? beamPrefab.name : "no Grubberfly wave (drawn plain)")}; cuts sound as {cutClip?.name ?? "nothing"}");
+            BorrowedLightMod.Instance.Log($"Blade: trained Great Slash draws with {(beamPrefab != null ? beamPrefab.name : "no Grubberfly wave (drawn plain)")}; cuts sound as {cutClip?.name ?? "nothing"}");
         }
 
         /// <summary>A Grubberfly's Elegy wave from a to b, held still and fading: the look of the wave, none of its doing.</summary>

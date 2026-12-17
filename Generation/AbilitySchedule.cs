@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace DeityRun.Generation
+namespace BorrowedLight.Generation
 {
     /// <summary>A loop's key ability: the ItemChanger item, and the logic terms it gives.</summary>
     public sealed class KeyAbility

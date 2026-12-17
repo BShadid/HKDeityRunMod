@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Run;
+using BorrowedLight.Run;
 using ItemChanger;
 using ItemChanger.Internal;
 using ItemChanger.UIDefs;
@@ -12,14 +12,14 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
-    /// The blessing menu, after choosing Deity Run on the play mode menu: a row of deity cards with
+    /// The blessing menu, after choosing Borrowed Light on the play mode menu: a row of deity cards with
     /// the one in focus in the center. Left and right slide every card one slot over, wrapping
     /// around, to bring the next deity to the center. Confirming the centered card starts the run
     /// with that blessing; Go Alone, bottom right, starts it with none. The logo below the row,
-    /// selected or hovered, shows what a Deity Run is. Under the row, a details panel tells what the
+    /// selected or hovered, shows what a Borrowed Light run is. Under the row, a details panel tells what the
     /// focused deity changes (0.9.50; see ShowDetails).
     ///
     /// Seven slots are drawn, from three left of center to three right. Each shows the deity that
@@ -52,7 +52,7 @@ namespace DeityRun.Blessings
         private readonly List<Deity> deities = DeityTable.Cards;
         private readonly List<Slot> slots = new List<Slot>();
         private readonly SmallButton focusButton;     // the centered card's title: selectable, confirms
-        private readonly BigButton about;             // the logo: select or hover it to read what a Deity Run is
+        private readonly BigButton about;             // the logo: select or hover it to read what a Borrowed Light run is
         private readonly SmallButton goAlone;
         private readonly SmallButton tithesButton;    // above Go Alone: opens the Tithes menu (0.9.80)
         private readonly SmallButton devoutButton;    // above Tithes: each blessing brings its own tithe (pass 3)
@@ -78,7 +78,7 @@ namespace DeityRun.Blessings
         {
             this.sprites = sprites;
             this.start = start;
-            Page = new MenuPage("Deity Run Blessing", modeMenu);
+            Page = new MenuPage("Borrowed Light Blessing", modeMenu);
 
             for (int k = -SideSlots; k <= SideSlots; k++) slots.Add(MakeSlot(k));
 
@@ -86,7 +86,7 @@ namespace DeityRun.Blessings
             focusButton.MoveTo(new Vector2(0f, TitleY));
             focusButton.OnClick += ConfirmFocus;
 
-            // The logo: not a control, but the way to read what a Deity Run is.
+            // The logo: not a control, but the way to read what a Borrowed Light run is.
             about = new BigButton(Page, sprites.GetSprite("logo"));
             about.MoveTo(new Vector2(0f, LogoY));
             about.GameObject.transform.localScale *= LogoScale;
@@ -134,8 +134,8 @@ namespace DeityRun.Blessings
             devoutButton.OnClick += () =>
             {
                 if (Reading) return;
-                DeityRunMod.GS.Devout = !DeityRunMod.GS.Devout;
-                DeityRunMod.Instance.Log($"Blessing menu: Devout {(DeityRunMod.GS.Devout ? "on" : "off")}");
+                BorrowedLightMod.GS.Devout = !BorrowedLightMod.GS.Devout;
+                BorrowedLightMod.Instance.Log($"Blessing menu: Devout {(BorrowedLightMod.GS.Devout ? "on" : "off")}");
                 Refresh();
             };
 
@@ -236,8 +236,8 @@ namespace DeityRun.Blessings
             return img;
         }
 
-        /// <summary>What a Deity Run is, for a player about to pick a blessing. No spoilers.</summary>
-        private const string AboutTitle = "DEITY RUN";
+        /// <summary>What a Borrowed Light run is, for a player about to pick a blessing. No spoilers.</summary>
+        private const string AboutTitle = "BORROWED LIGHT";
         private const string AboutText =
             "Hallownest has been rearranged. Each time you drop down the well in Dirtmouth, its rooms join into " +
             "a path you have never walked, ending at a guardian who bars the way home.\n\n" +
@@ -329,7 +329,7 @@ namespace DeityRun.Blessings
 
         private void BuildAboutPanel()
         {
-            aboutPanel = new GameObject("About Deity Run");
+            aboutPanel = new GameObject("About Borrowed Light");
             aboutPanel.transform.SetParent(Page.self.transform, false);
             // Just above the logo it opens from (0.9.54; it stood over the cards before).
             aboutPanel.AddComponent<RectTransform>().localPosition = new Vector2(0f, AboutY);
@@ -533,7 +533,7 @@ namespace DeityRun.Blessings
         /// </summary>
         private static string DevoutLine(string deityId)
         {
-            if (!DeityRunMod.GS.Devout || !Tithes.AnyOwnFound()) return null;
+            if (!BorrowedLightMod.GS.Devout || !Tithes.AnyOwnFound()) return null;
             TitheDef own = Tithes.OwnFor(deityId);
             if (own == null) return null;
             if (!own.Built) return $"<color=#8c8c99>Devout: this blessing's tithe is still to come</color>";
@@ -563,7 +563,7 @@ namespace DeityRun.Blessings
             }
             catch (Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Couldn't {(show ? "show" : "hide")} the mod list: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Couldn't {(show ? "show" : "hide")} the mod list: {e.Message}");
             }
         }
 
@@ -624,8 +624,8 @@ namespace DeityRun.Blessings
             if (devoutButton == null) return;
             bool shown = Tithes.AnyOwnFound();
             devoutButton.GameObject.SetActive(shown);
-            devoutButton.Text.text = $"Devout: {(DeityRunMod.GS.Devout ? "On" : "Off")}";
-            devoutButton.Text.color = DeityRunMod.GS.Devout ? new Color(1f, 0.82f, 0.35f) : Color.white;
+            devoutButton.Text.text = $"Devout: {(BorrowedLightMod.GS.Devout ? "On" : "Off")}";
+            devoutButton.Text.color = BorrowedLightMod.GS.Devout ? new Color(1f, 0.82f, 0.35f) : Color.white;
             if (shown) tithesButton.SetNeighbor(Neighbor.Up, devoutButton);
             else tithesButton.SetNeighbor(Neighbor.Up, focusButton);
         }
@@ -637,7 +637,7 @@ namespace DeityRun.Blessings
             if (charmSprites.TryGetValue(item, out Sprite cached)) return cached;
             Sprite sprite = null;
             try { sprite = (Finder.GetItem(item)?.UIDef as MsgUIDef)?.sprite?.Value; }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"No icon for {item}: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"No icon for {item}: {e.Message}"); }
             charmSprites[item] = sprite;
             return sprite;
         }
@@ -679,7 +679,7 @@ namespace DeityRun.Blessings
 
             MouseAbout();
 
-            // The logo selected (a controller), or the mouse's rules (MouseAbout): what a Deity Run is.
+            // The logo selected (a controller), or the mouse's rules (MouseAbout): what a Borrowed Light run is.
             float target = AboutWanted ? 1f : 0f;
             if (aboutAlpha != target)
             {

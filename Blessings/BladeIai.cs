@@ -6,7 +6,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Trained Dash Slash (0.9.170; reworked 0.9.172): the delayed cut. Let go from the second charge,
@@ -25,7 +25,7 @@ namespace DeityRun.Blessings
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Blade Iai");
+            var go = new GameObject("BorrowedLight Blade Iai");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<BladeIai>();
             source = go;
@@ -72,7 +72,7 @@ namespace DeityRun.Blessings
         }
 
         private static bool TrainedDash() =>
-            DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && DeityRunMod.LS.BladeArtsTrained.Contains("Dash");
+            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BorrowedLightMod.LS.BladeArtsTrained.Contains("Dash");
 
         private static GameObject DashSlash() =>
             HeroController.instance?.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Dash Slash")?.gameObject;
@@ -114,7 +114,7 @@ namespace DeityRun.Blessings
             if (body == null) return true;
             Vector2 dir = h.cState.facingRight ? Vector2.right : Vector2.left;
             Vector2 size = new Vector2(0.5f, body.bounds.size.y);
-            float reach = Mathf.Max(1f, DeityRunMod.GS.BladeIaiPathReach);
+            float reach = Mathf.Max(1f, BorrowedLightMod.GS.BladeIaiPathReach);
             RaycastHit2D wall = Physics2D.BoxCast(body.bounds.center, size, 0f, dir, reach, 1 << 8);
             if (wall.collider != null) reach = wall.distance;
             string scene = GameManager.instance != null ? GameManager.instance.sceneName : "";
@@ -140,7 +140,7 @@ namespace DeityRun.Blessings
             {
                 if (!backdropUp) BladeOvercharge.ShowDashBackdrop(slash);   // a foe looked to be there, but nothing was struck
                 backdropUp = true;
-                DeityRunMod.Instance.Log("Blade: trained Dash Slash: it struck no foe, no delayed cut");
+                BorrowedLightMod.Instance.Log("Blade: trained Dash Slash: it struck no foe, no delayed cut");
                 running = false;
             }
         }
@@ -155,10 +155,10 @@ namespace DeityRun.Blessings
             HeroController h = HeroController.instance;
             bool facingRight = h == null || h.cState.facingRight;
             int nail = PlayerData.instance != null ? PlayerData.instance.nailDamage : 5;
-            int cut = Mathf.Max(1, Mathf.RoundToInt(nail * Mathf.Max(0.1f, DeityRunMod.GS.BladeIaiDamage)));
+            int cut = Mathf.Max(1, Mathf.RoundToInt(nail * Mathf.Max(0.1f, BorrowedLightMod.GS.BladeIaiDamage)));
             int damage = cut + heldDamage;
             bool finisher = BladeFinisher.Due(foe, damage);   // 0.9.187: a guardian's last blow
-            if (h != null) Through(h, foe, facingRight, finisher ? Mathf.Max(0f, DeityRunMod.GS.BladeFinisherPast) : 0f);   // 0.9.175: out the other side of it, as the cut is made; 0.9.189: well past it for the finisher
+            if (h != null) Through(h, foe, facingRight, finisher ? Mathf.Max(0f, BorrowedLightMod.GS.BladeFinisherPast) : 0f);   // 0.9.175: out the other side of it, as the cut is made; 0.9.189: well past it for the finisher
             Look();
             if (!finisher)
             {
@@ -168,20 +168,20 @@ namespace DeityRun.Blessings
             }
             if (!backdropUp) BladeOvercharge.ShowDashBackdrop(armedSlash);
             backdropUp = true;
-            GameObject strike = Strike(foe, facingRight, finisher ? Mathf.Max(0.1f, DeityRunMod.GS.BladeFinisherStrikeScale) : 1f);   // 0.9.190: bigger for the finisher
+            GameObject strike = Strike(foe, facingRight, finisher ? Mathf.Max(0.1f, BorrowedLightMod.GS.BladeFinisherStrikeScale) : 1f);   // 0.9.190: bigger for the finisher
             if (strike != null) StartCoroutine(StrikeShow(strike));
 
             if (finisher)
             {
                 string who = Clean(foe.name);
                 yield return BladeFinisher.Play(this, foe, strike, cutClip, () => Land(foe, damage, facingRight));
-                DeityRunMod.Instance.Log($"Blade: trained Dash Slash: the finisher on {who}: {cut} + the Dash Slash's held {heldDamage}");
+                BorrowedLightMod.Instance.Log($"Blade: trained Dash Slash: the finisher on {who}: {cut} + the Dash Slash's held {heldDamage}");
                 target = null;
                 running = false;
                 yield break;
             }
 
-            float beat = Mathf.Max(0f, DeityRunMod.GS.BladeIaiDelay);
+            float beat = Mathf.Max(0f, BorrowedLightMod.GS.BladeIaiDelay);
             Vector3 held = foe.transform.position;
             Rigidbody2D rb = foe.GetComponent<Rigidbody2D>();
             tk2dSpriteAnimator anim = foe.GetComponent<tk2dSpriteAnimator>();
@@ -198,7 +198,7 @@ namespace DeityRun.Blessings
 
             string name = foe != null ? Clean(foe.name) : "?";
             Land(foe, damage, facingRight);
-            DeityRunMod.Instance.Log($"Blade: trained Dash Slash: the delayed cut on {name}: {cut} + the Dash Slash's held {heldDamage}, after a beat of {beat:0.00}s");
+            BorrowedLightMod.Instance.Log($"Blade: trained Dash Slash: the delayed cut on {name}: {cut} + the Dash Slash's held {heldDamage}, after a beat of {beat:0.00}s");
             target = null;
             running = false;
         }
@@ -233,7 +233,7 @@ namespace DeityRun.Blessings
             Bounds kb = body.bounds;
             Bounds fb = BoundsOf(foe);
             float dir = facingRight ? 1f : -1f;
-            float gap = Mathf.Max(0f, DeityRunMod.GS.BladeIaiThroughGap);
+            float gap = Mathf.Max(0f, BorrowedLightMod.GS.BladeIaiThroughGap);
             float edge = facingRight ? fb.max.x : fb.min.x;
             Vector2 size = new Vector2(kb.size.x * 0.95f, kb.size.y * 0.95f);
             Vector3 offset = h.transform.position - kb.center;   // where the body sits on the Knight
@@ -253,10 +253,10 @@ namespace DeityRun.Blessings
                 Rigidbody2D rb = h.GetComponent<Rigidbody2D>();
                 if (rb != null) rb.position = to;
                 StartCoroutine(Grace(h));
-                DeityRunMod.Instance.Log($"Blade: the delayed cut: the Knight through {Clean(foe.name)}, to x {to.x:0.0}");
+                BorrowedLightMod.Instance.Log($"Blade: the delayed cut: the Knight through {Clean(foe.name)}, to x {to.x:0.0}");
                 return;
             }
-            DeityRunMod.Instance.Log($"Blade: the delayed cut: no room past {Clean(foe.name)}; the Knight stays");
+            BorrowedLightMod.Instance.Log($"Blade: the delayed cut: no room past {Clean(foe.name)}; the Knight stays");
         }
 
         private static IEnumerator Grace(HeroController h)
@@ -279,7 +279,7 @@ namespace DeityRun.Blessings
         private GameObject Strike(HealthManager foe, bool facingRight, float more = 1f)
         {
             Bounds b = BoundsOf(foe);
-            var go = new GameObject("DeityRun Delayed Cut");
+            var go = new GameObject("BorrowedLight Delayed Cut");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             go.transform.position = new Vector3(b.center.x, b.center.y, foe.transform.position.z - 0.05f);
             Renderer r;
@@ -291,9 +291,9 @@ namespace DeityRun.Blessings
                 r = sr;
             }
             float native = Mathf.Max(0.05f, r.bounds.size.x);
-            float want = Mathf.Max(b.size.x * 1.6f, Mathf.Max(0.5f, DeityRunMod.GS.BladeIaiStrikeWidth))
-                * Mathf.Max(0.1f, DeityRunMod.GS.BladeIaiStrikeScale)    // 0.9.176: twice the 0.9.175 size
-                * Mathf.Max(0.1f, DeityRunMod.GS.BladeIaiStrikeSize)     // 0.9.177: twice that again
+            float want = Mathf.Max(b.size.x * 1.6f, Mathf.Max(0.5f, BorrowedLightMod.GS.BladeIaiStrikeWidth))
+                * Mathf.Max(0.1f, BorrowedLightMod.GS.BladeIaiStrikeScale)    // 0.9.176: twice the 0.9.175 size
+                * Mathf.Max(0.1f, BorrowedLightMod.GS.BladeIaiStrikeSize)     // 0.9.177: twice that again
                 * more;
             float k = want / native;
             go.transform.localScale = cutId < 0 && cutSprite == null
@@ -302,10 +302,10 @@ namespace DeityRun.Blessings
             MeshRenderer body = HeroController.instance != null ? HeroController.instance.GetComponent<MeshRenderer>() : null;
             if (body != null) { r.sortingLayerID = body.sortingLayerID; r.sortingOrder = body.sortingOrder + 1; }
             // 0.9.176: the picture's own middle on the foe's middle (its pivot sat low, so the cut ran under the foe).
-            Vector3 want0 = new Vector3(b.center.x, b.center.y + DeityRunMod.GS.BladeIaiStrikeRaise, go.transform.position.z);
+            Vector3 want0 = new Vector3(b.center.x, b.center.y + BorrowedLightMod.GS.BladeIaiStrikeRaise, go.transform.position.z);
             Vector3 drawn = r.bounds.center;
             // 0.9.177: and lifted by a share of its own height, so the cut sits over the foe, not under it.
-            float lift = r.bounds.size.y * DeityRunMod.GS.BladeIaiStrikeLift;
+            float lift = r.bounds.size.y * BorrowedLightMod.GS.BladeIaiStrikeLift;
             go.transform.position += new Vector3(want0.x - drawn.x, want0.y - drawn.y + lift, 0f);
             return go;
         }
@@ -324,7 +324,7 @@ namespace DeityRun.Blessings
                 if (strike == null) yield break;
                 yield return null;
             }
-            if (strike != null) yield return FadeAny(strike, Mathf.Max(0.02f, DeityRunMod.GS.BladeIaiStrikeLinger));
+            if (strike != null) yield return FadeAny(strike, Mathf.Max(0.02f, BorrowedLightMod.GS.BladeIaiStrikeLinger));
         }
 
         private static IEnumerator FadeAny(GameObject go, float time)
@@ -357,7 +357,7 @@ namespace DeityRun.Blessings
         {
             if (preloaded != null && preloaded.TryGetValue(WebScene, out var objects) && objects.TryGetValue(WebPath, out GameObject go) && go != null)
                 webLibrary = go.GetComponent<tk2dSpriteAnimator>()?.Library ?? go.GetComponentInChildren<tk2dSpriteAnimator>(true)?.Library;
-            DeityRunMod.Instance.Log(webLibrary != null
+            BorrowedLightMod.Instance.Log(webLibrary != null
                 ? $"Blade: the webbed Knight's animations kept ({webLibrary.name}): " + string.Join(", ", webLibrary.clips.Where(c => c != null && c.frames != null).Select(c => $"{c.name} {c.frames.Length}f").ToArray())
                 : $"Blade: the webbed Knight ({WebScene}/{WebPath}) didn't load; the delayed cut looks for its picture by name");
         }
@@ -370,7 +370,7 @@ namespace DeityRun.Blessings
         {
             collection = null; id = -1; what = null;
             if (webLibrary == null) return false;
-            string wanted = DeityRunMod.GS.BladeIaiFrame;
+            string wanted = BorrowedLightMod.GS.BladeIaiFrame;
             float widest = -1f;
             foreach (tk2dSpriteAnimationClip c in webLibrary.clips)
             {
@@ -405,7 +405,7 @@ namespace DeityRun.Blessings
         {
             if (looked && (cutId >= 0 || cutSprite != null)) return;   // found; else looked for again each time
             looked = true;
-            string wanted = DeityRunMod.GS.BladeIaiSprite;
+            string wanted = BorrowedLightMod.GS.BladeIaiSprite;
             bool Fits(string n)
             {
                 if (string.IsNullOrEmpty(n)) return false;
@@ -444,7 +444,7 @@ namespace DeityRun.Blessings
                 ?? clips.FirstOrDefault(c => c != null && Fits(c.name))
                 ?? clips.FirstOrDefault(c => c != null && c.name.ToLowerInvariant().Contains("great_slash"));
             string drawn = cutId >= 0 ? $"{cutCollection.name}/{cutCollection.spriteDefinitions[cutId].name}" : cutSprite != null ? cutSprite.name : "a plain white line";
-            DeityRunMod.Instance.Log($"Blade: the delayed cut draws as {drawn}, sounds as {cutClip?.name ?? "nothing"}; " +
+            BorrowedLightMod.Instance.Log($"Blade: the delayed cut draws as {drawn}, sounds as {cutClip?.name ?? "nothing"}; " +
                 $"pictures loaded that could be the web-escape slash ({seen.Count}; set BladeIaiSprite to one): {(seen.Count > 0 ? string.Join(", ", seen.ToArray()) : "none")}");
         }
 
@@ -470,15 +470,15 @@ namespace DeityRun.Blessings
         private void Flash()
         {
             // 0.9.176: none with Less Flashing Lights' "Remove CDash flashes" on (taken to cover every nail art).
-            if (LessFlashing.NailArtFlashesOff || DeityRunMod.GS.BladeIaiFlash <= 0f)
+            if (LessFlashing.NailArtFlashesOff || BorrowedLightMod.GS.BladeIaiFlash <= 0f)
             {
-                if (!calmLogged) DeityRunMod.Instance.Log("Blade: the delayed cut's white flash is left out (Less Flashing Lights, or BladeIaiFlash 0)");
+                if (!calmLogged) BorrowedLightMod.Instance.Log("Blade: the delayed cut's white flash is left out (Less Flashing Lights, or BladeIaiFlash 0)");
                 calmLogged = true;
                 return;
             }
             if (flash == null)
             {
-                GameObject canvas = Hud.Canvas("DeityRun Delayed Cut Flash", 300, out flash);
+                GameObject canvas = Hud.Canvas("BorrowedLight Delayed Cut Flash", 300, out flash);
                 var img = new GameObject("White", typeof(RectTransform), typeof(Image));
                 img.transform.SetParent(canvas.transform, false);
                 var rt = img.GetComponent<RectTransform>();
@@ -491,7 +491,7 @@ namespace DeityRun.Blessings
 
         private static IEnumerator FlashFade()
         {
-            float peak = Mathf.Clamp01(DeityRunMod.GS.BladeIaiFlash);
+            float peak = Mathf.Clamp01(BorrowedLightMod.GS.BladeIaiFlash);
             flash.alpha = peak;
             yield return new WaitForSecondsRealtime(FlashHold);
             for (float t = 0f; t < FlashFadeTime; t += Time.unscaledDeltaTime)

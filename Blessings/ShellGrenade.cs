@@ -4,7 +4,7 @@ using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Shell's left favor (0.9.38, replacing "Defense charms can cost nothing"): the lifeseed
@@ -30,7 +30,7 @@ namespace DeityRun.Blessings
     {
         private static ShellGrenade instance;
 
-        public static bool Active => ShellLifeblood.IsShell && (DeityRunMod.LS.LeftFavor || DeityRunMod.GS.TestLeftFavor);
+        public static bool Active => ShellLifeblood.IsShell && (BorrowedLightMod.LS.LeftFavor || BorrowedLightMod.GS.TestLeftFavor);
 
         private GameObject held;          // the lifeseed in the Knight's hand
         private bool heldWasWild;         // the mask it came from was a wild one (for the Bloodbank)
@@ -59,9 +59,9 @@ namespace DeityRun.Blessings
                 KeepSplash(cocoon);
                 Transform seed = FindSeed(cocoon.transform);
                 if (seed != null) Keep(seed.gameObject, $"{CocoonScene}/{CocoonPath}");
-                else DeityRunMod.Instance.LogWarn("Shell: the preloaded cocoon has no lifeseed inside; one will be copied from the first cocoon passed");
+                else BorrowedLightMod.Instance.LogWarn("Shell: the preloaded cocoon has no lifeseed inside; one will be copied from the first cocoon passed");
             }
-            else DeityRunMod.Instance.Log("Shell: no lifeblood cocoon preloaded; a lifeseed will be copied from the first cocoon passed (a blue drop until then)");
+            else BorrowedLightMod.Instance.Log("Shell: no lifeblood cocoon preloaded; a lifeseed will be copied from the first cocoon passed (a blue drop until then)");
         }
 
         /// <summary>
@@ -113,17 +113,17 @@ namespace DeityRun.Blessings
         /// <summary>Keeps a stripped, inactive copy of a lifeseed to throw.</summary>
         private static void Keep(GameObject seed, string from)
         {
-            var holder = new GameObject("DeityRun Lifeseed Template");
+            var holder = new GameObject("BorrowedLight Lifeseed Template");
             holder.SetActive(false);
             DontDestroyOnLoad(holder);
             if (seed.GetComponentsInChildren<Renderer>(true).Length == 0)
             {
-                DeityRunMod.Instance.Log($"Shell: {seed.name} from {from} has nothing to see; not kept");
+                BorrowedLightMod.Instance.Log($"Shell: {seed.name} from {from} has nothing to see; not kept");
                 Destroy(holder);
                 return;
             }
             GameObject copy = Instantiate(seed, holder.transform);
-            copy.name = "DeityRun Lifeseed";
+            copy.name = "BorrowedLight Lifeseed";
             copy.SetActive(true);   // active itself; the holder keeps it asleep
             ShadeAllyBody.Strip(copy, "the lifeseed");
             template = copy;
@@ -135,7 +135,7 @@ namespace DeityRun.Blessings
                 squirm = want.Select(w => clips.FirstOrDefault(c => c != null && c.name != null && c.name.ToLower().Contains(w))).FirstOrDefault(c => c != null)
                          ?? clips.FirstOrDefault(c => c != null && c.frames != null && c.frames.Length > 0);
             }
-            DeityRunMod.Instance.Log($"Shell: lifeseed kept from {from} ({seed.name}); animations {(a?.Library != null ? $"{a.Library.name}: " + string.Join(", ", a.Library.clips.Where(c => c != null).Select(c => $"{c.name} {c.frames?.Length ?? 0}f")) : "none")}; squirming with {squirm?.name ?? "nothing"}");
+            BorrowedLightMod.Instance.Log($"Shell: lifeseed kept from {from} ({seed.name}); animations {(a?.Library != null ? $"{a.Library.name}: " + string.Join(", ", a.Library.clips.Where(c => c != null).Select(c => $"{c.name} {c.frames?.Length ?? 0}f")) : "none")}; squirming with {squirm?.name ?? "nothing"}");
         }
 
         private static void Scout(GameObject root, string what)
@@ -156,7 +156,7 @@ namespace DeityRun.Blessings
             var held = root.GetComponentsInChildren<MonoBehaviour>(true).Where(mb => mb != null && !(mb is PlayMakerFSM))
                 .SelectMany(mb => ObjectsIn(mb, $"{mb.gameObject.name}/{mb.GetType().Name}", 0))
                 .Select(x => $"{x.path}: {x.value.name} ({x.value.GetType().Name})").Distinct();
-            DeityRunMod.Instance.Log($"Shell scouting: {what} ({PathOf(root.transform)} in {root.scene.name}):\n    " + string.Join("\n    ", lines) +
+            BorrowedLightMod.Instance.Log($"Shell scouting: {what} ({PathOf(root.transform)} in {root.scene.name}):\n    " + string.Join("\n    ", lines) +
                 $"\n  its machines' sounds: {string.Join("; ", sounds)}" +
                 $"\n  what its scripts hold:\n    " + string.Join("\n    ", held));
         }
@@ -173,7 +173,7 @@ namespace DeityRun.Blessings
                 .SelectMany(mb => ObjectsIn(mb, mb.GetType().Name, 0)).Where(x => x.value is AudioClip).ToList();
             var pick = clips.OrderBy(x => { string n = x.path.ToLower() + " " + x.value.name.ToLower(); return n.Contains("death") || n.Contains("break") || n.Contains("burst") ? 0 : 1; }).FirstOrDefault();
             BurstSound = pick.value as AudioClip;
-            if (BurstSound != null) DeityRunMod.Instance.Log($"Shell: the lifeseed's burst sounds like the cocoon breaking: {BurstSound.name} ({pick.path})");
+            if (BurstSound != null) BorrowedLightMod.Instance.Log($"Shell: the lifeseed's burst sounds like the cocoon breaking: {BurstSound.name} ({pick.path})");
         }
 
         // The blue liquid a cocoon flings as it breaks ("Spatter Blue", "Blue Glob"), for the burst.
@@ -187,10 +187,10 @@ namespace DeityRun.Blessings
                 {
                     if (!(value is GameObject g)) continue;
                     string n = g.name.ToLower();
-                    if (spatter == null && n.Contains("spatter")) spatter = KeepAsleep(g, "DeityRun Lifeseed Spatter");
-                    else if (glob == null && n.Contains("glob")) glob = KeepAsleep(g, "DeityRun Lifeseed Glob");
+                    if (spatter == null && n.Contains("spatter")) spatter = KeepAsleep(g, "BorrowedLight Lifeseed Spatter");
+                    else if (glob == null && n.Contains("glob")) glob = KeepAsleep(g, "BorrowedLight Lifeseed Glob");
                 }
-            DeityRunMod.Instance.Log($"Shell: the burst's blue liquid: spatter {(spatter != null ? "kept" : "not found")}, globs {(glob != null ? "kept" : "not found")}");
+            BorrowedLightMod.Instance.Log($"Shell: the burst's blue liquid: spatter {(spatter != null ? "kept" : "not found")}, globs {(glob != null ? "kept" : "not found")}");
         }
 
         /// <summary>A copy kept asleep across rooms (its own behaviour left in: it knows how to fly and fade).</summary>
@@ -217,8 +217,8 @@ namespace DeityRun.Blessings
             GameObject found = Resources.FindObjectsOfTypeAll<GameObject>()
                 .Where(g => g != null && g.name == "Splat Explode Blue")
                 .OrderBy(g => g.scene.IsValid() ? 1 : 0).FirstOrDefault();   // the prefab before a pooled copy
-            if (found != null) splat = KeepAsleep(found, "DeityRun Lifeseed Splat");
-            DeityRunMod.Instance.Log(splat != null ? "Shell: the burst splashes like a lifeblood mask breaking (Splat Explode Blue)"
+            if (found != null) splat = KeepAsleep(found, "BorrowedLight Lifeseed Splat");
+            BorrowedLightMod.Instance.Log(splat != null ? "Shell: the burst splashes like a lifeblood mask breaking (Splat Explode Blue)"
                 : "Shell: Splat Explode Blue isn't loaded yet; the burst flings the cocoon's liquid only (looked for again after the next hit on lifeblood)");
             return splat;
         }
@@ -238,12 +238,12 @@ namespace DeityRun.Blessings
                 GameObject g = Instantiate(s);
                 g.transform.SetParent(null);
                 g.transform.position = new Vector3(at.x, at.y, at.z - 0.02f);
-                g.transform.localScale = s.transform.localScale * Mathf.Max(0.1f, DeityRunMod.GS.ShellGrenadeSplatScale);
+                g.transform.localScale = s.transform.localScale * Mathf.Max(0.1f, BorrowedLightMod.GS.ShellGrenadeSplatScale);
                 g.SetActive(true);
                 Destroy(g, 3f);
             }
-            Fling(spatter, at, DeityRunMod.GS.ShellGrenadeSpatter, 8f, 18f);
-            Fling(glob, at, DeityRunMod.GS.ShellGrenadeGlobs, 6f, 12f);
+            Fling(spatter, at, BorrowedLightMod.GS.ShellGrenadeSpatter, 8f, 18f);
+            Fling(glob, at, BorrowedLightMod.GS.ShellGrenadeGlobs, 6f, 12f);
         }
 
         private static void Fling(GameObject template, Vector3 at, int count, float minSpeed, float maxSpeed)
@@ -269,7 +269,7 @@ namespace DeityRun.Blessings
 
         internal static AudioClip BoomSound()
         {
-            string want = DeityRunMod.GS.ShellGrenadeSound;
+            string want = BorrowedLightMod.GS.ShellGrenadeSound;
             if (string.IsNullOrEmpty(want)) return BurstSound;
             if (boom != null && boom.name == want) return boom;
             string scene = GameManager.instance != null ? GameManager.instance.sceneName : "";
@@ -277,7 +277,7 @@ namespace DeityRun.Blessings
             {
                 boomLookedIn = scene;
                 boom = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == want);
-                DeityRunMod.Instance.Log(boom != null ? $"Shell: the lifeseed's burst sound is {boom.name}"
+                BorrowedLightMod.Instance.Log(boom != null ? $"Shell: the lifeseed's burst sound is {boom.name}"
                     : $"Shell: no sound named {want} is loaded in {scene}; the burst uses {(BurstSound != null ? BurstSound.name : "no sound")}");
             }
             return boom ?? BurstSound;
@@ -297,13 +297,13 @@ namespace DeityRun.Blessings
                 Transform seed = FindSeed(cocoon);
                 if (template != null) return;
                 if (seed != null) { Keep(seed.gameObject, $"{scene.name}/{PathOf(cocoon)}"); return; }
-                DeityRunMod.Instance.Log($"Shell: the cocoon in {scene.name} shows no lifeseed to copy (logged above); still a blue drop");
+                BorrowedLightMod.Instance.Log($"Shell: the cocoon in {scene.name} shows no lifeseed to copy (logged above); still a blue drop");
             }
         }
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Lifeseed Grenade");
+            var go = new GameObject("BorrowedLight Lifeseed Grenade");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<ShellGrenade>();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) => instance.LookForCocoon(scene);
@@ -335,7 +335,7 @@ namespace DeityRun.Blessings
                 bool press = a.dreamNail.WasPressed && !a.up.IsPressed && !a.down.IsPressed;
                 if (press && hero.acceptingInput && !hero.cState.transitioning && !hero.cState.dead)
                 {
-                    if (pd.healthBlue <= 0) { DeityRunMod.Instance.Log("Shell: no lifeblood mask to pull a lifeseed from"); return; }
+                    if (pd.healthBlue <= 0) { BorrowedLightMod.Instance.Log("Shell: no lifeblood mask to pull a lifeseed from"); return; }
                     PullOut(hero);
                 }
                 return;
@@ -345,7 +345,7 @@ namespace DeityRun.Blessings
             float dir = hero.cState.facingRight ? 1f : -1f;
             Vector3 k = hero.transform.position;
             // At the Knight's hand, low in front of them (0.9.40; it was at head height), smaller while held.
-            held.transform.position = new Vector3(k.x + dir * DeityRunMod.GS.ShellGrenadeHandX, k.y + DeityRunMod.GS.ShellGrenadeHandY, k.z - 0.01f);
+            held.transform.position = new Vector3(k.x + dir * BorrowedLightMod.GS.ShellGrenadeHandX, k.y + BorrowedLightMod.GS.ShellGrenadeHandY, k.z - 0.01f);
             Face(held, dir);
 
             if (a.attack.WasPressed) PutBack("the Knight attacked");
@@ -357,8 +357,8 @@ namespace DeityRun.Blessings
             heldWasWild = ShellLifeblood.SpendForGrenade();
             held = Make(hero.transform.position);
             seedScale = held.transform.localScale;
-            held.transform.localScale = seedScale * Mathf.Max(0.1f, DeityRunMod.GS.ShellGrenadeHeldScale);
-            DeityRunMod.Instance.Log($"Shell: a lifeseed pulled from a {(heldWasWild ? "wild" : "banked or charm")} lifeblood mask ({PlayerData.instance.healthBlue} left)");
+            held.transform.localScale = seedScale * Mathf.Max(0.1f, BorrowedLightMod.GS.ShellGrenadeHeldScale);
+            BorrowedLightMod.Instance.Log($"Shell: a lifeseed pulled from a {(heldWasWild ? "wild" : "banked or charm")} lifeblood mask ({PlayerData.instance.healthBlue} left)");
         }
 
         private void PutBack(string why)
@@ -366,7 +366,7 @@ namespace DeityRun.Blessings
             if (held != null) Destroy(held);
             held = null;
             ShellLifeblood.ReturnFromGrenade(heldWasWild);
-            DeityRunMod.Instance.Log($"Shell: the lifeseed put back ({why}); its mask returns");
+            BorrowedLightMod.Instance.Log($"Shell: the lifeseed put back ({why}); its mask returns");
         }
 
         private void Throw(HeroController hero, float dir)
@@ -376,9 +376,9 @@ namespace DeityRun.Blessings
             seed.transform.localScale = seedScale;
             Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
             float carry = rb != null ? rb.velocity.x * 0.4f : 0f;
-            var v = new Vector2(dir * DeityRunMod.GS.ShellGrenadeThrowX + carry, DeityRunMod.GS.ShellGrenadeThrowY);
+            var v = new Vector2(dir * BorrowedLightMod.GS.ShellGrenadeThrowX + carry, BorrowedLightMod.GS.ShellGrenadeThrowY);
             seed.AddComponent<LifeseedGrenade>().Init(v, hero.gameObject);
-            DeityRunMod.Instance.Log($"Shell: lifeseed thrown ({v.x:0.0}, {v.y:0.0})");
+            BorrowedLightMod.Instance.Log($"Shell: lifeseed thrown ({v.x:0.0}, {v.y:0.0})");
         }
 
         private void Drop(string why)
@@ -387,7 +387,7 @@ namespace DeityRun.Blessings
             held = null;
             seed.transform.localScale = seedScale;
             seed.AddComponent<LifeseedGrenade>().Init(new Vector2(0f, 2f), HeroController.instance != null ? HeroController.instance.gameObject : null);
-            DeityRunMod.Instance.Log($"Shell: the lifeseed dropped ({why}); it goes off where it lands");
+            BorrowedLightMod.Instance.Log($"Shell: the lifeseed dropped ({why}); it goes off where it lands");
         }
 
         /// <summary>A lifeseed to hold: the game's, or a blue drop until one has been found.</summary>
@@ -397,7 +397,7 @@ namespace DeityRun.Blessings
             if (template != null)
             {
                 seed = Instantiate(template);
-                seed.name = "DeityRun Lifeseed";
+                seed.name = "BorrowedLight Lifeseed";
                 seed.transform.position = at;
                 seed.SetActive(true);
                 foreach (Renderer r in seed.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
@@ -406,7 +406,7 @@ namespace DeityRun.Blessings
             }
             else
             {
-                seed = new GameObject("DeityRun Lifeseed (drop)");
+                seed = new GameObject("BorrowedLight Lifeseed (drop)");
                 seed.transform.position = at;
                 var sr = seed.AddComponent<SpriteRenderer>();
                 sr.sprite = DropSprite();
@@ -460,20 +460,20 @@ namespace DeityRun.Blessings
         {
             float dt = Time.deltaTime;
             t += dt;
-            if (t >= Mathf.Max(0.1f, DeityRunMod.GS.ShellGrenadeFuse))
+            if (t >= Mathf.Max(0.1f, BorrowedLightMod.GS.ShellGrenadeFuse))
             {
                 ShellLifeblood.BurstAt(transform.position, 1, source != null ? source : gameObject,
-                    DeityRunMod.GS.ShellGrenadeRadius, DeityRunMod.GS.ShellGrenadeNailMultiple, "lifeseed grenade");
+                    BorrowedLightMod.GS.ShellGrenadeRadius, BorrowedLightMod.GS.ShellGrenadeNailMultiple, "lifeseed grenade");
                 AudioClip boom = ShellGrenade.BoomSound();
                 // Played flat, through the game's sound volume (0.9.63): PlayClipAtPoint made a 3D sound
                 // at the burst, far from the camera's listener, so it was barely heard.
-                if (boom != null) Sfx.Play(boom, DeityRunMod.GS.ShellGrenadeVolume);
+                if (boom != null) Sfx.Play(boom, BorrowedLightMod.GS.ShellGrenadeVolume);
                 ShellGrenade.Splash(transform.position);
                 Destroy(gameObject);
                 return;
             }
 
-            v.y -= DeityRunMod.GS.ShellGrenadeGravity * dt;
+            v.y -= BorrowedLightMod.GS.ShellGrenadeGravity * dt;
             Vector2 p = transform.position;
             Vector2 step = v * dt;
             RaycastHit2D hit = step.sqrMagnitude > 0f ? Physics2D.Raycast(p, step.normalized, step.magnitude + 0.25f, 1 << 8) : default;

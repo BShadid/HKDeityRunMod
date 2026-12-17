@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Logic;
+using BorrowedLight.Logic;
 
-namespace DeityRun.Generation
+namespace BorrowedLight.Generation
 {
     /// <summary>
     /// A way through a guardian's arena: the gate the loop enters by, and the gate that leads home.

@@ -4,11 +4,11 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Glowing Womb without its soul price (0.9.95): the Knight's "Hatchling Spawn" machine (on
-    /// Charm Effects) takes soul for every hatchling. From 0.9.96 its "Soul Cost" variable is set to 0. In a Deity Run its soul-taking calls (TakeMP)
+    /// Charm Effects) takes soul for every hatchling. From 0.9.96 its "Soul Cost" variable is set to 0. In a Borrowed Light run its soul-taking calls (TakeMP)
     /// are switched off, and a soul check against a fixed amount is made to pass at 0, so
     /// hatchlings come on their timer for free. The machine and everything changed are logged once.
     /// </summary>
@@ -20,13 +20,13 @@ namespace DeityRun.Blessings
 
         private static void Check()
         {
-            if (patched != null || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || !DeityRunMod.GS.FreeWomb) return;
+            if (patched != null || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || !BorrowedLightMod.GS.FreeWomb) return;
             HeroController hero = HeroController.instance;
             PlayMakerFSM fsm = hero?.GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Hatchling Spawn");
             if (fsm == null) return;
             patched = fsm;
             try { Patch(fsm); }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Womb: couldn't free its hatchlings: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Womb: couldn't free its hatchlings: {e.Message}"); }
         }
 
         private static void Patch(PlayMakerFSM fsm)
@@ -62,8 +62,8 @@ namespace DeityRun.Blessings
                     }
                 }
             }
-            DeityRunMod.Instance.Log($"Womb: hatchlings free of soul ({(changed.Count == 0 ? "nothing found to change" : string.Join("; ", changed))})");
-            DeityRunMod.Instance.Log($"Womb: its machine \"{fsm.FsmName}\": {string.Join(" | ", all)}");
+            BorrowedLightMod.Instance.Log($"Womb: hatchlings free of soul ({(changed.Count == 0 ? "nothing found to change" : string.Join("; ", changed))})");
+            BorrowedLightMod.Instance.Log($"Womb: its machine \"{fsm.FsmName}\": {string.Join(" | ", all)}");
         }
 
         private static bool Mentions(FsmInt v) =>

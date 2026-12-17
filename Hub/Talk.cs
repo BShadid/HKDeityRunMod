@@ -8,7 +8,7 @@ using ItemChanger.FsmStateActions;
 using ItemChanger.Internal;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Makes a figure copy talkable, with our own lines in the game's dialogue box.
@@ -50,7 +50,7 @@ namespace DeityRun.Hub
                 if (GameManager.instance.sceneName != scene || hero.cState.transitioning || hero.cState.dead)
                 {
                     if (held) { hero.StartAnimationControl(); hero.RegainControl(); }
-                    DeityRunMod.Instance.Log($"Talk: left {scene} before a message could show; dropped it");
+                    BorrowedLightMod.Instance.Log($"Talk: left {scene} before a message could show; dropped it");
                     yield break;
                 }
                 if (!hero.cState.recoiling && hero.acceptingInput)
@@ -66,7 +66,7 @@ namespace DeityRun.Hub
                 if (held && !hero.cState.recoiling && waited >= 0.25f && (!AnyHeld() || waited >= 1.5f)) break;
                 if (!held && waited >= 5f)
                 {
-                    DeityRunMod.Instance.Log($"Talk: the Knight couldn't be held still (accepting input: {hero.acceptingInput}, recoiling: {hero.cState.recoiling}); showing the message anyway");
+                    BorrowedLightMod.Instance.Log($"Talk: the Knight couldn't be held still (accepting input: {hero.acceptingInput}, recoiling: {hero.cState.recoiling}); showing the message anyway");
                     break;
                 }
                 yield return null;
@@ -76,7 +76,7 @@ namespace DeityRun.Hub
             {
                 if (faceTowards.Value.x > hero.transform.position.x) hero.FaceRight(); else hero.FaceLeft();
             }
-            DeityRunMod.Instance.Log($"Talk: message shown in {scene} after {waited:0.00}s: \"{text.Split('<')[0]}\"");
+            BorrowedLightMod.Instance.Log($"Talk: message shown in {scene} after {waited:0.00}s: \"{text.Split('<')[0]}\"");
             DialogueCenter.SendLoreMessage(text, () =>
             {
                 hero.StartAnimationControl();
@@ -109,7 +109,7 @@ namespace DeityRun.Hub
                 if (state == null) continue;
                 // Emptied, a state moves on by FINISHED; one that waits for something else is left as it is.
                 if (state.Transitions.Any(t => t.EventName == "FINISHED")) state.ClearActions();
-                else DeityRunMod.Instance.LogWarn($"Talk: {name}'s {walk} moves on by {string.Join(", ", state.Transitions.Select(t => t.EventName))}, not FINISHED; left as it is");
+                else BorrowedLightMod.Instance.LogWarn($"Talk: {name}'s {walk} moves on by {string.Join(", ", state.Transitions.Select(t => t.EventName))}, not FINISHED; left as it is");
             }
         }
 
@@ -178,7 +178,7 @@ namespace DeityRun.Hub
             if (!reported)
             {
                 reported = true;
-                DeityRunMod.Instance.Log($"Talk: the Knight is next to {Name}; npc_control is {(Control == null ? "missing" : $"in state {Control.ActiveStateName}")}");
+                BorrowedLightMod.Instance.Log($"Talk: the Knight is next to {Name}; npc_control is {(Control == null ? "missing" : $"in state {Control.ActiveStateName}")}");
             }
             if (InputHandler.Instance.inputActions.up.WasPressed && hero.CanInput())
                 StartCoroutine(UpPressed(hero));
@@ -191,7 +191,7 @@ namespace DeityRun.Hub
             // npc_control answering takes control at once (then walks the Knight over before talking).
             if (Talking || !hero.CanInput()) { waiting = false; yield break; }
 
-            DeityRunMod.Instance.Log($"Talk: {Name}'s npc_control didn't answer ({(Control == null ? "missing" : Control.ActiveStateName)}); talking without it");
+            BorrowedLightMod.Instance.Log($"Talk: {Name}'s npc_control didn't answer ({(Control == null ? "missing" : Control.ActiveStateName)}); talking without it");
             Talking = true;
             Talk.Say(Text(), TextType.LeftLore, transform.position, () =>
             {

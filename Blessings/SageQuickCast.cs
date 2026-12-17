@@ -5,7 +5,7 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Sage's left favor, Quickened (0.9.203; it replaced Learned, which made 1-notch spell and
@@ -34,13 +34,13 @@ namespace DeityRun.Blessings
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Sage Quick Cast");
+            var go = new GameObject("BorrowedLight Sage Quick Cast");
             DontDestroyOnLoad(go);
             go.AddComponent<SageQuickCast>();
         }
 
         public static bool Active =>
-            DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && BlessingRules.Current?.Id == "Sage" && BlessingRules.LeftFavor;
+            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Sage" && BlessingRules.LeftFavor;
 
         private void Update()
         {
@@ -57,7 +57,7 @@ namespace DeityRun.Blessings
                 if (spells == null) return;
                 Find(hero);
             }
-            float want = Active ? Mathf.Clamp(DeityRunMod.GS.SageCastSpeed, 0f, 3f) : 0f;
+            float want = Active ? Mathf.Clamp(BorrowedLightMod.GS.SageCastSpeed, 0f, 3f) : 0f;
             if (Mathf.Approximately(want, applied)) return;
             // Not mid-cast: a wait shortened while it runs could end it oddly.
             if (spells.ActiveStateName != null && IsCast(spells.ActiveStateName)) return;
@@ -102,7 +102,7 @@ namespace DeityRun.Blessings
             if (!logged)
             {
                 logged = true;
-                DeityRunMod.Instance.Log($"Sage: quick casting: waits {(waits.Count == 0 ? "none" : string.Join(", ", waits))}" +
+                BorrowedLightMod.Instance.Log($"Sage: quick casting: waits {(waits.Count == 0 ? "none" : string.Join(", ", waits))}" +
                     $"{(shared.Count > 0 ? $"; left alone (shared variables): {string.Join(", ", shared)}" : "")}; " +
                     $"clips {(baseFps.Count == 0 ? "none" : string.Join(", ", baseFps.Select(kv => $"{kv.Key.name} {kv.Value:0.#} fps")))}" +
                     $"{(clips.Count > baseFps.Count ? $" (not on the Knight: {string.Join(", ", clips.Where(n => anim == null || anim.GetClipByName(n) == null))})" : "")}");
@@ -115,7 +115,7 @@ namespace DeityRun.Blessings
             foreach (var kv in baseWaits) kv.Key.Value = kv.Value / k;
             SetClips(k);
             applied = share;
-            DeityRunMod.Instance.Log(share > 0f
+            BorrowedLightMod.Instance.Log(share > 0f
                 ? $"Sage: Quickened: spells cast {share * 100:0}% faster ({baseWaits.Count} waits shortened, {baseFps.Count} clips sped up)"
                 : "Sage: spells cast at their own speed");
         }

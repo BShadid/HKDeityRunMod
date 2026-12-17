@@ -6,7 +6,7 @@ using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The HUD's overcharm streak (pink behind the masks), 0.9.30.
@@ -63,18 +63,18 @@ namespace DeityRun.Blessings
                 Transform health = GameCameras.instance?.hudCamera?.transform.GetComponentsInChildren<Transform>(true)
                     .FirstOrDefault(t => t.name == "Health" && t.parent != null && t.parent.name == "Hud Canvas");
                 fsm = health?.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Low Health FX");
-                if (fsm == null) { DeityRunMod.Instance.LogWarn("HUD overcharm: no Hud Canvas/Health \"Low Health FX\""); return; }
+                if (fsm == null) { BorrowedLightMod.Instance.LogWarn("HUD overcharm: no Hud Canvas/Health \"Low Health FX\""); return; }
 
-                if (!dumped && DeityRunMod.GS.ScoutHudOvercharm)
+                if (!dumped && BorrowedLightMod.GS.ScoutHudOvercharm)
                 {
                     dumped = true;
                     foreach (FsmState st in fsm.FsmStates)
                     {
                         FsmStateAction[] acts;
                         try { acts = st.Actions; } catch { continue; }
-                        DeityRunMod.Instance.Log($"HUD overcharm: \"Low Health FX\" / {st.Name} (goes on by: {string.Join(", ", st.Transitions.Select(tr => $"{tr.EventName}->{tr.ToState}"))})");
+                        BorrowedLightMod.Instance.Log($"HUD overcharm: \"Low Health FX\" / {st.Name} (goes on by: {string.Join(", ", st.Transitions.Select(tr => $"{tr.EventName}->{tr.ToState}"))})");
                         for (int i = 0; acts != null && i < acts.Length; i++)
-                            if (acts[i] != null) DeityRunMod.Instance.Log($"HUD overcharm:   #{i}: {CharmScreenScout.Describe(acts[i])}");
+                            if (acts[i] != null) BorrowedLightMod.Instance.Log($"HUD overcharm:   #{i}: {CharmScreenScout.Describe(acts[i])}");
                     }
                 }
 
@@ -92,14 +92,14 @@ namespace DeityRun.Blessings
                         foreach (GameObject go in ObjectsNamedBy(a))
                             if (go != null && !streak.Contains(go) && go != fsm.gameObject && go.name != "_GameManager") streak.Add(go);
                 }
-                DeityRunMod.Instance.Log(streak.Count > 0
+                BorrowedLightMod.Instance.Log(streak.Count > 0
                     ? $"HUD overcharm: the streak is {string.Join(", ", streak.Select(g => $"{g.name} (showing {g.activeSelf})"))}"
                     : "HUD overcharm: found nothing that the overcharm states switch on");
                 if (streak.Count == 0) fsm = null;   // look again next time
             }
             catch (Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"HUD overcharm: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"HUD overcharm: {e.Message}");
             }
         }
 
@@ -128,7 +128,7 @@ namespace DeityRun.Blessings
                 go.SetActive(status > 0);
                 Tint(go, status == 2);
             }
-            DeityRunMod.Instance.Log($"HUD overcharm: the streak {(status == 0 ? "off" : status == 1 ? "on" : "on, " + DeityRunMod.GS.ExcessDoubleName)} (was {(was == 0 ? "off" : was == 1 ? "on" : "twice")})");
+            BorrowedLightMod.Instance.Log($"HUD overcharm: the streak {(status == 0 ? "off" : status == 1 ? "on" : "on, " + BorrowedLightMod.GS.ExcessDoubleName)} (was {(was == 0 ? "off" : was == 1 ? "on" : "twice")})");
         }
 
         private static void Tint(GameObject go, bool hot)

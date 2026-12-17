@@ -5,7 +5,7 @@ using Modding;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Blade's two favors (swapped round in 0.8.5).
@@ -46,13 +46,13 @@ namespace DeityRun.Blessings
         private static float baseCooldown, baseCooldownQuick, baseDuration, baseDurationQuick;
         private static float appliedBonus = -1f;
 
-        private static bool InRun => DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun;
+        private static bool InRun => BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight;
         private static bool IsBlade => InRun && BlessingRules.Current?.Id == "Blade";
         public static bool ParryActive => IsBlade && BlessingRules.LeftFavor;
-        public static bool BloodActive => IsBlade && (DeityRunMod.LS.RightFavor || DeityRunMod.GS.TestRightFavor);
+        public static bool BloodActive => IsBlade && (BorrowedLightMod.LS.RightFavor || BorrowedLightMod.GS.TestRightFavor);
 
         /// <summary>The attack-speed bonus the parry stacks give right now (0.03 a stack, up to 0.30).</summary>
-        public static float SpeedBonus => !ParryActive ? 0f : Stacks * Mathf.Max(0f, DeityRunMod.GS.BladeParrySpeed);
+        public static float SpeedBonus => !ParryActive ? 0f : Stacks * Mathf.Max(0f, BorrowedLightMod.GS.BladeParrySpeed);
 
         /// <summary>The nail damage the blood meter adds right now: +1 per ninth of the meter, +9 when full.</summary>
         public static int BloodDamage
@@ -87,15 +87,15 @@ namespace DeityRun.Blessings
             if (!ParryActive) return;
             if (Time.time - lastParry < 0.25f) return;   // one clash can report more than once
             lastParry = Time.time;
-            int max = Mathf.Max(0, DeityRunMod.GS.BladeParryMaxStacks);
+            int max = Mathf.Max(0, BorrowedLightMod.GS.BladeParryMaxStacks);
             if (Stacks >= max) return;
             Stacks++;
-            DeityRunMod.Instance.Log($"Blade: parry, {Stacks} of {max} stacks (+{SpeedBonus * 100:0}% attack speed)");
+            BorrowedLightMod.Instance.Log($"Blade: parry, {Stacks} of {max} stacks (+{SpeedBonus * 100:0}% attack speed)");
         }
 
         private static void Clear(string why)
         {
-            DeityRunMod.Instance.Log($"Blade: {Stacks} parry stacks cleared ({why})");
+            BorrowedLightMod.Instance.Log($"Blade: {Stacks} parry stacks cleared ({why})");
             Stacks = 0;
         }
 
@@ -128,7 +128,7 @@ namespace DeityRun.Blessings
             if (why != null)
             {
                 if (noCut.Count < 200 && noCut.Add($"{Clean(self.name)}|{why}"))
-                    DeityRunMod.Instance.Log($"Deep Cut: no cut on {Clean(self.name)}: {why}");
+                    BorrowedLightMod.Instance.Log($"Deep Cut: no cut on {Clean(self.name)}: {why}");
                 return;
             }
             DeepCutWounds.Add(self, BloodFor(dealt));
@@ -142,7 +142,7 @@ namespace DeityRun.Blessings
         private static float BloodFor(float dealt)
         {
             int nail = Mathf.Max(1, PlayerData.instance != null ? PlayerData.instance.nailDamage : 5);
-            return DeityRunMod.GS.BladeWoundPerHit * Mathf.Max(0.5f, dealt / nail);
+            return BorrowedLightMod.GS.BladeWoundPerHit * Mathf.Max(0.5f, dealt / nail);
         }
 
         /// <summary>
@@ -164,10 +164,10 @@ namespace DeityRun.Blessings
                     .FirstOrDefault(n => n == "InfectedEnemyEffects" || n.StartsWith("EnemyHitEffects")) ?? "none";
                 effectByEnemy[name] = effect;
                 if (effect == "none")
-                    DeityRunMod.Instance.Log($"Blade: {name} has no hit effect; its components: " +
+                    BorrowedLightMod.Instance.Log($"Blade: {name} has no hit effect; its components: " +
                         string.Join(", ", enemy.GetComponents<MonoBehaviour>().Where(c => c != null).Select(c => c.GetType().Name).Distinct()));
                 else
-                    DeityRunMod.Instance.Log($"Blade: {name}'s hit effect is {effect}: {(IsBleeding(effect) ? "bleeds" : "doesn't bleed")}");
+                    BorrowedLightMod.Instance.Log($"Blade: {name}'s hit effect is {effect}: {(IsBleeding(effect) ? "bleeds" : "doesn't bleed")}");
             }
             return IsBleeding(effect);
         }
@@ -198,7 +198,7 @@ namespace DeityRun.Blessings
             MeasureSwings(hero);
 
             if (Blood > 0f)
-                Blood = BloodActive ? Mathf.Max(0f, Blood - DeityRunMod.GS.BladeWoundDrain * Time.deltaTime) : 0f;
+                Blood = BloodActive ? Mathf.Max(0f, Blood - BorrowedLightMod.GS.BladeWoundDrain * Time.deltaTime) : 0f;
             ApplyAttackSpeed(hero);
         }
 
@@ -220,7 +220,7 @@ namespace DeityRun.Blessings
                 if (!loggedHeal || (focusing && Stacks > 0))
                 {
                     loggedHeal = true;
-                    DeityRunMod.Instance.Log($"Blade: healed {lastHealth} -> {health} in Spell Control state \"{state}\" ({(focusing ? "Focus" : "not Focus")})");
+                    BorrowedLightMod.Instance.Log($"Blade: healed {lastHealth} -> {health} in Spell Control state \"{state}\" ({(focusing ? "Focus" : "not Focus")})");
                 }
                 if (focusing && Stacks > 0) Clear("healed with Focus");
             }
@@ -237,7 +237,7 @@ namespace DeityRun.Blessings
                 baseDuration = hero.ATTACK_DURATION;
                 baseDurationQuick = hero.ATTACK_DURATION_CH;
                 appliedBonus = -1f;
-                DeityRunMod.Instance.Log($"Blade: base attack cooldown {baseCooldown:0.###} (Quick Slash {baseCooldownQuick:0.###}), duration {baseDuration:0.###} ({baseDurationQuick:0.###})");
+                BorrowedLightMod.Instance.Log($"Blade: base attack cooldown {baseCooldown:0.###} (Quick Slash {baseCooldownQuick:0.###}), duration {baseDuration:0.###} ({baseDurationQuick:0.###})");
             }
 
             float bonus = SpeedBonus;
@@ -255,7 +255,7 @@ namespace DeityRun.Blessings
             if (ParryActive && !loggedSpeeds.Contains(bonus))
             {
                 loggedSpeeds.Add(bonus);
-                DeityRunMod.Instance.Log($"Blade: attack speed +{bonus * 100:0}% (cooldown {hero.ATTACK_COOLDOWN_TIME:0.###}, with Quick Slash {hero.ATTACK_COOLDOWN_TIME_CH:0.###}; swing {hero.ATTACK_DURATION:0.###})");
+                BorrowedLightMod.Instance.Log($"Blade: attack speed +{bonus * 100:0}% (cooldown {hero.ATTACK_COOLDOWN_TIME:0.###}, with Quick Slash {hero.ATTACK_COOLDOWN_TIME_CH:0.###}; swing {hero.ATTACK_DURATION:0.###})");
             }
         }
 
@@ -298,12 +298,12 @@ namespace DeityRun.Blessings
                 if (!loggedClips)
                 {
                     loggedClips = true;
-                    DeityRunMod.Instance.Log($"Nail: swing animations kept in step with the speed (Blade or Copper Nail): {string.Join(", ", clips.Select(c => $"{c.name} {baseFps[c]:0.#} fps"))}");
+                    BorrowedLightMod.Instance.Log($"Nail: swing animations kept in step with the speed (Blade or Copper Nail): {string.Join(", ", clips.Select(c => $"{c.name} {baseFps[c]:0.#} fps"))}");
                 }
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Blade: couldn't speed up the swing animations: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Blade: couldn't speed up the swing animations: {e.Message}");
             }
         }
 
@@ -333,7 +333,7 @@ namespace DeityRun.Blessings
                     {
                         bool quick = PlayerData.instance.GetBool("equippedCharm_32");
                         float expected = quick ? hero.ATTACK_COOLDOWN_TIME_CH : hero.ATTACK_COOLDOWN_TIME;
-                        DeityRunMod.Instance.Log($"Blade: 10 swings at +{bonus * 100:0}%{(quick ? " with Quick Slash" : "")}: {gaps.Average():0.000}s apart on average, fastest {gaps.Min():0.000}s (cooldown {expected:0.000}s, base {(quick ? baseCooldownQuick : baseCooldown):0.000}s)");
+                        BorrowedLightMod.Instance.Log($"Blade: 10 swings at +{bonus * 100:0}%{(quick ? " with Quick Slash" : "")}: {gaps.Average():0.000}s apart on average, fastest {gaps.Min():0.000}s (cooldown {expected:0.000}s, base {(quick ? baseCooldownQuick : baseCooldown):0.000}s)");
                         gaps.Clear();
                     }
                 }
@@ -372,15 +372,15 @@ namespace DeityRun.Blessings
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Blade HUD holder");
+            var go = new GameObject("BorrowedLight Blade HUD holder");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<BladeHud>();
         }
 
         private void Build()
         {
-            GameObject canvas = Hud.Canvas("DeityRun Blade HUD", 50, out group);
-            float left = DeityRunMod.GS.BladeHudLeft, top = DeityRunMod.GS.BladeHudTop;
+            GameObject canvas = Hud.Canvas("BorrowedLight Blade HUD", 50, out group);
+            float left = BorrowedLightMod.GS.BladeHudLeft, top = BorrowedLightMod.GS.BladeHudTop;
 
             // Parry: the nail standing upright, and beside it the speed bonus.
             parryBlock = new GameObject("Parry", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -429,19 +429,19 @@ namespace DeityRun.Blessings
                     {
                         int level = Mathf.Clamp(PlayerData.instance != null ? PlayerData.instance.nailSmithUpgrades : 0, 0, sprites.Count - 1);
                         Sprite sp = sprites[level];
-                        DeityRunMod.Instance.Log($"Blade HUD: nail icon {sp.name} ({sp.rect.width:0}x{sp.rect.height:0}), level {level} of {sprites.Count}");
+                        BorrowedLightMod.Instance.Log($"Blade HUD: nail icon {sp.name} ({sp.rect.width:0}x{sp.rect.height:0}), level {level} of {sprites.Count}");
                         return sp;
                     }
                 }
                 Sprite any = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(s => s.name.ToLower().Contains("nail") && s.name.ToLower().Contains("inv"));
-                DeityRunMod.Instance.Log(any != null
+                BorrowedLightMod.Instance.Log(any != null
                     ? $"Blade HUD: no inventory nail component; using sprite {any.name}"
                     : "Blade HUD: no nail sprite found; the parry count shows without it");
                 return any;
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Blade HUD: nail sprite lookup failed: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Blade HUD: nail sprite lookup failed: {e.Message}");
                 return null;
             }
         }
@@ -465,7 +465,7 @@ namespace DeityRun.Blessings
         /// <summary>The nail and the parry speed beside it.</summary>
         private void UpdateNail(int stacks)
         {
-            int maxStacks = Mathf.Max(1, DeityRunMod.GS.BladeParryMaxStacks);
+            int maxStacks = Mathf.Max(1, BorrowedLightMod.GS.BladeParryMaxStacks);
 
             if (stacks != shownStacks)
             {

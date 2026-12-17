@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Stormcaller's (the Sage's right favor) newer parts, 0.9.210.
@@ -31,17 +31,17 @@ namespace DeityRun.Blessings
 
         private static bool Big(HealthManager h)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             string guardianScene = ls?.Layout?.GuardianId != null ? Generation.GuardianPool.Get(ls.Layout.GuardianId)?.Scene : null;
             bool inArena = ls != null && ls.LoopActive && GameManager.instance != null && GameManager.instance.sceneName == guardianScene;
-            return h.hp >= DeityRunMod.GS.SageStunBigHp || inArena;
+            return h.hp >= BorrowedLightMod.GS.SageStunBigHp || inArena;
         }
 
         private static bool Clings(HealthManager h) => h.GetComponent("Crawler") != null || h.GetComponent("Climber") != null;
 
         private IEnumerator Magnet(Vector3 at)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             float radius = gs.SageMagnetRadius;
             List<HealthManager> near = Foes().Where(h => Reach(at, h) <= radius && InSight(at, Aim(at, h))).ToList();
             if (near.Count == 0)
@@ -54,7 +54,7 @@ namespace DeityRun.Blessings
                     Strike(at, at + dir * (wall.collider != null ? wall.distance : radius * 0.7f), flash: false);
                 }
                 PlayCrackle(at);
-                DeityRunMod.Instance.Log("Sage: Cyclone Slash's magnet: nothing in reach");
+                BorrowedLightMod.Instance.Log("Sage: Cyclone Slash's magnet: nothing in reach");
                 yield break;
             }
 
@@ -112,7 +112,7 @@ namespace DeityRun.Blessings
             }
             Sparks(at, 0.35f);
             PlayCrackle(at);
-            DeityRunMod.Instance.Log($"Sage: Cyclone Slash's magnet pulled {moves.Count} ({string.Join(", ", moves.Select(m => m.h != null ? m.h.name : "?"))})" +
+            BorrowedLightMod.Instance.Log($"Sage: Cyclone Slash's magnet pulled {moves.Count} ({string.Join(", ", moves.Select(m => m.h != null ? m.h.name : "?"))})" +
                 $"{(stayed.Count > 0 ? $", couldn't move {string.Join(", ", stayed)}" : "")}; the discharge struck {struck.Count} for {damage} each");
         }
 
@@ -130,8 +130,8 @@ namespace DeityRun.Blessings
         private void Cloak()
         {
             if (hero == null) return;
-            GlobalSettings gs = DeityRunMod.GS;
-            if (cooling && Time.time >= cooldownUntil) { cooling = false; CloakJustReady = true; DeityRunMod.Instance.Log("Sage: Storm Cloak is ready again"); }
+            GlobalSettings gs = BorrowedLightMod.GS;
+            if (cooling && Time.time >= cooldownUntil) { cooling = false; CloakJustReady = true; BorrowedLightMod.Instance.Log("Sage: Storm Cloak is ready again"); }
 
             if (cloakCharges > 0)
             {
@@ -156,12 +156,12 @@ namespace DeityRun.Blessings
             int cost = Mathf.Max(0, gs.SageCloakSoul);
             if (Time.time < cooldownUntil)
             {
-                DeityRunMod.Instance.Log($"Sage: Storm Cloak isn't ready ({cooldownUntil - Time.time:0}s)");
+                BorrowedLightMod.Instance.Log($"Sage: Storm Cloak isn't ready ({cooldownUntil - Time.time:0}s)");
                 return;
             }
             if (pd == null || pd.GetInt(nameof(PlayerData.MPCharge)) < cost)
             {
-                DeityRunMod.Instance.Log($"Sage: Storm Cloak needs {cost} soul ({pd?.GetInt(nameof(PlayerData.MPCharge)) ?? 0})");
+                BorrowedLightMod.Instance.Log($"Sage: Storm Cloak needs {cost} soul ({pd?.GetInt(nameof(PlayerData.MPCharge)) ?? 0})");
                 return;
             }
             hero.TakeMP(cost);
@@ -176,7 +176,7 @@ namespace DeityRun.Blessings
             }
             Sparks(at, 0.35f);
             PlayCrackle(at);
-            DeityRunMod.Instance.Log($"Sage: Storm Cloak on for {cost} soul: the next {cloakCharges} blows are turned back ({gs.SageCloakDuration:0}s at most)");
+            BorrowedLightMod.Instance.Log($"Sage: Storm Cloak on for {cost} soul: the next {cloakCharges} blows are turned back ({gs.SageCloakDuration:0}s at most)");
         }
 
         // 0.9.211: whether the cloak is on, apart from its charges. CloakOff used to ask the charges,
@@ -189,9 +189,9 @@ namespace DeityRun.Blessings
             if (!worn) return;
             worn = false;
             cloakCharges = 0;
-            cooldownUntil = Time.time + Mathf.Max(0f, DeityRunMod.GS.SageCloakCooldown);
+            cooldownUntil = Time.time + Mathf.Max(0f, BorrowedLightMod.GS.SageCloakCooldown);
             cooling = true;
-            DeityRunMod.Instance.Log($"Sage: Storm Cloak off ({why}); ready again in {DeityRunMod.GS.SageCloakCooldown:0}s");
+            BorrowedLightMod.Instance.Log($"Sage: Storm Cloak off ({why}); ready again in {BorrowedLightMod.GS.SageCloakCooldown:0}s");
         }
 
         private static void OnTakeDamageCloak(On.HeroController.orig_TakeDamage orig, HeroController self,
@@ -213,7 +213,7 @@ namespace DeityRun.Blessings
 
         private void TurnBack(HeroController self, HealthManager h)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             cloakCharges--;
             Vector3 k = Centre(self.gameObject), c = Centre(h.gameObject);
             Strike(k, c);
@@ -225,7 +225,7 @@ namespace DeityRun.Blessings
             if (!h.isDead && !big)
                 EnemyStun.Apply(h.gameObject, Mathf.Max(0.05f, gs.SageCloakStun), new Vector2(Mathf.Sign(c.x - k.x == 0f ? 1f : c.x - k.x), 0.15f), gs.SageCloakPush);
             StartCoroutine(Grace(self, 0.4f));
-            DeityRunMod.Instance.Log($"Sage: Storm Cloak turned back {h.name}: {damage} damage{(h.isDead ? ", felled" : big ? " (too big to push)" : clings ? ", held where it clings" : ", pushed back")}; {cloakCharges} left");
+            BorrowedLightMod.Instance.Log($"Sage: Storm Cloak turned back {h.name}: {damage} damage{(h.isDead ? ", felled" : big ? " (too big to push)" : clings ? ", held where it clings" : ", pushed back")}; {cloakCharges} left");
             if (cloakCharges <= 0) CloakOff("spent");
         }
 
@@ -256,13 +256,13 @@ namespace DeityRun.Blessings
 
         private void Build()
         {
-            GameObject canvas = Hud.Canvas("DeityRun Storm Cloak HUD", 50, out group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Storm Cloak HUD", 50, out group);
             var go = new GameObject("Storm Cloak", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(canvas.transform, false);
             iconRect = go.GetComponent<RectTransform>();
             iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 1f);
             iconRect.pivot = new Vector2(0.5f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(DeityRunMod.GS.ShellShieldHudLeft + Size / 2f, DeityRunMod.GS.ShellShieldHudTop - Size / 2f);
+            iconRect.anchoredPosition = new Vector2(BorrowedLightMod.GS.ShellShieldHudLeft + Size / 2f, BorrowedLightMod.GS.ShellShieldHudTop - Size / 2f);
             iconRect.sizeDelta = new Vector2(Size, Size);
             icon = go.GetComponent<Image>();
             icon.preserveAspect = true;
@@ -291,13 +291,13 @@ namespace DeityRun.Blessings
                 catch (System.Exception) { }
             }
             if (cloakIcon == null) return Economy.CharmExchange.Icon(19);
-            DeityRunMod.Instance.Log($"Storm Cloak HUD: the icon is {cloakIcon.name}, from {from}");
+            BorrowedLightMod.Instance.Log($"Storm Cloak HUD: the icon is {cloakIcon.name}, from {from}");
             return cloakIcon;
         }
 
         private void Update()
         {
-            bool want = DeityRunMod.LS != null && SageLightningArts.Active;
+            bool want = BorrowedLightMod.LS != null && SageLightningArts.Active;
             if (group == null)
             {
                 if (!want || !Hud.Playing()) return;
@@ -321,7 +321,7 @@ namespace DeityRun.Blessings
             else
             {
                 PlayerData pd = PlayerData.instance;
-                bool full = pd != null && pd.GetInt(nameof(PlayerData.MPCharge)) >= DeityRunMod.GS.SageCloakSoul;
+                bool full = pd != null && pd.GetInt(nameof(PlayerData.MPCharge)) >= BorrowedLightMod.GS.SageCloakSoul;
                 icon.color = full ? Color.white : new Color(1f, 1f, 1f, 0.55f);
                 count.text = "";
             }

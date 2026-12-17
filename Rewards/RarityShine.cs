@@ -6,7 +6,7 @@ using ItemChanger.Placements;
 using ItemChanger.Util;
 using UnityEngine;
 
-namespace DeityRun.Rewards
+namespace BorrowedLight.Rewards
 {
     /// <summary>
     /// Charm pickups shine in their rarity's colour (0.9.198), as a roguelike's loot does, so the
@@ -30,7 +30,7 @@ namespace DeityRun.Rewards
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Rarity Shine");
+            var go = new GameObject("BorrowedLight Rarity Shine");
             DontDestroyOnLoad(go);
             go.AddComponent<RarityShine>();
         }
@@ -49,7 +49,7 @@ namespace DeityRun.Rewards
 
         public static Color ColourOf(Rarity r)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             switch (r)
             {
                 case Rarity.Rare: return Parse(gs.RarityRareColor, new Color(0.82f, 0.55f, 1f));
@@ -84,7 +84,7 @@ namespace DeityRun.Rewards
         {
             if (Time.unscaledTime < next) return;
             next = Time.unscaledTime + 0.25f;
-            if (!DeityRunMod.GS.RarityShine || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || GameManager.instance == null) return;
+            if (!BorrowedLightMod.GS.RarityShine || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || GameManager.instance == null) return;
             string scene = GameManager.instance.sceneName;
             IEnumerable<AbstractPlacement> placements;
             try { placements = Ref.Settings?.GetPlacements(); } catch { return; }
@@ -121,7 +121,7 @@ namespace DeityRun.Rewards
                     if (sr.color.r != colour.r || sr.color.g != colour.g || sr.color.b != colour.b)
                         sr.color = new Color(colour.r, colour.g, colour.b, sr.color.a);
                     if (logged.Add(scene + "|" + p.Name))
-                        DeityRunMod.Instance.Log($"Rarity shine: {p.Name} in {scene} shines {best.Value} (#{ColorUtility.ToHtmlStringRGB(colour)})");
+                        BorrowedLightMod.Instance.Log($"Rarity shine: {p.Name} in {scene} shines {best.Value} (#{ColorUtility.ToHtmlStringRGB(colour)})");
                 }
             }
         }

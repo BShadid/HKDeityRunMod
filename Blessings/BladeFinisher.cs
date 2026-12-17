@@ -5,7 +5,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Easter egg (0.9.187): a guardian finished by the Passing Cut (trained Dash Slash), shonen
@@ -24,13 +24,13 @@ namespace DeityRun.Blessings
         /// <summary>This blow ends the guardian (its last body, out of health), or any foe for testing.</summary>
         public static bool Due(HealthManager foe, int damage)
         {
-            if (!DeityRunMod.GS.BladeFinisher || foe == null || foe.isDead || foe.hp > damage) return false;
-            return DeityRunMod.GS.BladeFinisherAnyFoe || Guardians.GuardianTracker.IsFinalBlow(foe);
+            if (!BorrowedLightMod.GS.BladeFinisher || foe == null || foe.isDead || foe.hp > damage) return false;
+            return BorrowedLightMod.GS.BladeFinisherAnyFoe || Guardians.GuardianTracker.IsFinalBlow(foe);
         }
 
         public static IEnumerator Play(MonoBehaviour host, HealthManager foe, GameObject strike, AudioClip clip, Action land)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             HeroController h = HeroController.instance;
             string name = foe != null ? foe.name : "?";
             float scale = Time.timeScale > 0f ? Time.timeScale : 1f;
@@ -78,7 +78,7 @@ namespace DeityRun.Blessings
                 if (!framesLogged)
                 {
                     framesLogged = true;
-                    DeityRunMod.Instance.Log($"Blade: the finisher's impact frames drew {subjects.Count} silhouettes with {matShader ?? "no shader"}");
+                    BorrowedLightMod.Instance.Log($"Blade: the finisher's impact frames drew {subjects.Count} silhouettes with {matShader ?? "no shader"}");
                 }
             }
 
@@ -107,13 +107,13 @@ namespace DeityRun.Blessings
             if (body != null && bodyWas) body.enabled = true;
             if (strike != null) UnityEngine.Object.Destroy(strike);   // gone with the cut, so the two never share the screen
             land?.Invoke();
-            DeityRunMod.Instance.Log($"Blade: the finisher on {name}: the world held {gs.BladeFinisherHold:0.0} s after {frames} impact frames");
+            BorrowedLightMod.Instance.Log($"Blade: the finisher on {name}: the world held {gs.BladeFinisherHold:0.0} s after {frames} impact frames");
             yield return new WaitForSeconds(0.9f);
             if (foe != null && !foe.isDead && foe.hp > 0) yield break;
-            if (guardian && DeityRunMod.LS != null)
+            if (guardian && BorrowedLightMod.LS != null)
             {
-                DeityRunMod.LS.JapaneseReportLoop = DeityRunMod.LS.LoopsCompleted + 1;   // 0.9.192: this descent's report, in Japanese
-                DeityRunMod.Instance.Log($"Blade: the finisher took the guardian; descent {DeityRunMod.LS.JapaneseReportLoop}'s report will be in Japanese, stamped with the verdict");
+                BorrowedLightMod.LS.JapaneseReportLoop = BorrowedLightMod.LS.LoopsCompleted + 1;   // 0.9.192: this descent's report, in Japanese
+                BorrowedLightMod.Instance.Log($"Blade: the finisher took the guardian; descent {BorrowedLightMod.LS.JapaneseReportLoop}'s report will be in Japanese, stamped with the verdict");
                 yield break;   // 0.9.194: the verdict is stamped on that report instead (LoopReportScreen)
             }
             // 0.9.190: after any card the fight's end puts up (Untouched, say) has gone.
@@ -183,7 +183,7 @@ namespace DeityRun.Blessings
             List<UnityEngine.Object> mats, List<KeyValuePair<GameObject, Vector3>> halves)
         {
             var made = new List<GameObject>();
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             bool light = frame % 2 == 0;
             Color back = light ? Color.white : Color.black, front = light ? Color.black : Color.white;
             if (frame == 2 && gs.BladeFinisherRed) { back = new Color(0.78f, 0.04f, 0.06f); front = Color.black; }
@@ -192,7 +192,7 @@ namespace DeityRun.Blessings
             if (cam == null) return made;
 
             // The screen: a square over the whole view, in front of the room.
-            var bg = new GameObject("DeityRun Impact Frame");
+            var bg = new GameObject("BorrowedLight Impact Frame");
             var bsr = bg.AddComponent<SpriteRenderer>();
             bsr.sprite = Square();
             Material bm = Mat(back);
@@ -228,7 +228,7 @@ namespace DeityRun.Blessings
                     verts.Add(new Vector3(b.x + across.x, b.y + across.y, 0f));
                     verts.Add(new Vector3(b.x - across.x, b.y - across.y, 0f));
                 }
-                made.Add(MeshObject("DeityRun Impact Lines", verts, null, tris, lm, top, 32001, mats));
+                made.Add(MeshObject("BorrowedLight Impact Lines", verts, null, tris, lm, top, 32001, mats));
             }
 
             Vector2 cutDir = new Vector2(Mathf.Cos((right ? -9f : 9f) * Mathf.Deg2Rad), Mathf.Sin((right ? -9f : 9f) * Mathf.Deg2Rad));
@@ -263,7 +263,7 @@ namespace DeityRun.Blessings
                 {
                     sm.renderQueue = 4503; mats.Add(sm);
                     float tilt = right ? -9f : 9f;
-                    made.Add(Bar("DeityRun Impact Cut", focus, tilt, high * cam.aspect * 1.6f, high * 0.012f, sm, back, top, 32003));
+                    made.Add(Bar("BorrowedLight Impact Cut", focus, tilt, high * cam.aspect * 1.6f, high * 0.012f, sm, back, top, 32003));
                 }
             }
             return made;
@@ -362,7 +362,7 @@ namespace DeityRun.Blessings
             Material m = Mat(colour);
             if (m == null) return null;
             m.renderQueue = 4502; m.mainTexture = tex; trash.Add(m);
-            return MeshObject("DeityRun Impact Half", outV, outUv, outT, m, layer, 32002, trash);
+            return MeshObject("BorrowedLight Impact Half", outV, outUv, outT, m, layer, 32002, trash);
         }
 
         private static GameObject Silhouette(Renderer src, Color colour, int layer, List<UnityEngine.Object> mats)
@@ -371,7 +371,7 @@ namespace DeityRun.Blessings
             if (m == null) return null;
             mats.Add(m);
             m.renderQueue = 4502;
-            var go = new GameObject("DeityRun Impact Silhouette");
+            var go = new GameObject("BorrowedLight Impact Silhouette");
             go.transform.SetPositionAndRotation(src.transform.position, src.transform.rotation);
             go.transform.localScale = src.transform.lossyScale;
             Renderer r;
@@ -430,7 +430,7 @@ namespace DeityRun.Blessings
         /// <summary>A sound that plays through the world's silence (it ignores the listener's pause), at the game's sound volume.</summary>
         private static void Loud(AudioClip clip, float volume, float pitch)
         {
-            var go = new GameObject("DeityRun Finisher Sound");
+            var go = new GameObject("BorrowedLight Finisher Sound");
             UnityEngine.Object.DontDestroyOnLoad(go);
             AudioSource s = go.AddComponent<AudioSource>();
             s.playOnAwake = false;
@@ -446,9 +446,9 @@ namespace DeityRun.Blessings
 
         private static IEnumerator Verdict()
         {
-            string words = DeityRunMod.GS.BladeFinisherWords;
+            string words = BorrowedLightMod.GS.BladeFinisherWords;
             if (string.IsNullOrEmpty(words)) yield break;
-            GameObject canvas = Hud.Canvas("DeityRun Finisher Verdict", 70, out CanvasGroup group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Finisher Verdict", 70, out CanvasGroup group);
             Text text = Hud.Label(canvas.transform, "Text", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), 52, TextAnchor.MiddleCenter);
             text.text = words;
             const float fadeIn = 0.5f, hold = 2.2f, fadeOut = 1.2f;

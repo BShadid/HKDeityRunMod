@@ -9,7 +9,7 @@ using ItemChanger.FsmStateActions;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Blade's feats (0.9.145; reworked in 0.9.147), Blade runs only, kept for the rest of the run.
@@ -33,17 +33,17 @@ namespace DeityRun.Blessings
     /// </summary>
     internal static class BladeFeats
     {
-        private static LocalSettings LS => DeityRunMod.LS;
-        private static bool IsBlade => LS != null && LS.IsDeityRun && BlessingRules.Current?.Id == "Blade";
+        private static LocalSettings LS => BorrowedLightMod.LS;
+        private static bool IsBlade => LS != null && LS.IsBorrowedLight && BlessingRules.Current?.Id == "Blade";
 
         /// <summary>Guardians beaten without a blow taken this run.</summary>
         public static int Unhit => IsBlade ? LS.BladeUnhitGuardians : 0;
 
         /// <summary>How much of a nail art's charge is taken off now (0 to 0.42).</summary>
-        public static float ChargeCut => Mathf.Clamp(Unhit * DeityRunMod.GS.BladeChargePerFeat, 0f, Mathf.Clamp01(DeityRunMod.GS.BladeChargeMax));
+        public static float ChargeCut => Mathf.Clamp(Unhit * BorrowedLightMod.GS.BladeChargePerFeat, 0f, Mathf.Clamp01(BorrowedLightMod.GS.BladeChargeMax));
 
         /// <summary>Six guardians beaten unhit and Nailmaster's Glory worn: the arts draw at once.</summary>
-        public static bool Iai => Unhit >= DeityRunMod.GS.BladeIaiFeats && GloryWorn;
+        public static bool Iai => Unhit >= BorrowedLightMod.GS.BladeIaiFeats && GloryWorn;
 
         /// <summary>Nailmaster's Glory worn and not cracked by Brittle (0.9.221: the field is read straight, past Brittle's hook).</summary>
         public static bool GloryWorn => PlayerData.instance != null && PlayerData.instance.equippedCharm_26 && Run.TitheEffects.CrackedNow() != 26;
@@ -83,17 +83,45 @@ namespace DeityRun.Blessings
             LS.BladeArenaHits = -1;
             if (taken > 0)
             {
-                DeityRunMod.Instance.Log($"Blade feats: {name} beaten, but the Knight was hit {taken} time(s) in the arena");
+                BorrowedLightMod.Instance.Log($"Blade feats: {name} beaten, but the Knight was hit {taken} time(s) in the arena");
                 return;
             }
             LS.BladeUnhitGuardians++;
-            int n = LS.BladeUnhitGuardians, iai = DeityRunMod.GS.BladeIaiFeats;
-            DeityRunMod.Instance.Log($"Blade feats: {name} beaten without a scratch (Untouched, {n} this run); nail arts charge {ChargeCut * 100:0}% faster" +
-                (n >= iai ? $", and with Nailmaster's Glory in {DeityRunMod.GS.BladeIaiCharge:0.00} s" : ""));
+            int n = LS.BladeUnhitGuardians, iai = BorrowedLightMod.GS.BladeIaiFeats;
+            BorrowedLightMod.Instance.Log($"Blade feats: {name} beaten without a scratch (Untouched, {n} this run); nail arts charge {ChargeCut * 100:0}% faster" +
+                (n >= iai ? $", and with Nailmaster's Glory in {BorrowedLightMod.GS.BladeIaiCharge:0.00} s" : ""));
             string sub = n == iai ? "Wear Nailmaster's Glory, and the arts are drawn before the eye can follow."
                 : n > iai ? "The arts draw faster than thought."
                 : $"Nail arts charge faster ({n} of {iai}).";
             Run.FinaleCard.Show("THE BLADE SEES ONE", "UNTOUCHED", sub);
+        }
+
+        /// <summary>
+        /// 0.9.223: the Blade's first blow of a descent is saved there and then. The count of blows was
+        /// only written when the game next saved, so closing the game (Alt+F4) rather than quitting left
+        /// no trace of it and the replay could still be Flawless. Once a descent; what else the save
+        /// holds is as a Save and Quit would leave it (AbandonLoop puts the Geo back).
+        /// </summary>
+        public static void OnHurtInDescent()
+        {
+            if (!IsBlade || LS.LoopHits != 1 || LS.HurtAbandonedLoop == LS.LoopsCompleted + 1) return;
+            GameManager.instance.StartCoroutine(SaveHurt(LS.LoopsCompleted + 1));
+        }
+
+        private static System.Collections.IEnumerator SaveHurt(int loop)
+        {
+            // The next frame, while the blow's own freeze hides the write; later if a door or the like has the Knight.
+            yield return null;
+            while (true)
+            {
+                if (LS == null || !LS.LoopActive || LS.LoopsCompleted + 1 != loop) yield break;
+                HeroController hero = HeroController.instance;
+                GameManager gm = GameManager.instance;
+                if (hero == null || gm == null || hero.cState.dead || PlayerData.instance.health + PlayerData.instance.healthBlue <= 0) yield break;   // a death is the game's own to save
+                if (!hero.cState.transitioning && gm.gameState == GlobalEnums.GameState.PLAYING) break;
+                yield return null;
+            }
+            Challenges.ChallengeRun.SaveNow($"Blade feats: first blow of loop {loop} saved; closing the game won't buy a Flawless replay");
         }
 
         /// <summary>A descent ends without a blow taken in all of it: Flawless, and a training voucher.</summary>
@@ -104,12 +132,12 @@ namespace DeityRun.Blessings
             if (LS.LoopHits > 0) return null;
             if (LS.HurtAbandonedLoop == loop)
             {
-                DeityRunMod.Instance.Log($"Blade feats: loop {loop} cleared without a scratch, but it was quit out of once hurt: not Flawless, no voucher");
+                BorrowedLightMod.Instance.Log($"Blade feats: loop {loop} cleared without a scratch, but it was quit out of once hurt: not Flawless, no voucher");
                 return "Not one blow this time. But the descent was abandoned once already, wounded: no voucher.";
             }
             LS.BladeVouchers++;
             voucherPromptDue = true;   // shown once the loop report is closed (0.9.168)
-            DeityRunMod.Instance.Log($"Blade feats: loop {loop} cleared without a scratch (Flawless): a training voucher ({LS.BladeVouchers} held)");
+            BorrowedLightMod.Instance.Log($"Blade feats: loop {loop} cleared without a scratch (Flawless): a training voucher ({LS.BladeVouchers} held)");
             return "Flawless: not one blow all descent. A training voucher, for a Nailmaster's dojo.";
         }
 
@@ -150,16 +178,16 @@ namespace DeityRun.Blessings
             string from = "the game";
             if (voucherSprite == null)
             {
-                try { voucherSprite = new ItemChanger.Internal.SpriteManager(typeof(DeityRunMod).Assembly, "DeityRun.Resources.").GetSprite("voucher_map"); from = "the mod's copy"; }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Blade feats: no treasure map picture ({e.Message})"); }
+                try { voucherSprite = new ItemChanger.Internal.SpriteManager(typeof(BorrowedLightMod).Assembly, "BorrowedLight.Resources.").GetSprite("voucher_map"); from = "the mod's copy"; }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Blade feats: no treasure map picture ({e.Message})"); }
             }
-            if (voucherSprite != null) { DeityRunMod.Instance.Log($"Blade feats: the voucher's picture is the treasure map from {from}"); return voucherSprite; }
+            if (voucherSprite != null) { BorrowedLightMod.Instance.Log($"Blade feats: the voucher's picture is the treasure map from {from}"); return voucherSprite; }
             try { voucherSprite = new ItemChanger.ItemChangerSprite("ShopIcons.Map").Value; }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Blade feats: no ShopIcons.Map ({e.Message})"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Blade feats: no ShopIcons.Map ({e.Message})"); }
             if (voucherSprite == null)
             {
                 try { voucherSprite = (ItemChanger.Finder.GetItem("Crossroads_Map")?.UIDef as ItemChanger.UIDefs.MsgUIDef)?.sprite?.Value; }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Blade feats: no map picture for the vouchers ({e.Message})"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Blade feats: no map picture for the vouchers ({e.Message})"); }
             }
             return voucherSprite;
         }
@@ -173,8 +201,8 @@ namespace DeityRun.Blessings
             mapPrompt = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(x => x != null && (x.name == "Map_prompt" || x.name == "map_prompt"));
             if (mapPrompt == null)
             {
-                try { mapPrompt = new ItemChanger.Internal.SpriteManager(typeof(DeityRunMod).Assembly, "DeityRun.Resources.").GetSprite("map_prompt"); }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Blade feats: no map prompt picture ({e.Message})"); }
+                try { mapPrompt = new ItemChanger.Internal.SpriteManager(typeof(BorrowedLightMod).Assembly, "BorrowedLight.Resources.").GetSprite("map_prompt"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Blade feats: no map prompt picture ({e.Message})"); }
             }
             return mapPrompt;
         }
@@ -226,7 +254,7 @@ namespace DeityRun.Blessings
                     done.Add(key + (asset != null ? $" (font {asset.name})" : $" (no Japanese {fontProp?.PropertyType.Name ?? "font"} loaded: {string.Join(", ", (fontProp == null ? new UnityEngine.Object[0] : Resources.FindObjectsOfTypeAll(fontProp.PropertyType)).Where(a => a != null).Select(a => a.name).Distinct().Take(12).ToArray())})"));
                 }
             }
-            DeityRunMod.Instance.Log($"Blade feats: the voucher's Japanese text: {(done.Count > 0 ? string.Join("; ", done.GroupBy(d => d).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key).ToArray()) : "none of its words found on screen")}");   // 0.9.194: repeats counted, not listed
+            BorrowedLightMod.Instance.Log($"Blade feats: the voucher's Japanese text: {(done.Count > 0 ? string.Join("; ", done.GroupBy(d => d).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key).ToArray()) : "none of its words found on screen")}");   // 0.9.194: repeats counted, not listed
         }
 
         public static void ShowVoucherPrompt()
@@ -237,8 +265,8 @@ namespace DeityRun.Blessings
             Sprite pic = MapPromptSprite() ?? VoucherSprite();
             if (pic == null) return;
             // 0.9.192: after a descent whose guardian fell to the finisher, in Japanese (just this once).
-            bool ja = DeityRunMod.LS != null && DeityRunMod.LS.JapaneseReportLoop == DeityRunMod.LS.LoopsCompleted && DeityRunMod.LS.JapaneseReportLoop > 0;
-            if (ja) DeityRunMod.LS.JapaneseReportLoop = 0;
+            bool ja = BorrowedLightMod.LS != null && BorrowedLightMod.LS.JapaneseReportLoop == BorrowedLightMod.LS.LoopsCompleted && BorrowedLightMod.LS.JapaneseReportLoop > 0;
+            if (ja) BorrowedLightMod.LS.JapaneseReportLoop = 0;
             try
             {
                 var ui = new ItemChanger.UIDefs.BigUIDef
@@ -256,13 +284,13 @@ namespace DeityRun.Blessings
                     if (f.FieldType == typeof(ItemChanger.IString) && f.GetValue(ui) == null) f.SetValue(ui, new ItemChanger.BoxedString(""));
                 Safety.ControlRestore.Holding = true;   // the prompt holds the Knight; not to be handed back under it
                 ui.SendMessage(ItemChanger.MessageType.Big, () => Safety.ControlRestore.Holding = false);
-                DeityRunMod.Instance.Log($"Blade feats: the training voucher's prompt shown{(ja ? " (in Japanese)" : "")}");
+                BorrowedLightMod.Instance.Log($"Blade feats: the training voucher's prompt shown{(ja ? " (in Japanese)" : "")}");
                 if (ja) GameManager.instance.StartCoroutine(JapaneseFonts(new[] { "修行券", "刃の神より", "一撃も受けぬ" }));
             }
             catch (Exception e)
             {
                 Safety.ControlRestore.Holding = false;
-                DeityRunMod.Instance.LogWarn($"Blade feats: couldn't show the voucher's prompt: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Blade feats: couldn't show the voucher's prompt: {e.Message}");
             }
         }
 
@@ -290,7 +318,7 @@ namespace DeityRun.Blessings
                 setDefault = setCharm = setBegin = -1f;
                 if (chargeDefault == null || chargeCharm == null)
                 {
-                    if (!chargeWarned) DeityRunMod.Instance.LogWarn("Blade feats: the Knight's controller has no NAIL_CHARGE_TIME_DEFAULT/CHARM; nail arts keep their charge time");
+                    if (!chargeWarned) BorrowedLightMod.Instance.LogWarn("Blade feats: the Knight's controller has no NAIL_CHARGE_TIME_DEFAULT/CHARM; nail arts keep their charge time");
                     chargeWarned = true;
                     chargeDefault = chargeCharm = null;
                     return;
@@ -298,7 +326,7 @@ namespace DeityRun.Blessings
                 baseDefault = (float)chargeDefault.GetValue(hero);
                 baseCharm = (float)chargeCharm.GetValue(hero);
                 baseBegin = chargeBegin != null && chargeBegin.FieldType == typeof(float) ? (float)chargeBegin.GetValue(hero) : -1f;
-                DeityRunMod.Instance.Log($"Blade feats: nail art charge {baseDefault:0.00} s, {baseCharm:0.00} s with Nailmaster's Glory" +
+                BorrowedLightMod.Instance.Log($"Blade feats: nail art charge {baseDefault:0.00} s, {baseCharm:0.00} s with Nailmaster's Glory" +
                     (baseBegin >= 0f ? $"; the charge shows after {baseBegin:0.00} s held" : $"; no NAIL_CHARGE_BEGIN_TIME field (the wait before the charge shows stays); the controller's charge fields: {ChargeFields(hero)}") +
                     (chargeNow == null ? " (no nailChargeTime field: the new time takes hold at the next charm change)" : ""));
             }
@@ -306,9 +334,9 @@ namespace DeityRun.Blessings
 
             float cut = ChargeCut;
             float wantDefault = baseDefault * (1f - cut);
-            float wantCharm = Iai ? Mathf.Min(baseCharm, Mathf.Max(0.01f, DeityRunMod.GS.BladeIaiCharge)) : baseCharm * (1f - cut);
+            float wantCharm = Iai ? Mathf.Min(baseCharm, Mathf.Max(0.01f, BorrowedLightMod.GS.BladeIaiCharge)) : baseCharm * (1f - cut);
             float wantBegin = baseBegin < 0f ? -1f
-                : Iai ? Mathf.Min(baseBegin, Mathf.Max(0.01f, DeityRunMod.GS.BladeIaiCharge) * 0.5f)
+                : Iai ? Mathf.Min(baseBegin, Mathf.Max(0.01f, BorrowedLightMod.GS.BladeIaiCharge) * 0.5f)
                 : baseBegin * (1f - cut);
             if (Mathf.Approximately(wantDefault, setDefault) && Mathf.Approximately(wantCharm, setCharm) && Mathf.Approximately(wantBegin, setBegin)) return;
             chargeDefault.SetValue(hero, wantDefault);
@@ -318,7 +346,7 @@ namespace DeityRun.Blessings
             bool glory = GloryWorn;
             if (chargeNow != null) chargeNow.SetValue(hero, glory ? wantCharm : wantDefault);
             if (setDefault >= 0f && (wantDefault < setDefault - 0.001f || wantCharm < setCharm - 0.001f))
-                DeityRunMod.Instance.Log($"Blade feats: nail arts now charge in {(glory ? wantCharm : wantDefault):0.00} s{(wantBegin >= 0f ? $", showing after {wantBegin:0.00} s" : "")}{(Iai ? " (Iai)" : "")}");
+                BorrowedLightMod.Instance.Log($"Blade feats: nail arts now charge in {(glory ? wantCharm : wantDefault):0.00} s{(wantBegin >= 0f ? $", showing after {wantBegin:0.00} s" : "")}{(Iai ? " (Iai)" : "")}");
             setDefault = wantDefault;
             setCharm = wantCharm;
         }
@@ -344,7 +372,7 @@ namespace DeityRun.Blessings
         {
             get
             {
-                int iai = Mathf.Max(1, DeityRunMod.GS.BladeIaiFeats);
+                int iai = Mathf.Max(1, BorrowedLightMod.GS.BladeIaiFeats);
                 return Iai ? 1f : Unhit > 0 ? 0.2f + 0.6f * Mathf.Min(Unhit, iai) / iai : 0f;
             }
         }
@@ -397,7 +425,7 @@ namespace DeityRun.Blessings
             if (!Knows(art))
             {
                 // 0.9.182: in the same visit. Once they've taught it and the Knight is free again, the voucher's on offer.
-                DeityRunMod.Instance.Log($"Blade feats: a training voucher held, but {npc}'s art isn't learned yet; {npc} teaches it first, then takes the voucher");
+                BorrowedLightMod.Instance.Log($"Blade feats: a training voucher held, but {npc}'s art isn't learned yet; {npc} teaches it first, then takes the voucher");
                 GameManager.instance.StartCoroutine(AfterTeaching(npc, art, scene));
                 return;
             }
@@ -413,7 +441,7 @@ namespace DeityRun.Blessings
                 {
                     yield return new WaitForSeconds(0.5f);   // their bow and words done
                     if (GameManager.instance.sceneName != scene || LS.BladeVouchers <= 0 || LS.BladeArtsTrained.Contains(art)) yield break;
-                    DeityRunMod.Instance.Log($"Blade feats: {npc} has taught {ArtName(art)}; the voucher's on offer in the same visit");
+                    BorrowedLightMod.Instance.Log($"Blade feats: {npc} has taught {ArtName(art)}; the voucher's on offer in the same visit");
                     GameManager.instance.StartCoroutine(OfferTraining(npc, art, scene));
                     yield break;
                 }
@@ -429,11 +457,11 @@ namespace DeityRun.Blessings
                 .Select(f => f.gameObject).FirstOrDefault();
             if (master == null)
             {
-                DeityRunMod.Instance.LogWarn($"Blade feats: no {npc} found in {scene} to spend a voucher with");
+                BorrowedLightMod.Instance.LogWarn($"Blade feats: no {npc} found in {scene} to spend a voucher with");
                 yield break;
             }
             Hub.Talk.Make(master, npc, () => Line(npc, art), () => { if (!LS.BladeArtsTrained.Contains(art) && LS.BladeVouchers > 0) Ask(npc, art, master); }, once: false, replace: true);
-            DeityRunMod.Instance.Log($"Blade feats: {npc} ({master.name}) will take a training voucher for {ArtName(art)}");
+            BorrowedLightMod.Instance.Log($"Blade feats: {npc} ({master.name}) will take a training voucher for {ArtName(art)}");
         }
 
         /// <summary>
@@ -460,13 +488,13 @@ namespace DeityRun.Blessings
             HeroController hero = HeroController.instance;
             if (convo == null || hero == null)
             {
-                DeityRunMod.Instance.LogWarn($"Blade feats: no conversation machine on {npc} to ask with; the voucher is spent without asking");
+                BorrowedLightMod.Instance.LogWarn($"Blade feats: no conversation machine on {npc} to ask with; the voucher is spent without asking");
                 Train(npc, art, master);
                 return;
             }
             try
             {
-                const string ask = "DeityRun Voucher Ask", yes = "DeityRun Voucher Yes", no = "DeityRun Voucher No";
+                const string ask = "BorrowedLight Voucher Ask", yes = "BorrowedLight Voucher Yes", no = "BorrowedLight Voucher No";
                 FsmState askState = convo.GetState(ask);
                 if (askState == null)
                 {
@@ -488,7 +516,7 @@ namespace DeityRun.Blessings
                         ShowPrompt(master, true);
                         HeroController h = HeroController.instance;
                         if (h != null) { h.StartAnimationControl(); h.RegainControl(); }
-                        DeityRunMod.Instance.Log($"Blade feats: {npc}'s offer declined; the voucher is kept");
+                        BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s offer declined; the voucher is kept");
                     }));
                 }
                 hero.RelinquishControl();
@@ -503,11 +531,11 @@ namespace DeityRun.Blessings
                 ShowPrompt(master, false);
                 convo.SetState(ask);
                 ItemChanger.Util.YNUtil.OpenYNDialogue(master, $"Spend a training voucher on {ArtName(art)}?", true);
-                DeityRunMod.Instance.Log($"Blade feats: {npc} asks before taking the voucher");
+                BorrowedLightMod.Instance.Log($"Blade feats: {npc} asks before taking the voucher");
             }
             catch (Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Blade feats: the Yes/No box couldn't open ({e.Message}); the voucher is spent without asking");
+                BorrowedLightMod.Instance.LogWarn($"Blade feats: the Yes/No box couldn't open ({e.Message}); the voucher is spent without asking");
                 HeroController h = HeroController.instance;
                 if (h != null) { h.StartAnimationControl(); h.RegainControl(); }
                 Train(npc, art, master);
@@ -528,7 +556,7 @@ namespace DeityRun.Blessings
             GameObject canvas = cams?.GetType().GetField("hudCanvas")?.GetValue(cams) as GameObject;
             PlayMakerFSM slide = canvas != null ? canvas.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Slide Out") : null;
             if (slide != null) slide.SendEvent(ev);
-            DeityRunMod.Instance.Log($"Blade feats: the HUD sent {ev} ({(slide != null ? "Slide Out" : "no Slide Out machine found")})");
+            BorrowedLightMod.Instance.Log($"Blade feats: the HUD sent {ev} ({(slide != null ? "Slide Out" : "no Slide Out machine found")})");
         }
 
         /// <summary>The master's "Listen" prompt put away or let show again (its "Prompt" machine, on the Prompt Marker).</summary>
@@ -552,7 +580,7 @@ namespace DeityRun.Blessings
         {
             if (LS.BladeVouchers <= 0 || !LS.BladeArtsTrained.Add(art)) return;
             LS.BladeVouchers--;
-            DeityRunMod.Instance.Log($"Blade feats: a training voucher spent with {npc}: {ArtName(art)} trained ({LS.BladeVouchers} vouchers left)");
+            BorrowedLightMod.Instance.Log($"Blade feats: a training voucher spent with {npc}: {ArtName(art)} trained ({LS.BladeVouchers} vouchers left)");
             GameManager.instance.StartCoroutine(TrainingSequence(npc, art, master, straightOn));
         }
 
@@ -569,7 +597,7 @@ namespace DeityRun.Blessings
             HeroController hero = HeroController.instance;
             if (convo == null || hero == null || !convo.FsmStates.Any(x => x.Name == "Roar"))
             {
-                DeityRunMod.Instance.LogWarn($"Blade feats: no teaching to play for {npc} ({(convo == null ? "no conversation machine" : "no Roar state")})");
+                BorrowedLightMod.Instance.LogWarn($"Blade feats: no teaching to play for {npc} ({(convo == null ? "no conversation machine" : "no Roar state")})");
                 Run.FinaleCard.Show($"{npc.ToUpperInvariant()}'S DOJO", ArtName(art).ToUpperInvariant(), "Trained, by the Blade's mark.");
                 yield break;
             }
@@ -610,7 +638,7 @@ namespace DeityRun.Blessings
                 hero.RegainControl();
             }
             ShowPrompt(master, true);
-            DeityRunMod.Instance.Log($"Blade feats: {npc}'s teaching for the trained {ArtName(art)}: {string.Join(" > ", path.ToArray())} ({took:0.0} s)");
+            BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s teaching for the trained {ArtName(art)}: {string.Join(" > ", path.ToArray())} ({took:0.0} s)");
         }
 
         private static bool finishing;
@@ -630,7 +658,7 @@ namespace DeityRun.Blessings
                 lines.Add($"  {st.Name}: " + string.Join(" | ", st.Actions.Select(CharmScreenScout.Describe).ToArray())
                     + " -> " + string.Join(", ", st.Transitions.Select(t => $"{t.EventName}:{t.ToState}").ToArray()));
             }
-            DeityRunMod.Instance.Log($"Blade feats: {npc}'s teaching, the states around the roar and the message:\n{string.Join("\n", lines.ToArray())}");
+            BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s teaching, the states around the roar and the message:\n{string.Join("\n", lines.ToArray())}");
         }
 
         /// <summary>
@@ -649,10 +677,10 @@ namespace DeityRun.Blessings
                 if (roar != null) foreach (FsmStateAction a in roar.Actions) Clips(a, clips);
                 where = "the roar itself";
             }
-            if (clips.Count == 0) { DeityRunMod.Instance.Log($"Blade feats: no yell found for {npc}'s roar"); return; }
+            if (clips.Count == 0) { BorrowedLightMod.Instance.Log($"Blade feats: no yell found for {npc}'s roar"); return; }
             AudioClip clip = clips[UnityEngine.Random.Range(0, clips.Count)];
             Sfx.Play(clip);
-            DeityRunMod.Instance.Log($"Blade feats: {npc}'s yell from {where}: {clip.name} (of {string.Join(", ", clips.Select(c => c.name).Distinct().ToArray())})");
+            BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s yell from {where}: {clip.name} (of {string.Join(", ", clips.Select(c => c.name).Distinct().ToArray())})");
         }
 
         private static void Clips(FsmStateAction a, System.Collections.Generic.List<AudioClip> into)
@@ -680,7 +708,7 @@ namespace DeityRun.Blessings
             var msgs = UnityEngine.Object.FindObjectsOfType<GameObject>()
                 .Where(g => g.activeInHierarchy && g.name.IndexOf("msg", StringComparison.OrdinalIgnoreCase) >= 0 && g.transform.parent == null).ToList();
             float start = Time.time;
-            DeityRunMod.Instance.Log($"Blade feats: {npc}'s message: watching {(msgs.Count > 0 ? string.Join(", ", msgs.Select(g => g.name).ToArray()) : "nothing (8 s, then on)")}");
+            BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s message: watching {(msgs.Count > 0 ? string.Join(", ", msgs.Select(g => g.name).ToArray()) : "nothing (8 s, then on)")}");
             while (convo != null && convo.ActiveStateName == "Get Msg")
             {
                 bool gone = msgs.Count > 0 ? msgs.All(g => g == null || !g.activeInHierarchy) : Time.time - start > 8f;
@@ -689,7 +717,7 @@ namespace DeityRun.Blessings
                     FsmState st = convo.GetState("Get Msg");
                     string evt = st?.Transitions.FirstOrDefault()?.EventName;
                     if (evt != null) convo.SendEvent(evt);
-                    DeityRunMod.Instance.Log($"Blade feats: {npc}'s message closed; on with {(evt ?? "nothing (no way out)")} after {Time.time - start:0.0} s");
+                    BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s message closed; on with {(evt ?? "nothing (no way out)")} after {Time.time - start:0.0} s");
                     yield break;
                 }
                 yield return new WaitForSeconds(0.1f);
@@ -720,7 +748,7 @@ namespace DeityRun.Blessings
                     : art == "Great" ? "Release to strike every foe within reach, one after another."
                     : "Release while holding up or down to spin a ward that turns blows aside.";
             if (wordsLogged.Add(sheet + "/" + key))
-                DeityRunMod.Instance.Log($"Blade feats: the teaching asked for {sheet}/{key}: \"{orig}\"{(now != orig ? $" -> \"{now}\"" : "")}");
+                BorrowedLightMod.Instance.Log($"Blade feats: the teaching asked for {sheet}/{key}: \"{orig}\"{(now != orig ? $" -> \"{now}\"" : "")}");
             return now;
         }
     }

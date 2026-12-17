@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-namespace DeityRun.Challenges
+namespace BorrowedLight.Challenges
 {
     /// <summary>
     /// Greys out the pause menu's Quit button on the right course, except on a safe spot. While the
@@ -26,7 +26,7 @@ namespace DeityRun.Challenges
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Quit Guard");
+            var go = new GameObject("BorrowedLight Quit Guard");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<QuitGuard>();
         }
@@ -45,7 +45,7 @@ namespace DeityRun.Challenges
             quit.interactable = !shouldGrey;
             fade.alpha = shouldGrey ? 0.3f : 1f;
             greyed = shouldGrey;
-            DeityRunMod.Instance.Log(shouldGrey ? $"Challenge: Quit greyed out ({quit.gameObject.name})" : "Challenge: Quit restored");
+            BorrowedLightMod.Instance.Log(shouldGrey ? $"Challenge: Quit greyed out ({quit.gameObject.name})" : "Challenge: Quit restored");
         }
 
         private Selectable FindQuitButton()
@@ -60,7 +60,7 @@ namespace DeityRun.Challenges
             {
                 logged = true;
                 foreach (Selectable s in pauseButtons)
-                    DeityRunMod.Instance.Log($"Challenge: pause menu button {Path(s.transform)} [{string.Join(", ", Calls(s))}]");
+                    BorrowedLightMod.Instance.Log($"Challenge: pause menu button {Path(s.transform)} [{string.Join(", ", Calls(s))}]");
             }
 
             return pauseButtons.FirstOrDefault(s => Calls(s).Any(m => m.Contains("ReturnMenu") || m.Contains("ReturnToMainMenu") || m.Contains("Quit")))

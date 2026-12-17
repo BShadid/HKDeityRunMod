@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace DeityRun.Generation
+namespace BorrowedLight.Generation
 {
     /// <summary>
     /// Which parts of Hallownest each loop draws its rooms from, and which rooms are never used.
@@ -96,13 +96,13 @@ namespace DeityRun.Generation
         };
 
         /// <summary>Only the Sage must take Vengeful Spirit in loop 1 (its Elder Baldur bars the way on).</summary>
-        public static bool SpellRequiredInLoop1 => DeityRunMod.LS?.Deity == "Sage";
+        public static bool SpellRequiredInLoop1 => BorrowedLightMod.LS?.Deity == "Sage";
 
         /// <summary>This loop's opening, or null for one that starts straight from the well.</summary>
         public static Opening OpeningFor(int loop)
         {
-            if (!DeityRunMod.GS.SpellFirst) return null;
-            if (loop == 1 && DeityRunMod.LS?.Deity == "Shell") return ShellLoop1;
+            if (!BorrowedLightMod.GS.SpellFirst) return null;
+            if (loop == 1 && BorrowedLightMod.LS?.Deity == "Shell") return ShellLoop1;
             if (loop == 1 && !SpellRequiredInLoop1) return OptionalSpellLoop1;
             return Openings.TryGetValue(loop, out Opening o) ? o : null;
         }
@@ -110,7 +110,7 @@ namespace DeityRun.Generation
         /// <summary>Guardians fought in an opening: never chosen to end a loop.</summary>
         public static IEnumerable<string> OpeningGuardians()
         {
-            if (!DeityRunMod.GS.SpellFirst) yield break;
+            if (!BorrowedLightMod.GS.SpellFirst) yield break;
             foreach (Opening o in Openings.Values)
                 if (o.Guardian != null) yield return o.Guardian;
         }
@@ -156,7 +156,7 @@ namespace DeityRun.Generation
             // Loop 1 passes Fungus1_02, where Hornet is first seen running off through left1; that
             // exit needs the cloak (loop 1's ability) and hides a branch: the first lesson that a
             // side exit is worth coming back to.
-            if (loop == 1 && DeityRunMod.GS.HornetLeadsTheWay && !hasLeftWay)
+            if (loop == 1 && BorrowedLightMod.GS.HornetLeadsTheWay && !hasLeftWay)
             {
                 plan.RequiredScene = "Fungus1_02";
                 plan.RequiredLock = "left1";

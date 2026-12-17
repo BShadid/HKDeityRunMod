@@ -3,7 +3,7 @@ using System.Linq;
 using ItemChanger;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The run's deity: choosing it, applying its notch costs, and the effects that aren't costs.
@@ -14,11 +14,11 @@ namespace DeityRun.Blessings
     /// </summary>
     internal static class BlessingRules
     {
-        public static Deity Current => DeityTable.Get(DeityRunMod.LS.Deity);
-        public static bool Chosen => DeityRunMod.LS.Deity != null;
+        public static Deity Current => DeityTable.Get(BorrowedLightMod.LS.Deity);
+        public static bool Chosen => BorrowedLightMod.LS.Deity != null;
 
         /// <summary>Left favor: the deity's left challenge is cleared (or the test setting says so).</summary>
-        public static bool LeftFavor => DeityRunMod.LS.LeftFavor || DeityRunMod.GS.TestLeftFavor;
+        public static bool LeftFavor => BorrowedLightMod.LS.LeftFavor || BorrowedLightMod.GS.TestLeftFavor;
 
         public static void Hook()
         {
@@ -26,18 +26,18 @@ namespace DeityRun.Blessings
         }
 
         /// <summary>
-        /// Called on every room change in a Deity Run. The first time, the run's deity (chosen on the
+        /// Called on every room change in a Borrowed Light run. The first time, the run's deity (chosen on the
         /// blessing menu) takes effect: base costs recorded, Wayward Compass given, costs written.
         /// After that, costs are rewritten, which picks up a favor earned since the last room.
         /// </summary>
         public static void OnRoomEntered()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls.Deity == null)
             {
                 // A save from before the blessing menu (0.1.1 and earlier): no deity was chosen.
                 ls.Deity = "Alone";
-                DeityRunMod.Instance.LogWarn("This run has no deity (made before the blessing menu); going alone");
+                BorrowedLightMod.Instance.LogWarn("This run has no deity (made before the blessing menu); going alone");
             }
             if (ls.BaseCharmCosts.Count > 0)
             {
@@ -51,14 +51,14 @@ namespace DeityRun.Blessings
             GiveWaywardCompass();
             GiveBroodGrimmchild();
             ApplyCosts();
-            DeityRunMod.Instance.Log($"Blessing: {deity?.Name ?? ls.Deity}. {deity?.Prompt}");
+            BorrowedLightMod.Instance.Log($"Blessing: {deity?.Name ?? ls.Deity}. {deity?.Prompt}");
             LogCosts();
         }
 
         /// <summary>Base-game notch costs, read from a fresh save before any rule touches them.</summary>
         private static void RecordBaseCosts()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls.BaseCharmCosts.Count > 0) return;
             PlayerData pd = PlayerData.instance;
             for (int n = 1; n <= 40; n++) ls.BaseCharmCosts[n] = pd.GetInt($"charmCost_{n}");
@@ -67,7 +67,7 @@ namespace DeityRun.Blessings
         /// <summary>Writes every charm's cost under the run's deity. Safe to call any time.</summary>
         public static void ApplyCosts()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (!Chosen || ls.BaseCharmCosts.Count == 0) return;
             PlayerData pd = PlayerData.instance;
             Deity deity = Current;
@@ -108,28 +108,28 @@ namespace DeityRun.Blessings
             AbstractItem item = Finder.GetItem(ItemNames.Grimmchild2);
             if (item == null)
             {
-                DeityRunMod.Instance.LogWarn("Blessing: ItemChanger has no Grimmchild2; the Brood starts without Grimmchild");
+                BorrowedLightMod.Instance.LogWarn("Blessing: ItemChanger has no Grimmchild2; the Brood starts without Grimmchild");
                 return;
             }
             item.GiveImmediate(new GiveInfo
             {
-                Container = "DeityRun",
+                Container = "BorrowedLight",
                 FlingType = FlingType.DirectDeposit,
                 MessageType = MessageType.None,
             });
             Guardians.GuardianRewards.ApplyGrimmchild();
-            DeityRunMod.Instance.Log($"Blessing: the Brood's Grimmchild given (level {pd.GetInt(nameof(PlayerData.grimmChildLevel))}); " +
+            BorrowedLightMod.Instance.Log($"Blessing: the Brood's Grimmchild given (level {pd.GetInt(nameof(PlayerData.grimmChildLevel))}); " +
                 $"Troupe in town: {pd.GetBool(nameof(PlayerData.troupeInTown))}, Divine: {pd.GetBool(nameof(PlayerData.divineInTown))}");
         }
 
         private static void LogCosts()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             Deity deity = Current;
             var changed = ls.BaseCharmCosts
                 .Where(kv => DeityTable.Cost(deity, kv.Key, kv.Value, LeftFavor) != kv.Value)
                 .Select(kv => $"{kv.Key}:{kv.Value}->{DeityTable.Cost(deity, kv.Key, kv.Value, LeftFavor)}");
-            DeityRunMod.Instance.Log($"  Notch costs changed (charm:base->now): {string.Join(" ", changed)}");
+            BorrowedLightMod.Instance.Log($"  Notch costs changed (charm:base->now): {string.Join(" ", changed)}");
         }
 
         /// <summary>

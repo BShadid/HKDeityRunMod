@@ -6,7 +6,7 @@ using Modding;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Shell's right favor (0.9.4): a riot shield made from the Dreamshield.
@@ -36,14 +36,14 @@ namespace DeityRun.Blessings
     {
         private static ShellRiotShield instance;
 
-        public static bool Active => ShellLifeblood.IsShell && (DeityRunMod.LS.RightFavor || DeityRunMod.GS.TestRightFavor);
+        public static bool Active => ShellLifeblood.IsShell && (BorrowedLightMod.LS.RightFavor || BorrowedLightMod.GS.TestRightFavor);
 
         /// <summary>Ready to brace behind: recharged and not mid-strike.</summary>
         public static bool Ready => instance != null && instance.charge >= 1f && !instance.striking;
 
         /// <summary>Seconds until the shield is ready again; 0 when it is.</summary>
         public static float SecondsLeft => instance == null || Ready ? 0f
-            : (1f - instance.charge) * Mathf.Max(0.1f, DeityRunMod.GS.ShellShieldRecharge);
+            : (1f - instance.charge) * Mathf.Max(0.1f, BorrowedLightMod.GS.ShellShieldRecharge);
 
         /// <summary>Set the moment the shield comes back, for the HUD's swell.</summary>
         public static bool JustReady;
@@ -91,7 +91,7 @@ namespace DeityRun.Blessings
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Riot Shield");
+            var go = new GameObject("BorrowedLight Riot Shield");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<ShellRiotShield>();
             go.AddComponent<ShieldHud>();
@@ -104,7 +104,7 @@ namespace DeityRun.Blessings
         {
             builtFor = hero;
             heroRenderer = hero.GetComponent<MeshRenderer>();
-            holder = new GameObject("DeityRun Riot Shield Holder").transform;
+            holder = new GameObject("BorrowedLight Riot Shield Holder").transform;
             holder.SetParent(hero.transform, false);
             holder.localPosition = InFront;
             sparkles.Clear();
@@ -137,7 +137,7 @@ namespace DeityRun.Blessings
                     breakClip = BreakClips.FirstOrDefault(clips.Contains);
                     formClip = FormClips.FirstOrDefault(clips.Contains);
                     look.SetActive(true);
-                    DeityRunMod.Instance.Log($"Riot shield: made from {prefab.name}/{look.name}; clips: {string.Join(", ", clips)}; idle {idleClip ?? "none"}, strike {strikeClip ?? "none"}, apart {breakClip ?? "none"}, form {formClip ?? "none"}");
+                    BorrowedLightMod.Instance.Log($"Riot shield: made from {prefab.name}/{look.name}; clips: {string.Join(", ", clips)}; idle {idleClip ?? "none"}, strike {strikeClip ?? "none"}, apart {breakClip ?? "none"}, form {formClip ?? "none"}");
                     LogFrames();
                 }
                 Destroy(copy);
@@ -149,7 +149,7 @@ namespace DeityRun.Blessings
                 var sr = look.AddComponent<SpriteRenderer>();
                 sr.sprite = Economy.CharmExchange.Icon(38);
                 if (sr.sprite != null) baseScale = Vector3.one * (1.6f / sr.sprite.bounds.size.y);
-                DeityRunMod.Instance.LogWarn("Riot shield: no Dreamshield found on the Knight; the charm's picture stands in");
+                BorrowedLightMod.Instance.LogWarn("Riot shield: no Dreamshield found on the Knight; the charm's picture stands in");
             }
             look.transform.localScale = baseScale * FrontScale;
             lookRenderers = look.GetComponentsInChildren<Renderer>(true);
@@ -165,10 +165,10 @@ namespace DeityRun.Blessings
             loopSource.spatialBlend = 0f;
             AudioSource heroAudio = hero.GetComponent<AudioSource>();
             if (heroAudio != null) loopSource.outputAudioMixerGroup = heroAudio.outputAudioMixerGroup;   // the game's sound volume
-            loopSource.volume = DeityRunMod.GS.ShellShieldHumVolume;
-            DeityRunMod.Instance.Log($"Bulwark: hum {(loopClip != null ? loopClip.name : "not found")}, stun sound {(attackClip != null ? attackClip.name : "not found (the Dreamshield's strike sounds stand in)")}");
+            loopSource.volume = BorrowedLightMod.GS.ShellShieldHumVolume;
+            BorrowedLightMod.Instance.Log($"Bulwark: hum {(loopClip != null ? loopClip.name : "not found")}, stun sound {(attackClip != null ? attackClip.name : "not found (the Dreamshield's strike sounds stand in)")}");
             string heard = sounds.Count == 0 ? "none" : string.Join("; ", sounds.Select(kv => $"{kv.Key}: {string.Join(", ", kv.Value.Select(c => c.name).Distinct())}"));
-            DeityRunMod.Instance.Log($"Riot shield: sounds by state: {heard}; drawn on {(heroRenderer != null ? heroRenderer.sortingLayerName + " " + heroRenderer.sortingOrder : "no Knight renderer")}");
+            BorrowedLightMod.Instance.Log($"Riot shield: sounds by state: {heard}; drawn on {(heroRenderer != null ? heroRenderer.sortingLayerName + " " + heroRenderer.sortingOrder : "no Knight renderer")}");
             aura = ShieldAura.Make(holder, heroRenderer, sparkles.Select(g => g.GetComponent<ParticleSystemRenderer>()).FirstOrDefault(r => r != null));
             Show(false);
         }
@@ -194,7 +194,7 @@ namespace DeityRun.Blessings
                             string n = go.name.ToLower();
                             if (n.Contains("shield") && (n.Contains("orbit") || n.Contains("dream")))
                             {
-                                DeityRunMod.Instance.Log($"Riot shield: the Dreamshield is {go.name}, from {fsm.gameObject.name}/{fsm.FsmName} ({state.Name})\n{Hub.NpcRoster.Describe(go)}");
+                                BorrowedLightMod.Instance.Log($"Riot shield: the Dreamshield is {go.name}, from {fsm.gameObject.name}/{fsm.FsmName} ({state.Name})\n{Hub.NpcRoster.Describe(go)}");
                                 return go;
                             }
                         }
@@ -273,7 +273,7 @@ namespace DeityRun.Blessings
                     string n = defs != null && f.spriteId >= 0 && f.spriteId < defs.Length ? defs[f.spriteId].name : "?";
                     return $"{i} {n}";
                 });
-                DeityRunMod.Instance.Log($"Riot shield:   {c.name} ({c.fps:0} fps, {c.wrapMode}): {string.Join("; ", names)}");
+                BorrowedLightMod.Instance.Log($"Riot shield:   {c.name} ({c.fps:0} fps, {c.wrapMode}): {string.Join("; ", names)}");
             }
         }
 
@@ -336,7 +336,7 @@ namespace DeityRun.Blessings
         private void Update()
         {
             HeroController hero = HeroController.instance;
-            if (hero == null || !Active || DeityRunMod.LS == null)
+            if (hero == null || !Active || BorrowedLightMod.LS == null)
             {
                 if (guard == Guard.Braced) Lower(hero, "favor gone");
                 if (holder != null) holder.gameObject.SetActive(false);
@@ -354,7 +354,7 @@ namespace DeityRun.Blessings
             }
 
             bool wasReady = Ready;
-            charge = Mathf.MoveTowards(charge, 1f, Time.deltaTime / Mathf.Max(0.1f, DeityRunMod.GS.ShellShieldRecharge));
+            charge = Mathf.MoveTowards(charge, 1f, Time.deltaTime / Mathf.Max(0.1f, BorrowedLightMod.GS.ShellShieldRecharge));
             if (!wasReady && Ready && !striking) { JustReady = true; PlaySound(ReadySounds); }
 
             HeroActions a = InputHandler.Instance != null ? InputHandler.Instance.inputActions : null;
@@ -474,9 +474,9 @@ namespace DeityRun.Blessings
             // The bash: everything just in front is knocked back and held still for a moment.
             Vector3 front = holder.position;
             float dir = hero.cState.facingRight ? 1f : -1f;
-            float reach = Mathf.Max(0.5f, DeityRunMod.GS.ShellShieldReach);
-            float stun = Mathf.Max(0.05f, DeityRunMod.GS.ShellShieldStun);
-            float push = Mathf.Max(0f, DeityRunMod.GS.ShellShieldPush);
+            float reach = Mathf.Max(0.5f, BorrowedLightMod.GS.ShellShieldReach);
+            float stun = Mathf.Max(0.05f, BorrowedLightMod.GS.ShellShieldStun);
+            float push = Mathf.Max(0f, BorrowedLightMod.GS.ShellShieldPush);
             string scene = GameManager.instance.sceneName;
             var stunned = new List<string>();
             var hit = new HashSet<HealthManager>();
@@ -492,7 +492,7 @@ namespace DeityRun.Blessings
                 float moved = EnemyStun.Apply(h.gameObject, stun, new Vector2(dir, 0f), push);
                 stunned.Add($"{h.name} (pushed {moved:0.0})");
             }
-            DeityRunMod.Instance.Log($"Riot shield: took a blow from {source.name}; stunned {(stunned.Count > 0 ? string.Join(", ", stunned) : "nothing")} for {stun:0.0} s");
+            BorrowedLightMod.Instance.Log($"Riot shield: took a blow from {source.name}; stunned {(stunned.Count > 0 ? string.Join(", ", stunned) : "nothing")} for {stun:0.0} s");
 
             yield return new WaitForSeconds(strikeTime);
 
@@ -528,14 +528,14 @@ namespace DeityRun.Blessings
 
         public static ShieldAura Make(Transform holder, Renderer hero, ParticleSystemRenderer dreamshieldMotes)
         {
-            var go = new GameObject("DeityRun Shield Aura");
+            var go = new GameObject("BorrowedLight Shield Aura");
             go.transform.SetParent(holder, false);
             var a = go.AddComponent<ShieldAura>();
             a.glow = Light(go.transform, "Glow", 4.2f, 0.004f, hero);
             a.core = Light(go.transform, "Core", 2.0f, 0.002f, hero);
             a.wind = Wind(go.transform, hero, dreamshieldMotes);
             a.Apply();
-            DeityRunMod.Instance.Log($"Riot shield: aura made; wind motes use {(dreamshieldMotes != null && dreamshieldMotes.sharedMaterial != null ? "the Dreamshield's " + dreamshieldMotes.sharedMaterial.name : "a plain soft dot")}");
+            BorrowedLightMod.Instance.Log($"Riot shield: aura made; wind motes use {(dreamshieldMotes != null && dreamshieldMotes.sharedMaterial != null ? "the Dreamshield's " + dreamshieldMotes.sharedMaterial.name : "a plain soft dot")}");
             return a;
         }
 
@@ -663,13 +663,13 @@ namespace DeityRun.Blessings
 
         private void Build()
         {
-            GameObject canvas = Hud.Canvas("DeityRun Shield HUD", 50, out group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Shield HUD", 50, out group);
             var go = new GameObject("Dreamshield", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(canvas.transform, false);
             iconRect = go.GetComponent<RectTransform>();
             iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 1f);
             iconRect.pivot = new Vector2(0.5f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(DeityRunMod.GS.ShellShieldHudLeft + Size / 2f, DeityRunMod.GS.ShellShieldHudTop - Size / 2f);
+            iconRect.anchoredPosition = new Vector2(BorrowedLightMod.GS.ShellShieldHudLeft + Size / 2f, BorrowedLightMod.GS.ShellShieldHudTop - Size / 2f);
             iconRect.sizeDelta = new Vector2(Size, Size);
             icon = go.GetComponent<Image>();
             icon.preserveAspect = true;
@@ -681,7 +681,7 @@ namespace DeityRun.Blessings
 
         private void Update()
         {
-            bool want = DeityRunMod.LS != null && ShellRiotShield.Active;
+            bool want = BorrowedLightMod.LS != null && ShellRiotShield.Active;
             if (group == null)
             {
                 if (!want || !Hud.Playing()) return;

@@ -3,7 +3,7 @@ using ItemChanger.UIDefs;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// On the left of the screen with the deity's own HUD (0.9.151), two small trackers, each an
@@ -36,21 +36,21 @@ namespace DeityRun.Blessings
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Feat HUD holder");
+            var go = new GameObject("BorrowedLight Feat HUD holder");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<FeatHud>();
         }
 
         private void Build()
         {
-            GameObject canvas = Hud.Canvas("DeityRun Feat HUD", 50, out group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Feat HUD", 50, out group);
             untouched = Make(canvas.transform, "Untouched", "Great_Slash");   // a nail art's own picture (0.9.152)
             untouched.Number.gameObject.SetActive(false);
             untouched.Line.rectTransform.anchoredPosition = new Vector2(IconSize + 11f, -IconSize * 0.5f);
             hesitation = Make(canvas.transform, "Hesitation", null);   // words alone (0.9.165)
             hesitation.Icon.enabled = false;
             hesitation.Number.gameObject.SetActive(false);
-            hesitation.Line.fontSize = DeityRunMod.GS.HesitationHudFont;
+            hesitation.Line.fontSize = BorrowedLightMod.GS.HesitationHudFont;
             hesitation.Line.rectTransform.anchoredPosition = new Vector2(0f, -IconSize * 0.5f);
             hesitation.Line.rectTransform.sizeDelta = new Vector2(320f, hesitation.Line.rectTransform.sizeDelta.y);
         }
@@ -84,7 +84,7 @@ namespace DeityRun.Blessings
         private static Sprite Picture(string item)
         {
             try { return (Finder.GetItem(item)?.UIDef as MsgUIDef)?.sprite?.Value; }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Feat HUD: no picture for {item}: {e.Message}"); return null; }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Feat HUD: no picture for {item}: {e.Message}"); return null; }
         }
 
         private void Update()
@@ -104,8 +104,8 @@ namespace DeityRun.Blessings
             {
                 // Under the Blade's nail and its damage (0.9.152), or in its place before a favor shows it.
                 bool nailShown = BladeFavors.BloodActive || BladeFavors.ParryActive;
-                untouched.Rect.anchoredPosition = new Vector2(DeityRunMod.GS.BladeHudLeft,
-                    DeityRunMod.GS.BladeHudTop - (nailShown ? DeityRunMod.GS.UntouchedHudBelow : 0f));
+                untouched.Rect.anchoredPosition = new Vector2(BorrowedLightMod.GS.BladeHudLeft,
+                    BorrowedLightMod.GS.BladeHudTop - (nailShown ? BorrowedLightMod.GS.UntouchedHudBelow : 0f));
                 string pct = BladeFeats.Iai ? "arts draw at once" : $"arts {BladeFeats.ChargeCut * 100f:0}% faster";
                 Show(untouched, pct, pct, BladeFeats.Iai ? new Color(1f, 0.88f, 0.5f) : Color.white);
                 untouched.Line.color = BladeFeats.Iai ? new Color(1f, 0.88f, 0.5f) : new Color(0.85f, 0.85f, 0.9f, 1f);
@@ -113,7 +113,7 @@ namespace DeityRun.Blessings
             hesitation.Rect.gameObject.SetActive(showH);
             if (showH)
             {
-                hesitation.Rect.anchoredPosition = new Vector2(DeityRunMod.GS.HesitationHudLeft, DeityRunMod.GS.HesitationHudTop);
+                hesitation.Rect.anchoredPosition = new Vector2(BorrowedLightMod.GS.HesitationHudLeft, BorrowedLightMod.GS.HesitationHudTop);
                 string text = $"+{extra}% focus cost";
                 Show(hesitation, text, text, Color.white);
                 hesitation.Line.color = new Color(1f, 0.28f, 0.22f, 1f);

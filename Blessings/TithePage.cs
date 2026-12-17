@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Run;
+using BorrowedLight.Run;
 using MenuChanger;
 using MenuChanger.MenuElements;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Tithes menu (0.9.80), opened from the blessing menu: a toggle for each tithe, for the
@@ -30,7 +30,7 @@ namespace DeityRun.Blessings
         public TithePage(MenuPage parent, Func<string> deity)
         {
             this.deity = deity;
-            Page = new MenuPage("Deity Run Tithes", parent);
+            Page = new MenuPage("Borrowed Light Tithes", parent);
 
             Label("TITHES", 52, new Vector2(0f, 420f), 1200f);
             Label("Harder runs, by choice. Each is found on a tablet in some descent:\ntake up its trial and clear the descent.",
@@ -58,7 +58,7 @@ namespace DeityRun.Blessings
             Page.self.AddComponent<Watcher>().Owner = this;
         }
 
-        public static HashSet<string> Chosen => DeityRunMod.GS.ChosenTithes;
+        public static HashSet<string> Chosen => BorrowedLightMod.GS.ChosenTithes;
 
         /// <summary>
         /// The tithes this run would start with: those chosen and found on the menu, and with Devout
@@ -85,7 +85,7 @@ namespace DeityRun.Blessings
         {
             if (!Tithes.Found(t.Id)) return;   // the hint says where to look
             if (!Chosen.Remove(t.Id)) Chosen.Add(t.Id);
-            DeityRunMod.Instance.Log($"Tithes menu: {t.Name} {(Chosen.Contains(t.Id) ? "on" : "off")}");
+            BorrowedLightMod.Instance.Log($"Tithes menu: {t.Name} {(Chosen.Contains(t.Id) ? "on" : "off")}");
             Refresh();
         }
 

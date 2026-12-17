@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// The Nailmasters' dojos (0.9.47): once the plaza is clear, its upper left exit (left1, high up:
@@ -65,7 +65,7 @@ namespace DeityRun.Hub
             On.GameManager.BeginSceneTransition += (orig, self, info) =>
             {
                 try { Redirect(self.sceneName, info); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Dojos: door check failed: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Dojos: door check failed: {e.Message}"); }
                 orig(self, info);
             };
             // The station's bench: rest, but wake in Dirtmouth.
@@ -79,15 +79,15 @@ namespace DeityRun.Hub
 
         private static bool InHub()
         {
-            LocalSettings ls = DeityRunMod.LS;
-            return ls != null && ls.IsDeityRun && !ls.LoopActive && GameManager.instance != null;
+            LocalSettings ls = BorrowedLightMod.LS;
+            return ls != null && ls.IsBorrowedLight && !ls.LoopActive && GameManager.instance != null;
         }
 
         private static IEnumerator RespawnHomeSoon()
         {
             yield return new WaitForSeconds(1f);
-            DeityRunMod.RespawnAtHomeBench();
-            DeityRunMod.Instance.Log("Dojos: rested at Queen's Station; the Knight still wakes on Dirtmouth's bench");
+            BorrowedLightMod.RespawnAtHomeBench();
+            BorrowedLightMod.Instance.Log("Dojos: rested at Queen's Station; the Knight still wakes on Dirtmouth's bench");
         }
 
         /// <summary>Trips out of the station and the huts go where the hub says, whatever their doors say.</summary>
@@ -117,7 +117,7 @@ namespace DeityRun.Hub
 
         private static void Send(GameManager.SceneLoadInfo info, string why, string scene, string gate)
         {
-            DeityRunMod.Instance.Log($"Dojos: {why}; on to {scene}[{gate}]");
+            BorrowedLightMod.Instance.Log($"Dojos: {why}; on to {scene}[{gate}]");
             info.SceneName = scene;
             info.EntryGateName = gate;
         }
@@ -140,13 +140,13 @@ namespace DeityRun.Hub
             if (ways.Count == 0)
             {
                 ways = exits;
-                DeityRunMod.Instance.Log($"Dojos: {scene} has no {dojo.Gate}; its exits are {string.Join(", ", exits.Select(t => t.name))}");
+                BorrowedLightMod.Instance.Log($"Dojos: {scene} has no {dojo.Gate}; its exits are {string.Join(", ", exits.Select(t => t.name))}");
             }
             foreach (TransitionPoint tp in ways) Market.Point(scene, tp.name, Station, StationGateOf(dojo));
-            DeityRunMod.Instance.Log($"Dojos: in {dojo.Npc}'s dojo ({scene})");
+            BorrowedLightMod.Instance.Log($"Dojos: in {dojo.Npc}'s dojo ({scene})");
             Guard(scene);
             try { Blessings.BladeFeats.OnDojo(dojo.Npc, scene); }   // a Blade's training voucher (0.9.147)
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Blade feats: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Blade feats: {e.Message}"); }
         }
 
         private static void WireStation()
@@ -160,7 +160,7 @@ namespace DeityRun.Hub
                 bool usual = All.All(d => lefts.Contains(d.StationGate));
                 if (!usual)
                     for (int i = 0; i < All.Length && i < lefts.Count; i++) gateByNpc[All[i].Npc] = lefts[i];
-                DeityRunMod.Instance.Log($"Dojos: Queen's Station's exits: {string.Join(", ", exits.Select(t => $"{t.name} -> {t.targetScene}[{t.entryPoint}]"))}" +
+                BorrowedLightMod.Instance.Log($"Dojos: Queen's Station's exits: {string.Join(", ", exits.Select(t => $"{t.name} -> {t.targetScene}[{t.entryPoint}]"))}" +
                     (usual ? "" : $"; the dojos take its left exits in name order: {string.Join(", ", All.Select(d => $"{d.Npc} {StationGateOf(d)}"))}"));
             }
             Market.Point(Station, StationEntrance, Market.Plaza, PlazaGate);
@@ -244,13 +244,13 @@ namespace DeityRun.Hub
             }
             if (wall != null) Object.Destroy(wall);
             if (c != null) c.enabled = true;
-            DeityRunMod.Instance.Log($"Dojos: {scene}[{tp?.name}] behind the Knight is open again ({why}, {waited:0.0}s)");
+            BorrowedLightMod.Instance.Log($"Dojos: {scene}[{tp?.name}] behind the Knight is open again ({why}, {waited:0.0}s)");
         }
 
         /// <summary>A solid wall over the gate's trigger, on the terrain layer, kept clear of the Knight.</summary>
         private static GameObject MakeWall(string scene, Bounds area, HeroController hero, bool gateOnLeft)
         {
-            var wall = new GameObject("DeityRun Dojo Gate Wall") { layer = 8 };
+            var wall = new GameObject("BorrowedLight Dojo Gate Wall") { layer = 8 };
             UnityEngine.SceneManagement.Scene room = UnityEngine.SceneManagement.SceneManager.GetSceneByName(scene);
             if (room.IsValid()) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(wall, room);
             Bounds b = area;

@@ -4,10 +4,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
-    /// How the children pick and see their foes in a Deity Run (0.9.111).
+    /// How the children pick and see their foes in a Borrowed Light run (0.9.111).
     ///
     /// A foe is something with a live HealthManager: Grimmchild's range keeps whatever on the enemy
     /// layer comes near, and in Hornet's arena something there that isn't her (in the middle of the
@@ -31,11 +31,11 @@ namespace DeityRun.Blessings
         {
             On.GrimmEnemyRange.GetTarget += (orig, self) =>
             {
-                if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || self == null) return orig(self);
+                if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || self == null) return orig(self);
                 try { return GrimmTarget(self); }
                 catch (Exception e)
                 {
-                    DeityRunMod.Instance.LogWarn($"Aim: Grimmchild's target picking failed, the game's own used: {e.Message}");
+                    BorrowedLightMod.Instance.LogWarn($"Aim: Grimmchild's target picking failed, the game's own used: {e.Message}");
                     return orig(self);
                 }
             };
@@ -55,14 +55,14 @@ namespace DeityRun.Blessings
                 if (e == null) continue;
                 if (!IsFoe(e))
                 {
-                    if (grimmRefused++ < 3) DeityRunMod.Instance.Log($"Aim: Grimmchild passes over {e.name} (in its range, not a foe)");
+                    if (grimmRefused++ < 3) BorrowedLightMod.Instance.Log($"Aim: Grimmchild passes over {e.name} (in its range, not a foe)");
                     continue;
                 }
                 if (!CanSee(from, e)) continue;
                 float d = ((Vector2)AimPoint(e) - from).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = e; }
             }
-            if (best != null && grimmPicks++ < 2) DeityRunMod.Instance.Log($"Aim: Grimmchild picks {best.name}");
+            if (best != null && grimmPicks++ < 2) BorrowedLightMod.Instance.Log($"Aim: Grimmchild picks {best.name}");
             return best;
         }
 

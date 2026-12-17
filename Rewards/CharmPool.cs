@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ItemChanger;
 
-namespace DeityRun.Rewards
+namespace BorrowedLight.Rewards
 {
     public enum Rarity { Common = 1, Uncommon = 2, Rare = 3 }
 

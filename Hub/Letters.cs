@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
+using BorrowedLight.Generation;
 using ItemChanger;
 using ItemChanger.Internal;
 using ItemChanger.Locations.SpecialLocations;
@@ -9,7 +9,7 @@ using ItemChanger.Placements;
 using ItemChanger.UIDefs;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Cornifer's letters. Met in a loop, Cornifer sells a letter instead of his map. It carries news
@@ -18,7 +18,7 @@ namespace DeityRun.Hub
     ///
     /// One letter is read per loop: extra letters wait for the next visit between loops. To make the
     /// news true, the next loop is generated when she reads it and kept for when you drop down the well
-    /// (DeityRunMod.PeekNextLoop).
+    /// (BorrowedLightMod.PeekNextLoop).
     ///
     /// 0.9.213: the news leads with the guardian at the bottom and a hint at how it fights, so charms
     /// can be set for it before the drop, and the letter carries Cornifer's map of that descent
@@ -77,7 +77,7 @@ namespace DeityRun.Hub
                     if (refresh != null) { refresh.Invoke(item, null); undone.Add(name); }
                 }
             }
-            DeityRunMod.Instance.Log($"Letters: the abandoned loop's {bought} letter{(bought == 1 ? "" : "s")} taken back; for sale again: {(undone.Count > 0 ? string.Join(", ", undone.ToArray()) : "none (couldn't refresh them)")}");
+            BorrowedLightMod.Instance.Log($"Letters: the abandoned loop's {bought} letter{(bought == 1 ? "" : "s")} taken back; for sale again: {(undone.Count > 0 ? string.Join(", ", undone.ToArray()) : "none (couldn't refresh them)")}");
             ls.LettersThisLoop.Clear();
         }
 
@@ -87,13 +87,13 @@ namespace DeityRun.Hub
         /// </summary>
         public static void Apply()
         {
-            DeityRunMod.Instance.Log($"Cornifer is met every {DeityRunMod.GS.CorniferEvery} descents from the first; letters cost {string.Join(", ", DeityRunMod.GS.LetterPrices.Select(p => p.ToString()).ToArray())} Geo in turn");
+            BorrowedLightMod.Instance.Log($"Cornifer is met every {BorrowedLightMod.GS.CorniferEvery} descents from the first; letters cost {string.Join(", ", BorrowedLightMod.GS.LetterPrices.Select(p => p.ToString()).ToArray())} Geo in turn");
         }
 
         public static void OnRoomEntered(string scene)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (scene != IseldaRoom || ls == null || !ls.IsDeityRun || ls.LoopActive) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (scene != IseldaRoom || ls == null || !ls.IsBorrowedLight || ls.LoopActive) return;
             GameManager.instance.StartCoroutine(QuietShop());
             if (ls.UnreadLetters <= 0 || ls.TranslatedForLoop == ls.LoopsCompleted + 1) return;
             if (ls.LoopsCompleted + 1 > LoopPlans.RunLoops && !Run.Finale.Beaten) return;
@@ -108,14 +108,14 @@ namespace DeityRun.Hub
                 .FirstOrDefault();
 
         /// <summary>
-        /// In a Deity Run Iselda doesn't sell maps: talking to her (Up) repeats the last news she
+        /// In a Borrowed Light run Iselda doesn't sell maps: talking to her (Up) repeats the last news she
         /// read, or says what she'd need, in place of her shop conversation.
         /// </summary>
         private static IEnumerator QuietShop()
         {
             yield return new WaitForSeconds(0.3f);
             GameObject iselda = FindIselda();
-            if (iselda == null) { DeityRunMod.Instance.LogWarn("Letters: couldn't find Iselda to close her shop"); yield break; }
+            if (iselda == null) { BorrowedLightMod.Instance.LogWarn("Letters: couldn't find Iselda to close her shop"); yield break; }
             if (iselda.GetComponent<TalkWatcher>() != null) yield break;
             // A shopkeeper's "Shop" prompt and shop come from a separate object in the room, "Shop
             // Region", not from the keeper herself: emptying her Convo Start (0.6.6) left it working.
@@ -125,22 +125,22 @@ namespace DeityRun.Hub
             {
                 if (f.gameObject.scene.name != IseldaRoom || f.FsmName != "Shop Region") continue;
                 f.gameObject.SetActive(false);
-                DeityRunMod.Instance.Log($"Letters: switched off Iselda's shop region ({f.gameObject.name})");
+                BorrowedLightMod.Instance.Log($"Letters: switched off Iselda's shop region ({f.gameObject.name})");
             }
             // Her npc_control's Convo Start is what starts her shop conversation. Switching the whole
             // machine off (0.6.5) didn't stop it, so its Convo Start is emptied and given our lines.
             foreach (PlayMakerFSM f in iselda.GetComponents<PlayMakerFSM>())
-                DeityRunMod.Instance.Log($"Letters: Iselda's FSM \"{f.FsmName}\" ({(f.enabled ? "on" : "off")}) in state {f.ActiveStateName}");
+                BorrowedLightMod.Instance.Log($"Letters: Iselda's FSM \"{f.FsmName}\" ({(f.enabled ? "on" : "off")}) in state {f.ActiveStateName}");
             if (!iselda.GetComponents<PlayMakerFSM>().Any(f => f.FsmName == "npc_control"))
                 foreach (PlayMakerFSM f in Object.FindObjectsOfType<PlayMakerFSM>().Where(f => f.gameObject.scene.name == IseldaRoom && f.FsmName == "npc_control"))
-                    DeityRunMod.Instance.LogWarn($"Letters: Iselda has no npc_control; one is on {f.gameObject.name}");
+                    BorrowedLightMod.Instance.LogWarn($"Letters: Iselda has no npc_control; one is on {f.gameObject.name}");
             Talk.Make(iselda, "Iselda", RepeatLine, null, once: false, replace: true);
-            DeityRunMod.Instance.Log("Letters: Iselda's shop closed; she talks about Cornifer's letters instead");
+            BorrowedLightMod.Instance.Log("Letters: Iselda's shop closed; she talks about Cornifer's letters instead");
         }
 
         private static string RepeatLine()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             bool readThisVisit = ls.TranslatedForLoop == ls.LoopsCompleted + 1;
             if (readThisVisit && !string.IsNullOrEmpty(ls.LastLetterNews))
                 return "Again? All right, one more time.<page>" + ls.LastLetterNews;
@@ -154,8 +154,8 @@ namespace DeityRun.Hub
         {
             yield return new WaitForSeconds(0.5f);
             GameObject iselda = FindIselda();
-            if (iselda == null) { DeityRunMod.Instance.LogWarn("Letters: couldn't find Iselda"); yield break; }
-            DeityRunMod.Instance.Log($"Letters: Iselda is {iselda.name}; waiting for the Knight to come close");
+            if (iselda == null) { BorrowedLightMod.Instance.LogWarn("Letters: couldn't find Iselda"); yield break; }
+            BorrowedLightMod.Instance.Log($"Letters: Iselda is {iselda.name}; waiting for the Knight to come close");
 
             while (GameManager.instance.sceneName == IseldaRoom)
             {
@@ -172,7 +172,7 @@ namespace DeityRun.Hub
 
         private static void Read(HeroController hero, GameObject iselda)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             int loop = ls.LoopsCompleted + 1;
             string text;
             // 0.9.217: each letter read raises Cornifer's map a level, before the next descent is laid
@@ -182,10 +182,10 @@ namespace DeityRun.Hub
             catch (System.Exception e)
             {
                 ls.MapTier--;
-                DeityRunMod.Instance.LogError($"Letters: couldn't work out the news: {e}");
+                BorrowedLightMod.Instance.LogError($"Letters: couldn't work out the news: {e}");
                 return;
             }
-            DeityRunMod.Instance.Log($"Letters: Cornifer's map is now level {ls.MapTier}");
+            BorrowedLightMod.Instance.Log($"Letters: Cornifer's map is now level {ls.MapTier}");
             ls.UnreadLetters--;
             ls.TranslatedForLoop = loop;
 
@@ -202,9 +202,9 @@ namespace DeityRun.Hub
         {
             if (quill == null)
                 quill = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == "ui_map_update");
-            if (quill == null) { DeityRunMod.Instance.LogWarn("Letters: no ui_map_update sound loaded for Iselda's quill"); return; }
+            if (quill == null) { BorrowedLightMod.Instance.LogWarn("Letters: no ui_map_update sound loaded for Iselda's quill"); return; }
             Sfx.Play(quill);
-            DeityRunMod.Instance.Log("Letters: Iselda's quill scratches (ui_map_update)");
+            BorrowedLightMod.Instance.Log("Letters: Iselda's quill scratches (ui_map_update)");
         }
 
         private static readonly string[] Ordinals =
@@ -215,8 +215,8 @@ namespace DeityRun.Hub
         {
             const string opening = "Oh! Is that a letter from Cornifer? Give it here.<br>" +
                                    "He writes to me in a little language of our own, you know. Nobody else can read a word of it.";
-            LoopLayout layout = DeityRunMod.Instance.PeekNextLoop();
-            LocalSettings ls = DeityRunMod.LS;
+            LoopLayout layout = BorrowedLightMod.Instance.PeekNextLoop();
+            LocalSettings ls = BorrowedLightMod.LS;
 
             // 0.9.213: first, what waits at the bottom; the guardian is fixed for the loop, so it stays
             // true even if the loop is laid out again (an ability bought in between).
@@ -227,7 +227,7 @@ namespace DeityRun.Hub
             if (layout == null || !ls.RescueByLoop.TryGetValue(loop, out RescueSpot spot) || DirtmouthFigures.IsRescued(spot.Id))
             {
                 ls.LettersNews = $"Descent {loop}: {GuardianName(layout)}; nobody lost";
-                DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {GuardianName(layout)}; nobody is lost");
+                BorrowedLightMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {GuardianName(layout)}; nobody is lost");
                 lost = "Nobody wandering about down there that he could see, he says.";
             }
             else
@@ -237,7 +237,7 @@ namespace DeityRun.Hub
                 string area = Logic.RandoDataLoader.Load().MapAreaOfScene.TryGetValue(spot.Scene, out string a) ? a : null;
                 string where = room > 0 && room <= Ordinals.Length ? $"the {Ordinals[room - 1]} room past the well" : "somewhere along the way";
                 ls.LettersNews = $"Descent {loop}: {GuardianName(layout)}; {who}, {(area != null ? area + ", " : "")}room {room}";
-                DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {GuardianName(layout)}; {who} in {spot.Scene} (room {room}, {area})");
+                BorrowedLightMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {GuardianName(layout)}; {who} in {spot.Scene} (room {room}, {area})");
                 lost = $"He spotted {who} wandering {(area != null ? "in " + area : "below")}, looking very lost. That'll be {where}. Do bring them home, won't you?";
             }
             ls.LastLetterNews = guardian + "<page>" + lost + "<br>" + mapLine;
@@ -302,7 +302,7 @@ namespace DeityRun.Hub
                              ?? new ItemChangerSprite("ShopIcons.Geo");
             return new LetterItem
             {
-                name = "DeityRun_Cornifer_Letter",
+                name = "BorrowedLight_Cornifer_Letter",
                 UIDef = new MsgUIDef
                 {
                     name = new BoxedString("Cornifer's Letter"),
@@ -314,7 +314,7 @@ namespace DeityRun.Hub
 
         public override void GiveImmediate(GiveInfo info)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null) return;
             ls.UnreadLetters++;
             // 0.9.222: the base game opens Iselda's shop once a map's bought from Cornifer; a letter
@@ -322,7 +322,7 @@ namespace DeityRun.Hub
             if (PlayerData.instance != null && !PlayerData.instance.GetBool("openedMapperShop"))
             {
                 PlayerData.instance.SetBool("openedMapperShop", true);
-                DeityRunMod.Instance.Log("Letters: Iselda's shop opened (openedMapperShop), a letter in hand");
+                BorrowedLightMod.Instance.Log("Letters: Iselda's shop opened (openedMapperShop), a letter in hand");
             }
             if (ls.LoopActive)
             {

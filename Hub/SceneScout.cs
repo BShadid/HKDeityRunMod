@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// With LogSceneObjects on, every room entered (and a few rooms always) (in any save) logs the full path of objects that
@@ -17,10 +17,10 @@ namespace DeityRun.Hub
 
         public static void Log(UnityEngine.SceneManagement.Scene scene)
         {
-            if (!DeityRunMod.GS.LogSceneObjects && !Always.Contains(scene.name) && !NpcRoster.MissingScenes.Contains(scene.name)) return;
+            if (!BorrowedLightMod.GS.LogSceneObjects && !Always.Contains(scene.name) && !NpcRoster.MissingScenes.Contains(scene.name)) return;
             var found = new List<string>();
             foreach (GameObject root in scene.GetRootGameObjects()) Walk(root.transform, root.name, found);
-            DeityRunMod.Instance.Log($"Scout {scene.name}: {(found.Count == 0 ? "nothing NPC-like" : string.Join("; ", found))}");
+            BorrowedLightMod.Instance.Log($"Scout {scene.name}: {(found.Count == 0 ? "nothing NPC-like" : string.Join("; ", found))}");
             if (Surroundings.TryGetValue(scene.name, out string npc)) LogAround(scene, npc);
         }
 
@@ -31,7 +31,7 @@ namespace DeityRun.Hub
         {
             GameObject npc = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true))
                 .Select(t => t.gameObject).FirstOrDefault(g => g.name == npcName);
-            if (npc == null) { DeityRunMod.Instance.Log($"Scout {scene.name}: no {npcName} to look around"); return; }
+            if (npc == null) { BorrowedLightMod.Instance.Log($"Scout {scene.name}: no {npcName} to look around"); return; }
             Vector3 c = npc.transform.position;
             var near = new List<string>();
             foreach (GameObject root in scene.GetRootGameObjects())
@@ -41,7 +41,7 @@ namespace DeityRun.Hub
                     if (Mathf.Abs(b.center.x - c.x) > 5f || Mathf.Abs(b.center.y - c.y) > 4f) continue;
                     near.Add($"{Path(r.transform)} [{r.GetType().Name}] centre ({b.center.x - c.x:0.0}, {b.center.y - c.y:0.0}) size ({b.size.x:0.0}, {b.size.y:0.0}) z {r.transform.position.z:0.0}");
                 }
-            DeityRunMod.Instance.Log($"Scout {scene.name}: drawn around {npcName} (x, y from it):\n  {string.Join("\n  ", near)}");
+            BorrowedLightMod.Instance.Log($"Scout {scene.name}: drawn around {npcName} (x, y from it):\n  {string.Join("\n  ", near)}");
         }
 
         private static string Path(Transform t) => t.parent == null ? t.name : $"{Path(t.parent)}/{t.name}";

@@ -3,7 +3,7 @@ using System.Linq;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// The Grimm Troupe's main tent is the Brood's alone. The Brood starts with Grimmchild, which
@@ -25,14 +25,14 @@ namespace DeityRun.Hub
         /// </summary>
         public static void OnRoomEntered(string scene)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight) return;
             // A save from before 0.9.120 that beat him: the game's own mark (set at the end of his talk
             // after the fight, so on entering any room it means a fight already won).
             if (!ls.TroupeMasterBeaten && PlayerData.instance.GetBool(nameof(PlayerData.killedGrimm)))
             {
                 ls.TroupeMasterBeaten = true;
-                DeityRunMod.Instance.Log("Grimm's tent: Troupe Master Grimm was beaten (from the save's mark)");
+                BorrowedLightMod.Instance.Log("Grimm's tent: Troupe Master Grimm was beaten (from the save's mark)");
             }
             if (scene != Tent) return;
             try
@@ -40,7 +40,7 @@ namespace DeityRun.Hub
                 PlayMakerFSM initial = UnityEngine.Object.FindObjectsOfType<PlayMakerFSM>()
                     .FirstOrDefault(f => f.FsmName == "Initial Scene" && f.gameObject.name == "Grimm Scene");
                 FsmState check = initial?.FsmStates.FirstOrDefault(s => s.Name == "Check");
-                if (check == null) { DeityRunMod.Instance.LogWarn("Grimm's tent: no \"Initial Scene\" check found"); return; }
+                if (check == null) { BorrowedLightMod.Instance.LogWarn("Grimm's tent: no \"Initial Scene\" check found"); return; }
                 if (check.Actions.OfType<ReadyForBattle>().Any()) return;
                 var actions = check.Actions.ToList();
                 int at = actions.FindIndex(a => a is HutongGames.PlayMaker.Actions.IntCompare);
@@ -50,13 +50,13 @@ namespace DeityRun.Hub
                 check.Actions = actions.ToArray();
                 mine.Init(check);
             }
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Grimm's tent: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Grimm's tent: {e.Message}"); }
             try
             {
                 PlayMakerFSM convo = UnityEngine.Object.FindObjectsOfType<PlayMakerFSM>()
                     .FirstOrDefault(f => f.FsmName == "Conversation Control" && f.gameObject.name == "Defeated NPC");
                 FsmState appear = convo?.FsmStates.FirstOrDefault(s => s.Name == "Appear");
-                if (appear == null) { DeityRunMod.Instance.LogWarn("Grimm's tent: no \"Appear\" for after his fight"); return; }
+                if (appear == null) { BorrowedLightMod.Instance.LogWarn("Grimm's tent: no \"Appear\" for after his fight"); return; }
                 if (appear.Actions.OfType<TroupeMasterFallen>().Any()) return;
                 var actions = appear.Actions.ToList();
                 var mine = new TroupeMasterFallen();
@@ -64,7 +64,7 @@ namespace DeityRun.Hub
                 appear.Actions = actions.ToArray();
                 mine.Init(appear);
             }
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Grimm's tent: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Grimm's tent: {e.Message}"); }
         }
 
         /// <summary>
@@ -78,11 +78,11 @@ namespace DeityRun.Hub
         {
             public override void OnEnter()
             {
-                LocalSettings ls = DeityRunMod.LS;
-                if (ls != null && ls.IsDeityRun && !ls.TroupeMasterBeaten)
+                LocalSettings ls = BorrowedLightMod.LS;
+                if (ls != null && ls.IsBorrowedLight && !ls.TroupeMasterBeaten)
                 {
                     ls.TroupeMasterBeaten = true;
-                    DeityRunMod.Instance.Log("Grimm's tent: Troupe Master Grimm has fallen");
+                    BorrowedLightMod.Instance.Log("Grimm's tent: Troupe Master Grimm has fallen");
                     Guardians.GuardianRewards.TroupeMasterFell();
                 }
                 Finish();
@@ -94,9 +94,9 @@ namespace DeityRun.Hub
             public override void OnEnter()
             {
                 FsmInt level = Fsm.Variables.GetFsmInt("Grimmchild Level");
-                if (level != null && level.Value > 2 && !PlayerData.instance.GetBool(nameof(PlayerData.killedGrimm)) && !DeityRunMod.LS.TroupeMasterBeaten)
+                if (level != null && level.Value > 2 && !PlayerData.instance.GetBool(nameof(PlayerData.killedGrimm)) && !BorrowedLightMod.LS.TroupeMasterBeaten)
                 {
-                    DeityRunMod.Instance.Log($"Grimm's tent: Grimmchild is level {level.Value}; read as 2, so Troupe Master Grimm comes out for his fight");
+                    BorrowedLightMod.Instance.Log($"Grimm's tent: Grimmchild is level {level.Value}; read as 2, so Troupe Master Grimm comes out for his fight");
                     level.Value = 2;
                 }
                 Finish();
@@ -108,17 +108,17 @@ namespace DeityRun.Hub
             On.GameManager.BeginSceneTransition += (orig, self, info) =>
             {
                 try { Redirect(self.sceneName, info); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Grimm's tent check failed: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Grimm's tent check failed: {e.Message}"); }
                 orig(self, info);
             };
         }
 
         private static void Redirect(string from, GameManager.SceneLoadInfo info)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun || info.SceneName != Tent || from != LoopChain.HubScene) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight || info.SceneName != Tent || from != LoopChain.HubScene) return;
             if (ls.Deity == "Brood") return;
-            DeityRunMod.Instance.Log($"Grimm's tent is the Brood's; turned away (deity: {ls.Deity})");
+            BorrowedLightMod.Instance.Log($"Grimm's tent is the Brood's; turned away (deity: {ls.Deity})");
             info.SceneName = LoopChain.HubScene;
             info.EntryGateName = TownDoor;
             Challenges.ChallengeRun.SayWhenSettled("The tent flap is tied shut.<br>Whoever is inside is waiting for someone else.");

@@ -5,13 +5,13 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Scouting for Devouring Swarm (0.9.101), the Brood's own tithe: before hatchlings can bite
     /// instead of bursting, sleep when starved and wake again, and before Grimmchild can drop a
     /// level, their own state machines must be known. The first time each companion (a Glowing Womb
-    /// hatchling, Grimmchild, a weaverling) is seen in a Deity Run, everything about it is logged
+    /// hatchling, Grimmchild, a weaverling) is seen in a Borrowed Light run, everything about it is logged
     /// once: its machines' variables, states, transitions and actions, its animations, and its
     /// sounds. So are the loaded sounds named for biting or eating. Mitosis twins aren't scouted.
     /// From 0.9.102 also the game's own scripts on each (their settings and method names: the
@@ -43,7 +43,7 @@ namespace DeityRun.Blessings
                 .Where(c => c != null && c.name.IndexOf("divine", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             EatClip = divine.FirstOrDefault(c => c.name.Equals("Divine_eat_01", StringComparison.OrdinalIgnoreCase))
                 ?? divine.FirstOrDefault(c => c.name.IndexOf("eat", StringComparison.OrdinalIgnoreCase) >= 0);
-            DeityRunMod.Instance.Log($"Swarm: Divine {(from != null ? $"kept from {DivineScene}/{from}" : $"not found in {DivineScene} (tried {string.Join(", ", DivinePaths)})")}; " +
+            BorrowedLightMod.Instance.Log($"Swarm: Divine {(from != null ? $"kept from {DivineScene}/{from}" : $"not found in {DivineScene} (tried {string.Join(", ", DivinePaths)})")}; " +
                 $"her sounds: {(divine.Count == 0 ? "none" : string.Join(", ", divine.Select(c => $"{c.name} ({c.length:0.0}s)").Distinct()))}; " +
                 $"the bite: {(EatClip != null ? EatClip.name : "none found")}");
         }
@@ -55,8 +55,8 @@ namespace DeityRun.Blessings
 
         private static void Look()
         {
-            if (!DeityRunMod.GS.ScoutSwarm || done.Count >= Kinds.Length) return;
-            if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || Time.unscaledTime < nextLook) return;
+            if (!BorrowedLightMod.GS.ScoutSwarm || done.Count >= Kinds.Length) return;
+            if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || Time.unscaledTime < nextLook) return;
             nextLook = Time.unscaledTime + 1f;
             try
             {
@@ -70,7 +70,7 @@ namespace DeityRun.Blessings
                 }
                 if (!soundsDone && done.Count > 0) { soundsDone = true; Sounds(); }
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Swarm scouting: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm scouting: {e.Message}"); }
         }
 
         internal static void Scout(string kind, GameObject go)
@@ -123,7 +123,7 @@ namespace DeityRun.Blessings
             }
             foreach (AudioSource a in go.GetComponentsInChildren<AudioSource>(true))
                 lines.Add($"  audio on {a.gameObject.name}: {(a.clip != null ? a.clip.name : "no clip")}");
-            DeityRunMod.Instance.Log(string.Join("\n", lines));
+            BorrowedLightMod.Instance.Log(string.Join("\n", lines));
         }
 
         /// <summary>The loaded sounds that could be a bite, for the hatchlings' feeding.</summary>
@@ -133,7 +133,7 @@ namespace DeityRun.Blessings
             var found = Resources.FindObjectsOfTypeAll<AudioClip>()
                 .Where(c => c != null && words.Any(w => c.name.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0))
                 .Select(c => $"{c.name} ({c.length:0.0}s)").Distinct().OrderBy(n => n).ToList();
-            DeityRunMod.Instance.Log($"Swarm scouting: loaded sounds for biting: {(found.Count == 0 ? "none" : string.Join(", ", found))}");
+            BorrowedLightMod.Instance.Log($"Swarm scouting: loaded sounds for biting: {(found.Count == 0 ? "none" : string.Join(", ", found))}");
         }
     }
 }

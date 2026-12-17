@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>Someone who can be rescued in a loop and move into Dirtmouth.</summary>
     public sealed class Npc
@@ -78,7 +78,7 @@ namespace DeityRun.Hub
                 if (n.LostHint == null || Matches(go.name, n.LostHint) && go.GetComponent<Renderer>() != null) return go;
                 // A root: look inside for the figure, and log what's there either way.
                 var names = go.GetComponentsInChildren<Transform>(true).Select(t => PathIn(t, go.transform)).ToList();
-                DeityRunMod.Instance.Log($"Hub: {n.LostScene}/{path} holds: {string.Join("; ", names.Take(60))}");
+                BorrowedLightMod.Instance.Log($"Hub: {n.LostScene}/{path} holds: {string.Join("; ", names.Take(60))}");
                 Transform hit = go.GetComponentsInChildren<Transform>(true)
                     .FirstOrDefault(t => t != go.transform && Matches(t.name, n.LostHint) && t.GetComponent<Renderer>() != null);
                 if (hit == null) continue;
@@ -115,9 +115,9 @@ namespace DeityRun.Hub
                     Object.DontDestroyOnLoad(go);
                     go.SetActive(false);
                     lostTemplates[n.Id] = go;
-                    DeityRunMod.Instance.Log($"Hub: lost {n.Name} preloaded from {n.LostScene}/{go.name} ({Clips(go)})\n{Describe(go)}");
+                    BorrowedLightMod.Instance.Log($"Hub: lost {n.Name} preloaded from {n.LostScene}/{go.name} ({Clips(go)})\n{Describe(go)}");
                 }
-                else DeityRunMod.Instance.LogWarn($"Hub: no lost figure for {n.Name} in {n.LostScene} (tried {string.Join(", ", LostPathsOf(n))}); visiting {n.LostScene} logs what's there");
+                else BorrowedLightMod.Instance.LogWarn($"Hub: no lost figure for {n.Name} in {n.LostScene} (tried {string.Join(", ", LostPathsOf(n))}); visiting {n.LostScene} logs what's there");
             }
 
             foreach (Npc n in All)
@@ -131,7 +131,7 @@ namespace DeityRun.Hub
 
                 if (found == null)
                 {
-                    DeityRunMod.Instance.LogWarn($"Hub: no figure for {n.Name} in {n.Scene} (tried {string.Join(", ", n.Paths)}); visiting {n.Scene} will log where it is");
+                    BorrowedLightMod.Instance.LogWarn($"Hub: no figure for {n.Name} in {n.Scene} (tried {string.Join(", ", n.Paths)}); visiting {n.Scene} will log where it is");
                     MissingScenes.Add(n.Scene);
                     continue;
                 }
@@ -147,11 +147,11 @@ namespace DeityRun.Hub
                         Vector3 off = prop.transform.position - found.transform.position;
                         if (!props.ContainsKey(n.Id)) props[n.Id] = new List<Prop>();
                         props[n.Id].Add(new Prop { Template = prop, Offset = off });
-                        DeityRunMod.Instance.Log($"Hub: {n.Name}'s prop {path} at ({off.x:0.00}, {off.y:0.00}, {off.z:0.00}) from them, scale {prop.transform.localScale}");
+                        BorrowedLightMod.Instance.Log($"Hub: {n.Name}'s prop {path} at ({off.x:0.00}, {off.y:0.00}, {off.z:0.00}) from them, scale {prop.transform.localScale}");
                     }
-                    else DeityRunMod.Instance.LogWarn($"Hub: no prop {path} for {n.Name} in {n.Scene}");
+                    else BorrowedLightMod.Instance.LogWarn($"Hub: no prop {path} for {n.Name} in {n.Scene}");
                 }
-                DeityRunMod.Instance.Log($"Hub: {n.Name} preloaded from {n.Scene}/{found.name} ({Clips(found)})\n{Describe(found)}");
+                BorrowedLightMod.Instance.Log($"Hub: {n.Name} preloaded from {n.Scene}/{found.name} ({Clips(found)})\n{Describe(found)}");
             }
         }
 

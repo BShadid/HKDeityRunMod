@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Hub
+namespace BorrowedLight.Hub
 {
     /// <summary>
     /// Copies of the preloaded NPC figures, for Dirtmouth's street and for the loop rooms they're lost in.
@@ -18,7 +18,7 @@ namespace DeityRun.Hub
         public static List<GameObject> Build(Npc n, GameObject template, Vector3 at, bool faceRight, string label, bool withProps = true)
         {
             GameObject fig = Object.Instantiate(template);
-            fig.name = $"DeityRun {label}";
+            fig.name = $"BorrowedLight {label}";
             foreach (PlayMakerFSM fsm in fig.GetComponentsInChildren<PlayMakerFSM>(true)) fsm.enabled = false;
             fig.transform.position = new Vector3(at.x, at.y, template.transform.position.z);
             Vector3 s = fig.transform.localScale;
@@ -30,7 +30,7 @@ namespace DeityRun.Hub
             foreach (NpcRoster.Prop prop in NpcRoster.PropsOf(n.Id))
             {
                 GameObject g = Object.Instantiate(prop.Template);
-                g.name = $"DeityRun {label} prop";
+                g.name = $"BorrowedLight {label} prop";
                 float dx = faceRight ? -prop.Offset.x : prop.Offset.x;
                 Vector3 fp = fig.transform.position;
                 // In front of the figure or behind it as in their home room (Lemm's counter hides what's

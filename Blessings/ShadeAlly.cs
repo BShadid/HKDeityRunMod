@@ -2,14 +2,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using DeityRun.Generation;
-using DeityRun.Guardians;
+using BorrowedLight.Generation;
+using BorrowedLight.Guardians;
 using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Brood's Easter egg (0.9.33): "Never fight alone". A Brood run that goes into the final
@@ -47,16 +47,16 @@ namespace DeityRun.Blessings
 
         public static void Save(Dictionary<string, Dictionary<string, GameObject>> preloaded)
         {
-            string want = DeityRunMod.GS.ShadeAllyShakeSound;
+            string want = BorrowedLightMod.GS.ShadeAllyShakeSound;
             if (preloaded == null || !preloaded.TryGetValue(ShakeScene, out var objects) || !objects.TryGetValue(ShakePath, out GameObject mage) || mage == null)
             {
-                DeityRunMod.Instance.LogWarn($"Shade: no Mage Lord preloaded from {ShakeScene}; the entrance's thunder is looked for by name instead");
+                BorrowedLightMod.Instance.LogWarn($"Shade: no Mage Lord preloaded from {ShakeScene}; the entrance's thunder is looked for by name instead");
                 return;
             }
             var clips = ShadeAllyBody.FsmValues(mage).Select(x => x.value).OfType<AudioClip>().Where(c => c != null).Distinct().ToList();
             ShadeAllyBody.KeptShake = clips.FirstOrDefault(c => string.Equals(c.name, want, System.StringComparison.OrdinalIgnoreCase))
                                       ?? clips.FirstOrDefault(c => c.name == "mage_lord_onscreen_appear");
-            DeityRunMod.Instance.Log(ShadeAllyBody.KeptShake != null
+            BorrowedLightMod.Instance.Log(ShadeAllyBody.KeptShake != null
                 ? $"Shade: the entrance's thunder kept from Soul Master: {ShadeAllyBody.KeptShake.name}"
                 : $"Shade: the Mage Lord had no {want}; its sounds: {string.Join(", ", clips.Select(c => c.name))}");
         }
@@ -75,7 +75,7 @@ namespace DeityRun.Blessings
             PlayerData pd = PlayerData.instance;
             var on = new List<int>();
             if (pd == null) return on;
-            foreach (string s in (DeityRunMod.GS.ShadeAllySummonCharms ?? "").Split(','))
+            foreach (string s in (BorrowedLightMod.GS.ShadeAllySummonCharms ?? "").Split(','))
                 if (int.TryParse(s.Trim(), out int n) && pd.GetBool($"equippedCharm_{n}")) on.Add(n);
             return on;
         }
@@ -87,18 +87,18 @@ namespace DeityRun.Blessings
         /// <summary>The first blow of this fight will bring it.</summary>
         private static bool Armed()
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (calledHere || ls == null || !ls.IsDeityRun || ls.GuardianDefeated || GuardianTracker.Current == null) return false;
-            return (Finale(ls) || DeityRunMod.GS.TestShadeAlly) && SummonsOn().Count == 0;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (calledHere || ls == null || !ls.IsBorrowedLight || ls.GuardianDefeated || GuardianTracker.Current == null) return false;
+            return (Finale(ls) || BorrowedLightMod.GS.TestShadeAlly) && SummonsOn().Count == 0;
         }
 
         /// <summary>Entering a guardian's arena: say whether the Shade is waiting.</summary>
         public static void OnArena()
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || ls.GuardianDefeated || !(Finale(ls) || DeityRunMod.GS.TestShadeAlly)) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || ls.GuardianDefeated || !(Finale(ls) || BorrowedLightMod.GS.TestShadeAlly)) return;
             List<int> on = SummonsOn();
-            DeityRunMod.Instance.Log(on.Count == 0
+            BorrowedLightMod.Instance.Log(on.Count == 0
                 ? $"Shade: no summons on{(Finale(ls) ? " in the final fight" : " (TestShadeAlly)")}; it comes at the first blow"
                 : $"Shade: summons on (charm {string.Join(", ", on)}); they fight with you instead");
         }
@@ -107,20 +107,20 @@ namespace DeityRun.Blessings
         {
             orig(self, hit);
             try { if (Armed() && GuardianTracker.IsBoss(self)) Call($"the first blow, on {self.name}"); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Shade: {e}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Shade: {e}"); }
         }
 
         private static int OnKnightHurt(int hazardType, int damage)
         {
             try { if (damage > 0 && Armed()) Call("the first blow, on the Knight"); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Shade: {e}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Shade: {e}"); }
             return damage;
         }
 
         private static void Call(string why)
         {
             calledHere = true;
-            GameManager.instance.StartCoroutine(Arrive(why, DeityRunMod.GS.ShadeAllyDelay));
+            GameManager.instance.StartCoroutine(Arrive(why, BorrowedLightMod.GS.ShadeAllyDelay));
         }
 
         /// <summary>
@@ -139,7 +139,7 @@ namespace DeityRun.Blessings
         /// <summary>Dev mode: the Shade comes now, wherever the Knight is.</summary>
         public static void CallByHand()
         {
-            if (ShadeAllyBody.Here != null) { DeityRunMod.Instance.LogWarn("Dev: the Shade is already here"); return; }
+            if (ShadeAllyBody.Here != null) { BorrowedLightMod.Instance.LogWarn("Dev: the Shade is already here"); return; }
             calledHere = true;
             GameManager.instance.StartCoroutine(Arrive("called by hand (dev mode)", 0f));
         }
@@ -153,15 +153,15 @@ namespace DeityRun.Blessings
             GameObject prefab = FindPrefab();
             if (prefab == null)
             {
-                DeityRunMod.Instance.LogWarn("Shade: the game's Shade wasn't found (the scene manager's hollowShadeObject, or Hollow Shade); it can't come");
+                BorrowedLightMod.Instance.LogWarn("Shade: the game's Shade wasn't found (the scene manager's hollowShadeObject, or Hollow Shade); it can't come");
                 yield break;
             }
             ShadeAllyBody body = null;
             try { body = ShadeAllyBody.Make(prefab, scene, scout: !scouted); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogError($"Shade: couldn't be made: {e}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Shade: couldn't be made: {e}"); }
             scouted = true;
             if (body == null) yield break;
-            DeityRunMod.Instance.Log($"Shade: joins the fight in {scene} ({why})");
+            BorrowedLightMod.Instance.Log($"Shade: joins the fight in {scene} ({why})");
             ShadeBanner.Show();
         }
 
@@ -204,17 +204,17 @@ namespace DeityRun.Blessings
         private float spellReadyAt;
         private HealthManager target;
 
-        private static GlobalSettings GS => DeityRunMod.GS;
+        private static GlobalSettings GS => BorrowedLightMod.GS;
 
         // ---------------------------------------------------------------- making it
 
         public static ShadeAllyBody Make(GameObject prefab, string scene, bool scout)
         {
             HeroController hero = HeroController.instance;
-            var holder = new GameObject("DeityRun Shade Holder");
+            var holder = new GameObject("BorrowedLight Shade Holder");
             holder.SetActive(false);   // nothing in the copy wakes while it's taken apart
             GameObject shade = Instantiate(prefab, holder.transform);
-            shade.name = "DeityRun Shade (ally)";
+            shade.name = "BorrowedLight Shade (ally)";
 
             if (scout) Scout(shade);
             Dictionary<string, List<AudioClip>> sounds = Sounds(shade);
@@ -230,7 +230,7 @@ namespace DeityRun.Blessings
             body.scene = scene;
             body.sounds = sounds;
             body.spellTemplate = spell;
-            body.fightsGuardian = GuardianTracker.Current != null && !(DeityRunMod.LS?.GuardianDefeated ?? true);
+            body.fightsGuardian = GuardianTracker.Current != null && !(BorrowedLightMod.LS?.GuardianDefeated ?? true);
             body.baseScale = new Vector3(Mathf.Abs(shade.transform.localScale.x), Mathf.Abs(shade.transform.localScale.y), shade.transform.localScale.z);
             body.goal = shade.transform.position;
             // Its own animator, on itself (0.9.33 took the one with the most animations: a spell
@@ -245,18 +245,18 @@ namespace DeityRun.Blessings
             if (body.anim != null)
             {
                 MeshRenderer mr = body.anim.GetComponent<MeshRenderer>();
-                if (mr != null && !mr.enabled) { mr.enabled = true; DeityRunMod.Instance.Log("Shade: its picture started hidden; shown"); }
+                if (mr != null && !mr.enabled) { mr.enabled = true; BorrowedLightMod.Instance.Log("Shade: its picture started hidden; shown"); }
                 tk2dBaseSprite sprite = body.anim.GetComponent<tk2dBaseSprite>();
                 if (sprite != null && sprite.color.a < 0.5f)
                 {
                     sprite.color = new Color(sprite.color.r, sprite.color.g, sprite.color.b, 1f);
-                    DeityRunMod.Instance.Log("Shade: its picture started see-through; made solid");
+                    BorrowedLightMod.Instance.Log("Shade: its picture started see-through; made solid");
                 }
             }
             Here = body;
             shade.SetActive(true);
 
-            DeityRunMod.Instance.Log($"Shade: made from {prefab.name}; animations {(body.anim?.Library != null ? body.anim.Library.name : "none")}; " +
+            BorrowedLightMod.Instance.Log($"Shade: made from {prefab.name}; animations {(body.anim?.Library != null ? body.anim.Library.name : "none")}; " +
                 $"spell {(spell != null ? $"{spell.name} (from {spellFrom})" : "none, so slashes and lunges only")}; " +
                 $"sounds: {(sounds.Count == 0 ? "none" : string.Join(", ", sounds.Select(kv => $"{kv.Key} {string.Join("/", kv.Value.Select(c => c.name))}")))}");
             return body;
@@ -286,7 +286,7 @@ namespace DeityRun.Blessings
                 rb.bodyType = RigidbodyType2D.Kinematic;
                 rb.velocity = Vector2.zero;
             }
-            if (left.Count > 0) DeityRunMod.Instance.Log($"Shade: couldn't take {string.Join(", ", left.Distinct())} off {what}; switched off instead");
+            if (left.Count > 0) BorrowedLightMod.Instance.Log($"Shade: couldn't take {string.Join(", ", left.Distinct())} off {what}; switched off instead");
         }
 
         private static readonly (string role, string[] words)[] SoundRoles =
@@ -390,11 +390,11 @@ namespace DeityRun.Blessings
                 lines.Add($"{new string(' ', depth * 2)}{t.name}{(t.gameObject.activeSelf ? "" : " (off)")}: " +
                     string.Join(", ", t.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c => c.GetType().Name)));
             }
-            DeityRunMod.Instance.Log("Shade scouting: its parts:\n    " + string.Join("\n    ", lines));
+            BorrowedLightMod.Instance.Log("Shade scouting: its parts:\n    " + string.Join("\n    ", lines));
 
             foreach (tk2dSpriteAnimator a in shade.GetComponentsInChildren<tk2dSpriteAnimator>(true))
                 if (a.Library != null)
-                    DeityRunMod.Instance.Log($"Shade scouting: {a.name}'s animations ({a.Library.name}): " +
+                    BorrowedLightMod.Instance.Log($"Shade scouting: {a.name}'s animations ({a.Library.name}): " +
                         string.Join(", ", a.Library.clips.Where(c => c != null && !string.IsNullOrEmpty(c.name))
                             .Select(c => $"{c.name} {c.frames?.Length ?? 0}f@{c.fps:0}{(c.wrapMode == tk2dSpriteAnimationClip.WrapMode.Loop ? " loop" : "")}")));
 
@@ -408,12 +408,12 @@ namespace DeityRun.Blessings
                     catch { acts = "?"; }
                     states.Add($"{s.Name} [{acts}]");
                 }
-                DeityRunMod.Instance.Log($"Shade scouting: {fsm.gameObject.name} \"{fsm.FsmName}\" states:\n    " + string.Join("\n    ", states));
+                BorrowedLightMod.Instance.Log($"Shade scouting: {fsm.gameObject.name} \"{fsm.FsmName}\" states:\n    " + string.Join("\n    ", states));
             }
 
             var objects = FsmValues(shade).Where(x => x.value is GameObject || x.value is AudioClip)
                 .Select(x => $"{x.state}: {(x.value as Object).name} ({(x.value is AudioClip ? "sound" : "object")})").Distinct();
-            DeityRunMod.Instance.Log("Shade scouting: what its machines use:\n    " + string.Join("\n    ", objects));
+            BorrowedLightMod.Instance.Log("Shade scouting: what its machines use:\n    " + string.Join("\n    ", objects));
         }
 
         private void FindClips()
@@ -433,7 +433,7 @@ namespace DeityRun.Blessings
             slashArc = Clip("Slash Effect");
             ringClip = Clip("Cast Ring");
             string N(tk2dSpriteAnimationClip c) => c?.name ?? "—";
-            DeityRunMod.Instance.Log($"Shade: animations used: idle {N(idle)}, fly {N(fly)}, slash {N(slashAntic)} > {N(slash)} (arc {N(slashArc)} on {(slashFx != null ? slashFx.name : "no part")}), lunge {N(lunge)}, " +
+            BorrowedLightMod.Instance.Log($"Shade: animations used: idle {N(idle)}, fly {N(fly)}, slash {N(slashAntic)} > {N(slash)} (arc {N(slashArc)} on {(slashFx != null ? slashFx.name : "no part")}), lunge {N(lunge)}, " +
                 $"cast {N(castAntic)} > {N(cast)} (ring {N(ringClip)} on {(castRing != null ? castRing.name : "no part")}), appear {N(appear)}, vanish {N(vanish)}");
         }
 
@@ -534,7 +534,7 @@ namespace DeityRun.Blessings
                     shakeClip = all.FirstOrDefault(c => c != null && c.name == name)
                                 ?? all.FirstOrDefault(c => c != null && c.name.ToLower() == name.ToLower());
                 }
-                DeityRunMod.Instance.Log(shakeClip != null
+                BorrowedLightMod.Instance.Log(shakeClip != null
                     ? $"Shade: the shake's sound is {shakeClip.name}"
                     : $"Shade: no sound named {name} is loaded here; the shake is silent");
             }
@@ -564,7 +564,7 @@ namespace DeityRun.Blessings
             while (true)
             {
                 if (GameManager.instance == null || GameManager.instance.sceneName != scene || HeroController.instance == null) yield break;
-                if (fightsGuardian && (DeityRunMod.LS?.GuardianDefeated ?? true)) break;
+                if (fightsGuardian && (BorrowedLightMod.LS?.GuardianDefeated ?? true)) break;
                 if (Held)
                 {
                     HoverBy(HeroController.instance.transform.position, true);
@@ -693,7 +693,7 @@ namespace DeityRun.Blessings
         {
             dashing = false;
             target = null;
-            DeityRunMod.Instance.Log("Shade: the fight is won; it comes back to the Knight");
+            BorrowedLightMod.Instance.Log("Shade: the fight is won; it comes back to the Knight");
             for (float t = 0f; t < 1.4f; t += Time.deltaTime)
             {
                 if (HeroController.instance == null) break;
@@ -726,7 +726,7 @@ namespace DeityRun.Blessings
                 goal += new Vector3(0f, Time.deltaTime * 0.6f, 0f);
                 yield return null;
             }
-            DeityRunMod.Instance.Log("Shade: it fades");
+            BorrowedLightMod.Instance.Log("Shade: it fades");
             Destroy(gameObject);
         }
 
@@ -871,16 +871,16 @@ namespace DeityRun.Blessings
 
         public static void Fire(GameObject template, Vector3 at, float dir, int damage, GameObject source)
         {
-            var holder = new GameObject("DeityRun Shade Spell Holder");
+            var holder = new GameObject("BorrowedLight Shade Spell Holder");
             holder.SetActive(false);
             GameObject ball = Instantiate(template, holder.transform);
-            ball.name = "DeityRun Shade Spell";
+            ball.name = "BorrowedLight Shade Spell";
             ShadeAllyBody.Strip(ball, "the spell");
             ball.transform.SetParent(null);
             Destroy(holder);
             ball.transform.position = at;
             Vector3 s = ball.transform.localScale;
-            ball.transform.localScale = new Vector3(Mathf.Abs(s.x) * (DeityRunMod.GS.ShadeAllySpellFacesLeft ? -dir : dir), s.y, s.z);
+            ball.transform.localScale = new Vector3(Mathf.Abs(s.x) * (BorrowedLightMod.GS.ShadeAllySpellFacesLeft ? -dir : dir), s.y, s.z);
             var bolt = ball.AddComponent<ShadeBolt>();
             bolt.dir = dir;
             bolt.damage = damage;
@@ -895,13 +895,13 @@ namespace DeityRun.Blessings
             if (!logged)
             {
                 logged = true;
-                DeityRunMod.Instance.Log($"Shade: its spell flies ({ball.name}, renderers: {string.Join(", ", ball.GetComponentsInChildren<Renderer>(true).Select(r => $"{r.name}{(r.enabled ? "" : " off")}"))})");
+                BorrowedLightMod.Instance.Log($"Shade: its spell flies ({ball.name}, renderers: {string.Join(", ", ball.GetComponentsInChildren<Renderer>(true).Select(r => $"{r.name}{(r.enabled ? "" : " off")}"))})");
             }
         }
 
         private void Update()
         {
-            float step = DeityRunMod.GS.ShadeAllySpellSpeed * Time.deltaTime;
+            float step = BorrowedLightMod.GS.ShadeAllySpellSpeed * Time.deltaTime;
             RaycastHit2D wall = Physics2D.Raycast(transform.position, new Vector2(dir, 0f), step + 0.4f, 1 << 8);
             transform.position += new Vector3(dir * step, 0f, 0f);
             Vector3 p = transform.position;
@@ -923,7 +923,7 @@ namespace DeityRun.Blessings
         {
             if (instance == null)
             {
-                GameObject go = Hud.Canvas("DeityRun Shade Banner", 70, out CanvasGroup group);
+                GameObject go = Hud.Canvas("BorrowedLight Shade Banner", 70, out CanvasGroup group);
                 instance = go.AddComponent<ShadeBanner>();
                 instance.group = group;
                 var at = new Vector2(0.5f, 0.74f);
@@ -933,16 +933,16 @@ namespace DeityRun.Blessings
                 instance.sub = Hud.Label(go.transform, "Sub", at, mid, new Vector2(0f, -86f), 30, TextAnchor.MiddleCenter);
                 instance.super.color = instance.sub.color = new Color(0.82f, 0.82f, 0.88f, 1f);
             }
-            instance.super.text = DeityRunMod.GS.ShadeAllyTitleSuper ?? "";
-            instance.main.text = DeityRunMod.GS.ShadeAllyTitle ?? "";
-            instance.sub.text = DeityRunMod.GS.ShadeAllyTitleSub ?? "";
+            instance.super.text = BorrowedLightMod.GS.ShadeAllyTitleSuper ?? "";
+            instance.main.text = BorrowedLightMod.GS.ShadeAllyTitle ?? "";
+            instance.sub.text = BorrowedLightMod.GS.ShadeAllyTitleSub ?? "";
             instance.shownAt = Time.unscaledTime;
         }
 
         private void Update()
         {
             float t = Time.unscaledTime - shownAt;
-            float hold = DeityRunMod.GS.ShadeAllyTitleHold;
+            float hold = BorrowedLightMod.GS.ShadeAllyTitleHold;
             float a = t < 0.5f ? t / 0.5f : t < 0.5f + hold ? 1f : 1f - (t - 0.5f - hold) / 1f;
             group.alpha = Mathf.Clamp01(a) * (Hud.Playing() ? 1f : 0f);
             // The main line settles in from a little larger.

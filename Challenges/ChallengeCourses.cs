@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ItemChanger;
 
-namespace DeityRun.Challenges
+namespace BorrowedLight.Challenges
 {
     /// <summary>One room of a course: in by Entry, on by Exit (none in the last room, which holds the token).</summary>
     public sealed class CourseRoom
@@ -34,7 +34,7 @@ namespace DeityRun.Challenges
         public string FinishLocation;  // an ItemChanger location in the last room: the token's spot
         public List<SafeSpot> Safe = new List<SafeSpot>();
 
-        public string TokenName => $"DeityRun_Token_{Side}";
+        public string TokenName => $"BorrowedLight_Token_{Side}";
         public int IndexOf(string scene) => Rooms.FindIndex(r => r.Scene == scene);
     }
 
@@ -113,11 +113,11 @@ namespace DeityRun.Challenges
             if (ItemChanger.Internal.Ref.Settings.GetPlacements().Any(p => p.Name == c.FinishLocation && p.Items.Any(i => i.name == c.TokenName)))
                 return;
             AbstractLocation location = Finder.GetLocation(c.FinishLocation);
-            if (location == null) { DeityRunMod.Instance.LogError($"Challenge: no location {c.FinishLocation} for the {c.Side} token"); return; }
+            if (location == null) { BorrowedLightMod.Instance.LogError($"Challenge: no location {c.FinishLocation} for the {c.Side} token"); return; }
             AbstractPlacement p = location.Wrap();
             p.Add(ChallengeToken.Make(c.Side));
             ItemChangerMod.AddPlacements(new[] { p }, PlacementConflictResolution.Replace);
-            DeityRunMod.Instance.Log($"Challenge: the {c.Side} token waits at {c.FinishLocation}");
+            BorrowedLightMod.Instance.Log($"Challenge: the {c.Side} token waits at {c.FinishLocation}");
         }
     }
 }

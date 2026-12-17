@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Trained Cyclone Slash (0.9.178): the clash ward. Let go from the second charge, for as long as the
@@ -25,7 +25,7 @@ namespace DeityRun.Blessings
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Blade Ward");
+            var go = new GameObject("BorrowedLight Blade Ward");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<BladeWard>();
             BladeOvercharge.Released += (art, trained) => { if (art == "Cyclone" && trained) instance.Begin(); };
@@ -59,7 +59,7 @@ namespace DeityRun.Blessings
             turned = 0;
             met.Clear();
             Look();
-            DeityRunMod.Instance.Log($"Blade: trained Cyclone Slash: the clash ward is up{(cyclone == null ? " (no Cyclone Slash object found: 1 s by the clock)" : "")}");
+            BorrowedLightMod.Instance.Log($"Blade: trained Cyclone Slash: the clash ward is up{(cyclone == null ? " (no Cyclone Slash object found: 1 s by the clock)" : "")}");
         }
 
         private void End(string why)
@@ -68,7 +68,7 @@ namespace DeityRun.Blessings
             up = false;
             HeroController h = HeroController.instance;
             if (h != null) StartCoroutine(Grace(h));
-            DeityRunMod.Instance.Log($"Blade: the clash ward is down ({why}): {turned} turned aside, {paid * Mathf.Max(0, DeityRunMod.GS.BladeWardSoul)} soul");
+            BorrowedLightMod.Instance.Log($"Blade: the clash ward is down ({why}): {turned} turned aside, {paid * Mathf.Max(0, BorrowedLightMod.GS.BladeWardSoul)} soul");
         }
 
         private void Update()
@@ -77,7 +77,7 @@ namespace DeityRun.Blessings
             HeroController h = HeroController.instance;
             if (h == null) { End("no Knight"); return; }
             bool spinning = cyclone != null ? cyclone.activeInHierarchy : Time.time - startedAt < 1f;
-            if (spinning) until = Time.time + Mathf.Max(0f, DeityRunMod.GS.BladeWardGrace);
+            if (spinning) until = Time.time + Mathf.Max(0f, BorrowedLightMod.GS.BladeWardGrace);
             if (Time.time > until || Time.time - startedAt > 4f) { End(spinning ? "safety limit" : "the spin ended"); return; }
             Ward(h);
         }
@@ -85,7 +85,7 @@ namespace DeityRun.Blessings
         /// <summary>The cyclone's reach: its own hit boxes, widened a little; else a circle round the Knight.</summary>
         private Bounds Reach(HeroController h)
         {
-            float pad = Mathf.Max(0f, DeityRunMod.GS.BladeWardPad);
+            float pad = Mathf.Max(0f, BorrowedLightMod.GS.BladeWardPad);
             bool any = false;
             Bounds b = default;
             if (cyclone != null && cyclone.activeInHierarchy)
@@ -98,7 +98,7 @@ namespace DeityRun.Blessings
             Vector3 centre = body != null ? body.bounds.center : h.transform.position;
             if (!any)
             {
-                float r = Mathf.Max(0.5f, DeityRunMod.GS.BladeWardRadius);
+                float r = Mathf.Max(0.5f, BorrowedLightMod.GS.BladeWardRadius);
                 b = new Bounds(centre, new Vector3(r * 2f, r * 2f, 1f));
             }
             else if (body != null) b.Encapsulate(body.bounds);
@@ -106,7 +106,7 @@ namespace DeityRun.Blessings
             if (!loggedReach)
             {
                 loggedReach = true;
-                DeityRunMod.Instance.Log($"Blade: the clash ward's reach: {b.size.x:0.0} x {b.size.y:0.0} ({(any ? "the cyclone's hit boxes" : "BladeWardRadius")}, plus {pad:0.0})");
+                BorrowedLightMod.Instance.Log($"Blade: the clash ward's reach: {b.size.x:0.0} x {b.size.y:0.0} ({(any ? "the cyclone's hit boxes" : "BladeWardRadius")}, plus {pad:0.0})");
             }
             return b;
         }
@@ -129,7 +129,7 @@ namespace DeityRun.Blessings
                 away.Normalize();
                 if (rb != null && !rb.isKinematic && rb.velocity.sqrMagnitude > 1f)
                 {
-                    rb.velocity = away * Mathf.Max(rb.velocity.magnitude, 8f) * Mathf.Max(0.1f, DeityRunMod.GS.BladeWardKnock);
+                    rb.velocity = away * Mathf.Max(rb.velocity.magnitude, 8f) * Mathf.Max(0.1f, BorrowedLightMod.GS.BladeWardKnock);
                     knocked = true;
                 }
                 StartCoroutine(Disarm(d));
@@ -190,10 +190,10 @@ namespace DeityRun.Blessings
                 Destroy(s, 2f);
             }
             if (tinkClip != null) Sfx.PlayPitched(tinkClip, 1f, UnityEngine.Random.Range(0.95f, 1.08f));
-            int soul = Mathf.Max(0, DeityRunMod.GS.BladeWardSoul);
-            bool pays = soul > 0 && paid < Mathf.Max(0, DeityRunMod.GS.BladeWardPaid);
+            int soul = Mathf.Max(0, BorrowedLightMod.GS.BladeWardSoul);
+            bool pays = soul > 0 && paid < Mathf.Max(0, BorrowedLightMod.GS.BladeWardPaid);
             if (pays) { paid++; h.AddMPCharge(soul); }
-            DeityRunMod.Instance.Log($"Blade: the clash ward turned aside {what}{(pays ? $"; +{soul} soul" : "")}");
+            BorrowedLightMod.Instance.Log($"Blade: the clash ward turned aside {what}{(pays ? $"; +{soul} soul" : "")}");
         }
 
         /// <summary>
@@ -214,20 +214,20 @@ namespace DeityRun.Blessings
                         {
                             if (!(f.GetValue(o) is GameObject fx) || fx == null) continue;
                             spark = Instantiate(fx);
-                            spark.name = "DeityRun Clash Spark";
+                            spark.name = "BorrowedLight Clash Spark";
                             spark.SetActive(false);
                             DontDestroyOnLoad(spark);
-                            DeityRunMod.Instance.Log($"Blade: the clash ward's spark: {fx.name} (from {((Component)o).name})");
+                            BorrowedLightMod.Instance.Log($"Blade: the clash ward's spark: {fx.name} (from {((Component)o).name})");
                             break;
                         }
-                    if (spark == null) DeityRunMod.Instance.Log("Blade: the clash ward found no TinkEffect here; clashes are sound only until one is");
+                    if (spark == null) BorrowedLightMod.Instance.Log("Blade: the clash ward found no TinkEffect here; clashes are sound only until one is");
                 }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Blade: the clash ward's spark: {e.Message}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Blade: the clash ward's spark: {e.Message}"); }
             }
             if (tinkClip == null)
             {
                 var clips = Resources.FindObjectsOfTypeAll<AudioClip>().Where(c => c != null).ToList();
-                string want = DeityRunMod.GS.BladeWardSound;
+                string want = BorrowedLightMod.GS.BladeWardSound;
                 if (!string.IsNullOrEmpty(want)) tinkClip = clips.FirstOrDefault(c => c.name == want);
                 tinkClip = tinkClip
                     ?? clips.FirstOrDefault(c => c.name.ToLowerInvariant().Contains("tink"))
@@ -238,7 +238,7 @@ namespace DeityRun.Blessings
                     lookedSound = true;
                     var names = clips.Select(c => c.name).Where(n => { string l = n.ToLowerInvariant(); return l.Contains("tink") || l.Contains("clash") || l.Contains("parry") || l.Contains("block"); })
                         .Distinct().OrderBy(n => n).ToArray();
-                    DeityRunMod.Instance.Log($"Blade: the clash ward's sound: {tinkClip?.name ?? "none"} (candidates: {(names.Length > 0 ? string.Join(", ", names) : "none")})");
+                    BorrowedLightMod.Instance.Log($"Blade: the clash ward's sound: {tinkClip?.name ?? "none"} (candidates: {(names.Length > 0 ? string.Join(", ", names) : "none")})");
                 }
             }
         }

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using ItemChanger;
 using ItemChanger.Modules;
 
-namespace DeityRun.Generation
+namespace BorrowedLight.Generation
 {
     /// <summary>Translates what the Knight has into the Randomizer's logic terms.</summary>
     public static class Abilities
@@ -12,7 +12,7 @@ namespace DeityRun.Generation
         {
             "LEFTSLASH", "RIGHTSLASH", "UPSLASH", "DOWNSLASH", "FOCUS", "SWIM", "ROOMRANDO",
             // Lifts need an Elevator Pass, as in a randomizer run with the pass randomized, and a
-            // Deity Run never gives one: the logic then counts no lift as a way through a room.
+            // Borrowed Light never gives one: the logic then counts no lift as a way through a room.
             "RANDOMELEVATORS",
         };
 

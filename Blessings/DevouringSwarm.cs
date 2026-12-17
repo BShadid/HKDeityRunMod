@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Guardians;
-using DeityRun.Run;
+using BorrowedLight.Guardians;
+using BorrowedLight.Run;
 using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Devouring Swarm (0.9.103), the Brood's own tithe: the children must feed on foes, or starve.
@@ -90,7 +90,7 @@ namespace DeityRun.Blessings
         private bool reviving;
         private float reviveTime;
 
-        public static bool Active => DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && Tithes.IsOn(Tithes.DevouringSwarm);
+        public static bool Active => BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && Tithes.IsOn(Tithes.DevouringSwarm);
         /// <summary>
         /// Hunger grows only in a loop's rooms: from the drop down the well until the guardian falls;
         /// never in Dirtmouth, the plaza or its stalls (all between loops), nor on the walk home.
@@ -98,13 +98,13 @@ namespace DeityRun.Blessings
         /// <summary>A sleeping child's colour as it fades: the starved pale, going clear.</summary>
         internal static Color Asleep(float fade) => new Color(Pale.r, Pale.g, Pale.b, Pale.a * (1f - Mathf.Clamp01(fade)));
 
-        public static bool Hungering => Active && DeityRunMod.LoopIsRunning() && !DeityRunMod.LS.GuardianDefeated
+        public static bool Hungering => Active && BorrowedLightMod.LoopIsRunning() && !BorrowedLightMod.LS.GuardianDefeated
             && GameManager.instance != null && GameManager.instance.sceneName != LoopChain.HubScene;
-        public static float StarveTime => Mathf.Max(5f, DeityRunMod.GS.SwarmStarveTime);
+        public static float StarveTime => Mathf.Max(5f, BorrowedLightMod.GS.SwarmStarveTime);
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Devouring Swarm");
+            var go = new GameObject("BorrowedLight Devouring Swarm");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<DevouringSwarm>();
             go.AddComponent<SwarmQueueHud>();
@@ -120,7 +120,7 @@ namespace DeityRun.Blessings
                 {
                     missedHits++;
                     if (missedHits == 1 || missedHits % 50 == 0)
-                        DeityRunMod.Instance.Log($"Swarm: a hatchling's foe died mid-hit; the rest of that hit skipped ({missedHits} so far)");
+                        BorrowedLightMod.Instance.Log($"Swarm: a hatchling's foe died mid-hit; the rest of that hit skipped ({missedHits} so far)");
                 }
             };
         }
@@ -147,7 +147,7 @@ namespace DeityRun.Blessings
 
         private void Update()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             HeroController hero = HeroController.instance;
             if (Time.unscaledTime >= nextGrimmCheck) { nextGrimmCheck = Time.unscaledTime + 1f; GuardianRewards.CheckGrimmchild(); CheckGrimmTwin(); }
             if (!Active)
@@ -165,7 +165,7 @@ namespace DeityRun.Blessings
                     PendingStarved = PendingTwinStarved = -1;
                     SwarmWeaver.PendingStarved = SwarmWeaver.PendingTwinStarved = -1;
                     if (ls.SwarmGrimmLost > 0) RestoreGrimm();
-                    DeityRunMod.Instance.Log("Swarm: off; the starved are given back");
+                    BorrowedLightMod.Instance.Log("Swarm: off; the starved are given back");
                 }
                 if (grimmHunger[0] > 0f || grimmHunger[1] > 0f || grimms.Count > 0)
                 {
@@ -230,7 +230,7 @@ namespace DeityRun.Blessings
                 grimms.Add(f);
                 if (GrimmSlot(f) == 1) GrimmTwinDrift.Teach(f);
                 FsmState shoot = f.FsmStates.FirstOrDefault(s => s.Name == "Shoot");
-                if (shoot == null) { DeityRunMod.Instance.LogWarn($"Swarm: {f.gameObject.name} has no \"Shoot\" state to watch"); continue; }
+                if (shoot == null) { BorrowedLightMod.Instance.LogWarn($"Swarm: {f.gameObject.name} has no \"Shoot\" state to watch"); continue; }
                 var actions = shoot.Actions.ToList();
                 var mine = new WatchFlameball();
                 actions.Add(mine);
@@ -260,10 +260,10 @@ namespace DeityRun.Blessings
         // A Grimmchild's hunger (0.9.128): each starving costs it a level while it has one to spare
         // (it stays a hunter: level 2 or more); starving at its last hunting level it curls up asleep
         // and is gone, like the others, until woken. Both count as starved: in the queue, nursed by Grimm.
-        internal static int Down(int slot) => slot == 0 ? DeityRunMod.LS.SwarmGrimmDown : DeityRunMod.LS.SwarmGrimmTwinDown;
-        private static void SetDown(int slot, int v) { if (slot == 0) DeityRunMod.LS.SwarmGrimmDown = v; else DeityRunMod.LS.SwarmGrimmTwinDown = v; }
-        internal static bool GrimmAsleep(int slot) => slot == 0 ? DeityRunMod.LS.SwarmGrimmAsleep : DeityRunMod.LS.SwarmGrimmTwinAsleep;
-        private static void SetAsleep(int slot, bool v) { if (slot == 0) DeityRunMod.LS.SwarmGrimmAsleep = v; else DeityRunMod.LS.SwarmGrimmTwinAsleep = v; }
+        internal static int Down(int slot) => slot == 0 ? BorrowedLightMod.LS.SwarmGrimmDown : BorrowedLightMod.LS.SwarmGrimmTwinDown;
+        private static void SetDown(int slot, int v) { if (slot == 0) BorrowedLightMod.LS.SwarmGrimmDown = v; else BorrowedLightMod.LS.SwarmGrimmTwinDown = v; }
+        internal static bool GrimmAsleep(int slot) => slot == 0 ? BorrowedLightMod.LS.SwarmGrimmAsleep : BorrowedLightMod.LS.SwarmGrimmTwinAsleep;
+        private static void SetAsleep(int slot, bool v) { if (slot == 0) BorrowedLightMod.LS.SwarmGrimmAsleep = v; else BorrowedLightMod.LS.SwarmGrimmTwinAsleep = v; }
 
         internal static bool GrimmStarved(int slot) => Down(slot) > 0 || GrimmAsleep(slot);
 
@@ -383,7 +383,7 @@ namespace DeityRun.Blessings
 
         private void GrimmStarves(int slot, int level)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             grimmHunger[slot] = 0f;
             // The best it reached is kept, for its waking.
             ls.SwarmGrimmBest = Math.Max(ls.SwarmGrimmBest, level);
@@ -393,14 +393,14 @@ namespace DeityRun.Blessings
                 // A level to spare: it's a level down, and still hunting.
                 SetDown(slot, Down(slot) + 1);
                 ls.SwarmGrimmLost = GrimmStarvedCount();
-                DeityRunMod.Instance.Log($"Swarm: {who} starved: level {level} -> {GuardianRewards.ChildLevel(slot)}");
+                BorrowedLightMod.Instance.Log($"Swarm: {who} starved: level {level} -> {GuardianRewards.ChildLevel(slot)}");
                 Relevel(slot);
                 return;
             }
             // Its last hunting level: it curls up asleep, drifts to the floor, fades and is gone.
             SetAsleep(slot, true);
             ls.SwarmGrimmLost = GrimmStarvedCount();
-            DeityRunMod.Instance.Log($"Swarm: {who} starved at level {level}: curled up asleep");
+            BorrowedLightMod.Instance.Log($"Swarm: {who} starved at level {level}: curled up asleep");
             PlayMakerFSM f = grimms.FirstOrDefault(g => g != null && GrimmSlot(g) == slot && g.gameObject.activeInHierarchy);
             if (f != null) StartCoroutine(CurlUp(f, slot));
         }
@@ -464,7 +464,7 @@ namespace DeityRun.Blessings
             foreach (PlayMakerFSM f in grimms)
                 if (f != null && GrimmSlot(f) == 1)
                 {
-                    DeityRunMod.Instance.Log($"Swarm: Grimmchild's Mitosis twin made again at level {GuardianRewards.ChildLevel(1)}");
+                    BorrowedLightMod.Instance.Log($"Swarm: Grimmchild's Mitosis twin made again at level {GuardianRewards.ChildLevel(1)}");
                     UnityEngine.Object.Destroy(f.gameObject);
                 }
         }
@@ -478,7 +478,7 @@ namespace DeityRun.Blessings
         /// </summary>
         private static void CheckGrimmTwin()
         {
-            if (!Active || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return;
+            if (!Active || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return;
             string here = GameManager.instance != null ? GameManager.instance.sceneName : "";
             if (HoldLooks != null && HoldLooks != here) HoldLooks = null;
             if (HoldLooks == here) return;
@@ -492,10 +492,10 @@ namespace DeityRun.Blessings
                 if (twinCheckScene != scene) { twinCheckScene = scene; twinRemakes = 0; }
                 if (++twinRemakes > 2)
                 {
-                    if (twinRemakes == 3) DeityRunMod.Instance.LogWarn($"Swarm: Grimmchild's twin still flies at level {flying.Value}, not {want}; left as it is in {scene}");
+                    if (twinRemakes == 3) BorrowedLightMod.Instance.LogWarn($"Swarm: Grimmchild's twin still flies at level {flying.Value}, not {want}; left as it is in {scene}");
                     continue;
                 }
-                DeityRunMod.Instance.Log($"Swarm: Grimmchild's twin flies at level {flying.Value}, its own is {want}");
+                BorrowedLightMod.Instance.Log($"Swarm: Grimmchild's twin flies at level {flying.Value}, its own is {want}");
                 RemakeGrimmTwin();
                 return;
             }
@@ -508,7 +508,7 @@ namespace DeityRun.Blessings
         /// </summary>
         internal static void PrepareGrimmTwin(GameObject twin)
         {
-            if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return;
+            if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return;
             OnMade(twin, 1);
             try
             {
@@ -519,14 +519,14 @@ namespace DeityRun.Blessings
                     if (init == null || init.Actions.OfType<TwinLevel>().Any()) continue;
                     var actions = init.Actions.ToList();
                     int at = actions.FindIndex(a => a is HutongGames.PlayMaker.Actions.GetPlayerDataInt g && g.intName.Value == "grimmChildLevel");
-                    if (at < 0) { DeityRunMod.Instance.LogWarn("Swarm: Grimmchild's twin reads its level some other way; it flies at the save's"); continue; }
+                    if (at < 0) { BorrowedLightMod.Instance.LogWarn("Swarm: Grimmchild's twin reads its level some other way; it flies at the save's"); continue; }
                     var mine = new TwinLevel();
                     actions.Insert(at + 1, mine);
                     init.Actions = actions.ToArray();
                     mine.Init(init);
                 }
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Swarm: couldn't give Grimmchild's twin its own level: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't give Grimmchild's twin its own level: {e.Message}"); }
         }
 
         /// <summary>In the twin's "Init", after the save's level is read: its own level instead.</summary>
@@ -545,7 +545,7 @@ namespace DeityRun.Blessings
         {
             if (!Active || GrimmAsleep(slot)) return;
             grimmHunger[slot] = 0f;
-            if (!loggedFeed) { loggedFeed = true; DeityRunMod.Instance.Log("Swarm: Grimmchild fed (a flameball landed)"); }
+            if (!loggedFeed) { loggedFeed = true; BorrowedLightMod.Instance.Log("Swarm: Grimmchild fed (a flameball landed)"); }
         }
 
         /// <summary>After a Grimmchild's "Shoot": its new flameball's damager learns to feed it (that one).</summary>
@@ -573,7 +573,7 @@ namespace DeityRun.Blessings
                         feed.Slot = GrimmSlot(Fsm.Owner as PlayMakerFSM ?? Fsm.GameObject?.GetComponent<PlayMakerFSM>());
                     }
                 }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Swarm: couldn't watch a flameball: {e.Message}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't watch a flameball: {e.Message}"); }
                 Finish();
             }
         }
@@ -615,7 +615,7 @@ namespace DeityRun.Blessings
                         r.max.Value = 2.0f;
                     }
                 }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Swarm: couldn't set Grimmchild's twin flying its own way: {e.Message}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't set Grimmchild's twin flying its own way: {e.Message}"); }
             }
 
             public override void OnEnter()
@@ -640,7 +640,7 @@ namespace DeityRun.Blessings
         private static float FocusTime()
         {
             PlayerData pd = PlayerData.instance;
-            float t = Mathf.Max(0.2f, DeityRunMod.GS.SwarmReviveTime);
+            float t = Mathf.Max(0.2f, BorrowedLightMod.GS.SwarmReviveTime);
             if (pd.GetBool(nameof(PlayerData.equippedCharm_7))) t *= 0.66f;    // Quick Focus
             if (pd.GetBool(nameof(PlayerData.equippedCharm_34))) t *= 1.65f;   // Deep Focus
             return t;
@@ -648,7 +648,7 @@ namespace DeityRun.Blessings
 
         private static bool AnyStarved() =>
             SwarmHatchling.All.Any(h => h != null && h.Starved) || SwarmWeaver.All.Any(w => w != null && w.Starved)
-            || DeityRunMod.LS.SwarmGrimmLost > 0;
+            || BorrowedLightMod.LS.SwarmGrimmLost > 0;
 
         private void TickRevive(HeroController hero)
         {
@@ -682,7 +682,7 @@ namespace DeityRun.Blessings
             ReviveProgress = 0f;
             hero.TakeMP(ReviveCost);
             string woke = WakeNext();
-            DeityRunMod.Instance.Log($"Swarm: woke {woke ?? "nobody"} ({ReviveCost} soul)");
+            BorrowedLightMod.Instance.Log($"Swarm: woke {woke ?? "nobody"} ({ReviveCost} soul)");
             if (!AnyStarved() || PlayerData.instance.GetInt(nameof(PlayerData.MPCharge)) < ReviveCost)
                 StopRevive(hero, AnyStarved() ? "out of soul" : "all awake");
         }
@@ -751,7 +751,7 @@ namespace DeityRun.Blessings
         /// <summary>A Grimmchild's hunger and losses cleared; whether it had been asleep.</summary>
         private static bool Clear(int slot)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             bool asleep = GrimmAsleep(slot);
             SetDown(slot, 0);
             SetAsleep(slot, false);
@@ -771,13 +771,13 @@ namespace DeityRun.Blessings
             if (!GrimmStarved(slot)) return;
             Clear(slot);
             JustWoke = true;
-            DeityRunMod.Instance.Log($"Swarm: Troupe Master Grimm nursed {(slot == 0 ? "Grimmchild" : "Grimmchild's Mitosis twin")} back to health");
+            BorrowedLightMod.Instance.Log($"Swarm: Troupe Master Grimm nursed {(slot == 0 ? "Grimmchild" : "Grimmchild's Mitosis twin")} back to health");
         }
 
         /// <summary>Every Grimmchild woken, nothing lost (the tithe is off).</summary>
         private static void RestoreGrimm()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             ls.SwarmGrimmStarved = ls.SwarmGrimmTwinStarved = false;
             for (int slot = 0; slot < 2; slot++) Clear(slot);
             foreach (PlayMakerFSM g in grimms) Unhide(g);
@@ -841,7 +841,7 @@ namespace DeityRun.Blessings
             {
                 PlayMakerFSM proxy = GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "ProxyFSM");
                 FsmState hit = proxy?.FsmStates.FirstOrDefault(s => s.Name == "Hit Landed");
-                if (hit == null || hit.Actions.Length == 0) { DeityRunMod.Instance.LogWarn("Swarm: a hatchling has no \"Hit Landed\" to turn into a bite"); return; }
+                if (hit == null || hit.Actions.Length == 0) { BorrowedLightMod.Instance.LogWarn("Swarm: a hatchling has no \"Hit Landed\" to turn into a bite"); return; }
                 if (hit.Actions.OfType<Bite>().Any()) return;
                 var actions = hit.Actions.ToList();
                 var mine = new Bite { Keeper = this, Burst = actions.ToArray() };
@@ -849,7 +849,7 @@ namespace DeityRun.Blessings
                 hit.Actions = actions.ToArray();
                 mine.Init(hit);
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Swarm: couldn't teach a hatchling to bite: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't teach a hatchling to bite: {e.Message}"); }
         }
 
         private void OnEnable()
@@ -954,7 +954,7 @@ namespace DeityRun.Blessings
             if (aimed != null) { unaimed = 0f; return; }
             unaimed += 0.25f;
             if (unaimed < 0.5f) return;
-            GameObject foe = ChildAim.NearestFoe(transform.position, DeityRunMod.GS.SwarmHuntReach);
+            GameObject foe = ChildAim.NearestFoe(transform.position, BorrowedLightMod.GS.SwarmHuntReach);
             if (foe == null) return;
             quarry = foe;
             mode = Mode.Hunting;
@@ -963,7 +963,7 @@ namespace DeityRun.Blessings
             if (kh != null) kh.enabled = false;
             if (damager != null && !damager.activeSelf) damager.SetActive(true);
             Play(Clip("Attack"));
-            if (hunts++ < 3) DeityRunMod.Instance.Log($"Swarm: a hatchling goes for {foe.name} itself (its own aim had passed it over)");
+            if (hunts++ < 3) BorrowedLightMod.Instance.Log($"Swarm: a hatchling goes for {foe.name} itself (its own aim had passed it over)");
         }
 
         /// <summary>Asleep: once on the floor, a moment's rest and then a fade, and it's gone to the queue.</summary>
@@ -1017,7 +1017,7 @@ namespace DeityRun.Blessings
             {
                 if (quarry == null) { body.velocity = Vector2.zero; return; }
                 Vector2 to = (Vector2)ChildAim.AimPoint(quarry) - (Vector2)transform.position;
-                body.velocity = to.normalized * DeityRunMod.GS.SwarmHuntSpeed;
+                body.velocity = to.normalized * BorrowedLightMod.GS.SwarmHuntSpeed;
                 return;
             }
             if (mode == Mode.Sleeping)
@@ -1048,11 +1048,11 @@ namespace DeityRun.Blessings
         {
             Hunger = 0f;
             mode = Mode.Resting;
-            left = Mathf.Max(0.5f, DeityRunMod.GS.SwarmBiteRest);
+            left = Mathf.Max(0.5f, BorrowedLightMod.GS.SwarmBiteRest);
             Hold(Clip("Fly"), true);
             AudioClip eat = SwarmScout.EatClip;
-            if (eat != null && voice != null) voice.PlayOneShot(eat, DeityRunMod.GS.SwarmBiteVolume);
-            if (bites++ < 3) DeityRunMod.Instance.Log($"Swarm: a hatchling bit and fed{(eat == null ? " (no eating sound found)" : "")}; resting {left:0.#} s");
+            if (eat != null && voice != null) voice.PlayOneShot(eat, BorrowedLightMod.GS.SwarmBiteVolume);
+            if (bites++ < 3) BorrowedLightMod.Instance.Log($"Swarm: a hatchling bit and fed{(eat == null ? " (no eating sound found)" : "")}; resting {left:0.#} s");
         }
 
         /// <summary>
@@ -1076,9 +1076,9 @@ namespace DeityRun.Blessings
                 if (kh != null) kh.StopAllCoroutines();   // its spawning, which would show it again
                 Hide();
             }
-            if (fresh && !IsTwin) DeityRunMod.LS.SwarmStarved++;
-            if (fresh && IsTwin) DeityRunMod.LS.SwarmTwinStarved++;
-            if (fresh) DeityRunMod.Instance.Log($"Swarm: a {(IsTwin ? "Mitosis twin " : "")}hatchling starved ({DeityRunMod.LS.SwarmStarved + DeityRunMod.LS.SwarmTwinStarved} starved)");
+            if (fresh && !IsTwin) BorrowedLightMod.LS.SwarmStarved++;
+            if (fresh && IsTwin) BorrowedLightMod.LS.SwarmTwinStarved++;
+            if (fresh) BorrowedLightMod.Instance.Log($"Swarm: a {(IsTwin ? "Mitosis twin " : "")}hatchling starved ({BorrowedLightMod.LS.SwarmStarved + BorrowedLightMod.LS.SwarmTwinStarved} starved)");
         }
 
         /// <summary>Where it would rest on the floor below, by its own "Ground Pos" (the bench's resting point).</summary>
@@ -1120,8 +1120,8 @@ namespace DeityRun.Blessings
             if (sprite != null) sprite.color = Color.white;
             Play(Clip("Hatch"));
             left = HatchSeconds();
-            if (!IsTwin) DeityRunMod.LS.SwarmStarved = Math.Max(0, DeityRunMod.LS.SwarmStarved - 1);
-            else DeityRunMod.LS.SwarmTwinStarved = Math.Max(0, DeityRunMod.LS.SwarmTwinStarved - 1);
+            if (!IsTwin) BorrowedLightMod.LS.SwarmStarved = Math.Max(0, BorrowedLightMod.LS.SwarmStarved - 1);
+            else BorrowedLightMod.LS.SwarmTwinStarved = Math.Max(0, BorrowedLightMod.LS.SwarmTwinStarved - 1);
         }
 
         /// <summary>
@@ -1245,14 +1245,14 @@ namespace DeityRun.Blessings
 
         private void Build()
         {
-            GameObject canvas = Hud.Canvas("DeityRun Swarm Queue", 50, out group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Swarm Queue", 50, out group);
             var go = new GameObject("Queue", typeof(RectTransform));
             go.transform.SetParent(canvas.transform, false);
             column = go.GetComponent<RectTransform>();
             column.anchorMin = column.anchorMax = new Vector2(0f, 1f);
             column.pivot = new Vector2(0.5f, 1f);
             column.sizeDelta = new Vector2(Size, 0f);
-            column.anchoredPosition = new Vector2(DeityRunMod.GS.SwarmQueueLeft + Size / 2f, DeityRunMod.GS.SwarmQueueTop);
+            column.anchoredPosition = new Vector2(BorrowedLightMod.GS.SwarmQueueLeft + Size / 2f, BorrowedLightMod.GS.SwarmQueueTop);
             header = Hud.Label(column, "Header", new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), 24, TextAnchor.LowerCenter);
             header.text = "Starved";
             header.color = NoteColour;
@@ -1260,7 +1260,7 @@ namespace DeityRun.Blessings
 
         private void Update()
         {
-            bool on = DeityRunMod.LS != null && DevouringSwarm.Active;
+            bool on = BorrowedLightMod.LS != null && DevouringSwarm.Active;
             // The queue is worked out ten times a second, not every frame (0.9.131: a new list each frame).
             if (Time.unscaledTime >= nextQueue || !on)
             {

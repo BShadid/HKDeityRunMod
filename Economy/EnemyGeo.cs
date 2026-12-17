@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace DeityRun.Economy
+namespace BorrowedLight.Economy
 {
     /// <summary>
     /// Each enemy drops Geo once per loop. Stops farming enemies that respawn when you
@@ -28,9 +28,9 @@ namespace DeityRun.Economy
         private static void OnDie(On.HealthManager.orig_Die orig, HealthManager self,
             float? attackDirection, AttackTypes attackType, bool ignoreEvasion)
         {
-            if (DeityRunMod.LoopIsRunning())
+            if (BorrowedLightMod.LoopIsRunning())
             {
-                if (!DeityRunMod.LS.PaidEnemies.Add(KeyOf(self)))
+                if (!BorrowedLightMod.LS.PaidEnemies.Add(KeyOf(self)))
                 {
                     // Already paid out this loop: it dies, but drops nothing.
                     self.SetGeoSmall(0);

@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Blessings;
-using DeityRun.Rewards;
+using BorrowedLight.Blessings;
+using BorrowedLight.Rewards;
 using ItemChanger;
 using UnityEngine;
 
-namespace DeityRun.Economy
+namespace BorrowedLight.Economy
 {
     /// <summary>
     /// Trading charms in for a charm you don't have.
@@ -31,8 +31,8 @@ namespace DeityRun.Economy
         private static readonly int[] NeverTaken = { 2, 36, 40 };
 
         public static int Inputs(Kind k) => k == Kind.Machine ? 2 : 1;
-        public static int Fee(Kind k) => Math.Max(0, k == Kind.Machine ? DeityRunMod.GS.ExchangeMachineFee : DeityRunMod.GS.ExchangeDivineFee);
-        private static float Value(Kind k) => k == Kind.Machine ? DeityRunMod.GS.ExchangeMachineValue : DeityRunMod.GS.ExchangeDivineValue;
+        public static int Fee(Kind k) => Math.Max(0, k == Kind.Machine ? BorrowedLightMod.GS.ExchangeMachineFee : BorrowedLightMod.GS.ExchangeDivineFee);
+        private static float Value(Kind k) => k == Kind.Machine ? BorrowedLightMod.GS.ExchangeMachineValue : BorrowedLightMod.GS.ExchangeDivineValue;
 
         /// <summary>Charms the Knight owns that can be given, by charm number.</summary>
         public static List<int> Depositable()
@@ -46,7 +46,7 @@ namespace DeityRun.Economy
 
         public static int BaseCost(int n)
         {
-            if (DeityRunMod.LS.BaseCharmCosts.TryGetValue(n, out int c)) return c;
+            if (BorrowedLightMod.LS.BaseCharmCosts.TryGetValue(n, out int c)) return c;
             return PlayerData.instance.GetInt($"charmCost_{n}");
         }
 
@@ -86,7 +86,7 @@ namespace DeityRun.Economy
         {
             float target = Target(k, given);
             string favoured = BlessingRules.Current?.Strength;
-            float bias = Mathf.Max(1f, DeityRunMod.GS.ExchangeClassBias);
+            float bias = Mathf.Max(1f, BorrowedLightMod.GS.ExchangeClassBias);
             var list = new List<(string, int, float)>();
             foreach (CharmPool.Charm c in CharmPool.All)
             {
@@ -111,7 +111,7 @@ namespace DeityRun.Economy
             var options = Candidates(k, given);
             if (options.Count == 0) { why = "There's nothing left to give you."; return false; }
 
-            var rng = new System.Random(unchecked(DeityRunMod.LS.RunSeed * 101 + DeityRunMod.LS.ExchangesMade * 7919 + given.Sum() * 31));
+            var rng = new System.Random(unchecked(BorrowedLightMod.LS.RunSeed * 101 + BorrowedLightMod.LS.ExchangesMade * 7919 + given.Sum() * 31));
             double roll = rng.NextDouble() * options.Sum(o => o.Weight);
             var pick = options[options.Count - 1];
             foreach (var o in options)
@@ -123,12 +123,12 @@ namespace DeityRun.Economy
             if (fee > 0) HeroController.instance.TakeGeo(fee);
             foreach (int n in given) TakeCharm(n);
             AbstractItem item = Finder.GetItem(pick.Item);
-            item.GiveImmediate(new GiveInfo { Container = "DeityRun", FlingType = FlingType.DirectDeposit, MessageType = MessageType.None });
+            item.GiveImmediate(new GiveInfo { Container = "BorrowedLight", FlingType = FlingType.DirectDeposit, MessageType = MessageType.None });
             RefreshCharms();
-            DeityRunMod.LS.ExchangesMade++;
+            BorrowedLightMod.LS.ExchangesMade++;
             received = pick.Number;
             why = null;
-            DeityRunMod.Instance.Log($"Exchange ({k}): gave {string.Join(" + ", given.Select(n => $"{Name(n)} ({BaseCost(n)})"))} and {fee} Geo " +
+            BorrowedLightMod.Instance.Log($"Exchange ({k}): gave {string.Join(" + ", given.Select(n => $"{Name(n)} ({BaseCost(n)})"))} and {fee} Geo " +
                 $"for {pick.Item} ({BaseCost(pick.Number)}); target {Target(k, given):0.0}, {options.Count} candidates, " +
                 $"chance {pick.Weight / options.Sum(o => o.Weight) * 100f:0}%");
             return true;
@@ -151,7 +151,7 @@ namespace DeityRun.Economy
             pd.SetInt(nameof(PlayerData.charmSlotsFilled), filled);
             // The notches themselves, not as read (the Excess's second overcharm can show one more at a bench).
             pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.charmSlots);
-            try { HeroController.instance.CharmUpdate(); } catch (Exception e) { DeityRunMod.Instance.LogWarn($"Exchange: charm update: {e.Message}"); }
+            try { HeroController.instance.CharmUpdate(); } catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Exchange: charm update: {e.Message}"); }
             PlayMakerFSM.BroadcastEvent("CHARM INDICATOR CHECK");
             PlayMakerFSM.BroadcastEvent("CHARM EQUIP CHECK");
         }

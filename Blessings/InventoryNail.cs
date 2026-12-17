@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The nail on the inventory's Inventory page takes the same colour as the slashes (0.9.200):
@@ -25,7 +25,7 @@ namespace DeityRun.Blessings
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Inventory Nail");
+            var go = new GameObject("BorrowedLight Inventory Nail");
             DontDestroyOnLoad(go);
             go.AddComponent<InventoryNail>();
         }
@@ -96,7 +96,7 @@ namespace DeityRun.Blessings
             if (!searched)
             {
                 searched = true;
-                DeityRunMod.Instance.Log("Inventory nail: candidates " + (candidates.Count == 0 ? "none" :
+                BorrowedLightMod.Instance.Log("Inventory nail: candidates " + (candidates.Count == 0 ? "none" :
                     string.Join(", ", candidates.Select(t => $"{Path(t, inv)} ({(t.GetComponent<SpriteRenderer>() != null ? "sprite" : "tk2d")} \"{PictureOf(t)}\")"))) +
                     $"; tinting {(chosen != null ? Path(chosen, inv) : "nothing")}");
             }

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The second charge (0.9.160): how a trained nail art (a Blade training voucher spent in a dojo)
@@ -27,7 +27,7 @@ namespace DeityRun.Blessings
     internal class BladeOvercharge : MonoBehaviour
     {
         private static BladeOvercharge instance;
-        private static LocalSettings LS => DeityRunMod.LS;
+        private static LocalSettings LS => BorrowedLightMod.LS;
 
         /// <summary>An overcharged art let go: Cyclone, Great or Dash, and whether it's trained.</summary>
         public static event Action<string, bool> Released;
@@ -41,12 +41,12 @@ namespace DeityRun.Blessings
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Blade Overcharge");
+            var go = new GameObject("BorrowedLight Blade Overcharge");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<BladeOvercharge>();
         }
 
-        private static bool Allowed => LS != null && LS.IsDeityRun && BlessingRules.Current?.Id == "Blade" && LS.BladeArtsTrained.Count > 0;
+        private static bool Allowed => LS != null && LS.IsBorrowedLight && BlessingRules.Current?.Id == "Blade" && LS.BladeArtsTrained.Count > 0;
 
         private HeroController hero;
         private GameObject chargeFx, chargedFx, flashFx;
@@ -85,7 +85,7 @@ namespace DeityRun.Blessings
             arts["Cyclone"] = Named("Cyclone Slash");
             arts["Great"] = Named("Great Slash");
             arts["Dash"] = Named("Dash Slash");
-            DeityRunMod.Instance.Log("Blade overcharge: the Knight's charge effects: " +
+            BorrowedLightMod.Instance.Log("Blade overcharge: the Knight's charge effects: " +
                 $"swirl {(chargeFx != null ? chargeFx.name : "missing")}, ring {(chargedFx != null ? chargedFx.name : "missing")}, " +
                 $"flash {(flashFx != null ? flashFx.name : "missing")}; sounds {chargeClip?.name ?? "none"} / {chargedClip?.name ?? "none"}; " +
                 $"arts {string.Join(", ", arts.Select(kv => kv.Key + (kv.Value != null ? "" : " missing")).ToArray())}");
@@ -95,11 +95,11 @@ namespace DeityRun.Blessings
         {
             get
             {
-                float set = DeityRunMod.GS.BladeOverchargeTime;
+                float set = BorrowedLightMod.GS.BladeOverchargeTime;
                 if (set > 0f) return set;
                 float first = chargeTimeField != null && hero != null ? (float)chargeTimeField.GetValue(hero) : 1.35f;
                 // Twice as long as the first charge took (0.9.161): the second ring is earned.
-                return Mathf.Max(DeityRunMod.GS.BladeOverchargeMin, first * Mathf.Max(0.1f, DeityRunMod.GS.BladeOverchargeFactor));
+                return Mathf.Max(BorrowedLightMod.GS.BladeOverchargeMin, first * Mathf.Max(0.1f, BorrowedLightMod.GS.BladeOverchargeFactor));
             }
         }
 
@@ -120,8 +120,8 @@ namespace DeityRun.Blessings
                 if ((extra > 0f || level2) && Allowed && AttackHeld())
                 {
                     if (brokenAt < 0f) { brokenAt = Time.time; LogBroken(h, holding, charged); }
-                    if (Time.time - brokenAt <= Mathf.Max(0f, DeityRunMod.GS.BladeOverchargeResume)) { WatchArts(); return; }
-                    if (brokenLogs <= 6) DeityRunMod.Instance.Log($"Blade overcharge: the charge didn't come back within {DeityRunMod.GS.BladeOverchargeResume:0.00} s; the second charge is dropped (not let go)");
+                    if (Time.time - brokenAt <= Mathf.Max(0f, BorrowedLightMod.GS.BladeOverchargeResume)) { WatchArts(); return; }
+                    if (brokenLogs <= 6) BorrowedLightMod.Instance.Log($"Blade overcharge: the charge didn't come back within {BorrowedLightMod.GS.BladeOverchargeResume:0.00} s; the second charge is dropped (not let go)");
                     releasedLevel2 = false;
                     Clear();
                     WatchArts();
@@ -144,7 +144,7 @@ namespace DeityRun.Blessings
             }
             if (brokenAt >= 0f)
             {
-                if (brokenLogs <= 6) DeityRunMod.Instance.Log($"Blade overcharge: the charge came back after {Time.time - brokenAt:0.00} s; carried on where it was");
+                if (brokenLogs <= 6) BorrowedLightMod.Instance.Log($"Blade overcharge: the charge came back after {Time.time - brokenAt:0.00} s; carried on where it was");
                 brokenAt = -1f;
             }
             WatchArts();
@@ -166,7 +166,7 @@ namespace DeityRun.Blessings
             // The second charge complete: the swirl gives way to a second ring over the first.
             level2 = true;
             if (swirl != null) { Destroy(swirl); swirl = null; }
-            float grow = Mathf.Max(1f, DeityRunMod.GS.BladeOverchargeScale);
+            float grow = Mathf.Max(1f, BorrowedLightMod.GS.BladeOverchargeScale);
             if (chargedFx != null) ring = Copy(chargedFx, grow);
             if (flashFx != null && !LessFlashing.NailArtFlashesOff)   // 0.9.176: Less Flashing Lights respected
             {
@@ -177,8 +177,8 @@ namespace DeityRun.Blessings
             try { (typeof(GameCameras).GetField("cameraShakeFSM")?.GetValue(GameCameras.instance) as PlayMakerFSM)?.SendEvent("EnemyKillShake"); }
             catch (Exception) { }
             if (!loggedFirst)
-                DeityRunMod.Instance.Log($"Blade overcharge: second charge complete after {need:0.00} s more (the first charge {(chargeTimeField != null ? ((float)chargeTimeField.GetValue(hero)).ToString("0.00") : "?")} s; " +
-                    $"BladeOverchargeTime {DeityRunMod.GS.BladeOverchargeTime:0.##}, factor {DeityRunMod.GS.BladeOverchargeFactor:0.##}; ring {(ring != null ? "doubled" : "missing")}, x{grow:0.00})");
+                BorrowedLightMod.Instance.Log($"Blade overcharge: second charge complete after {need:0.00} s more (the first charge {(chargeTimeField != null ? ((float)chargeTimeField.GetValue(hero)).ToString("0.00") : "?")} s; " +
+                    $"BladeOverchargeTime {BorrowedLightMod.GS.BladeOverchargeTime:0.##}, factor {BorrowedLightMod.GS.BladeOverchargeFactor:0.##}; ring {(ring != null ? "doubled" : "missing")}, x{grow:0.00})");
             loggedFirst = true;
         }
 
@@ -209,7 +209,7 @@ namespace DeityRun.Blessings
                 if (!releasedLevel2 || Time.time - releasedAt > 0.5f) continue;
                 releasedLevel2 = false;
                 bool trained = LS != null && LS.BladeArtsTrained.Contains(kv.Key);
-                DeityRunMod.Instance.Log($"Blade overcharge: {kv.Key} Slash let go from the second charge ({(trained ? "trained" : "not trained: as usual")})");
+                BorrowedLightMod.Instance.Log($"Blade overcharge: {kv.Key} Slash let go from the second charge ({(trained ? "trained" : "not trained: as usual")})");
                 if (trained)
                 {
                     // Dash Slash's is put up by the delayed cut (0.9.173): at its first foe, in step with the
@@ -218,7 +218,7 @@ namespace DeityRun.Blessings
                     else Backdrop(kv.Key, releasedPos);   // returns the picture; not needed here
                 }
                 try { Released?.Invoke(kv.Key, trained); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Blade overcharge: {e}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Blade overcharge: {e}"); }
             }
         }
 
@@ -242,16 +242,16 @@ namespace DeityRun.Blessings
             {
                 try
                 {
-                    shipped = shipped ?? new ItemChanger.Internal.SpriteManager(typeof(DeityRunMod).Assembly, "DeityRun.Resources.");
+                    shipped = shipped ?? new ItemChanger.Internal.SpriteManager(typeof(BorrowedLightMod).Assembly, "BorrowedLight.Resources.");
                     s = shipped.GetSprite(Fallback(art));
                     from = "the mod's copy";
                 }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Blade overcharge: no picture for {art}: {e.Message}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Blade overcharge: no picture for {art}: {e.Message}"); }
             }
             if (s == null) return null;
             pictures[name] = s;
             fit = s.name == name ? 1f : s.pixelsPerUnit / 64f;   // the mod's copy drawn at the game's 64 px a unit
-            DeityRunMod.Instance.Log($"Blade overcharge: {art} Slash's backdrop is {name} from {from} ({s.rect.width:0}x{s.rect.height:0} px)");
+            BorrowedLightMod.Instance.Log($"Blade overcharge: {art} Slash's backdrop is {name} from {from} ({s.rect.width:0}x{s.rect.height:0} px)");
             return s;
         }
 
@@ -280,7 +280,7 @@ namespace DeityRun.Blessings
         {
             HeroController h = HeroController.instance;
             if (h == null) yield break;
-            if (dashLead < 0f) dashLead = Mathf.Max(0f, DeityRunMod.GS.BladeDashLead);
+            if (dashLead < 0f) dashLead = Mathf.Max(0f, BorrowedLightMod.GS.BladeDashLead);
             float dir = releasedFacingRight ? 1f : -1f;
             Vector3 start = h.transform.position;
             float lead = dashLead;
@@ -307,7 +307,7 @@ namespace DeityRun.Blessings
                 dashesMeasured++;
             }
             if (dashesMeasured <= 3)
-                DeityRunMod.Instance.Log($"Blade overcharge: the Dash Slash went {went:0.00} more after its cut started (guessed {lead:0.00}{(wall.collider != null ? ", a wall ahead" : "")}); next guess {dashLead:0.00}");
+                BorrowedLightMod.Instance.Log($"Blade overcharge: the Dash Slash went {went:0.00} more after its cut started (guessed {lead:0.00}{(wall.collider != null ? ", a wall ahead" : "")}); next guess {dashLead:0.00}");
             if (go == null) yield break;
             float off = landed - guess;
             if (Mathf.Abs(off) < 0.05f) yield break;
@@ -325,26 +325,26 @@ namespace DeityRun.Blessings
         {
             Sprite pic = PictureOf(art, out float fit);
             if (pic == null) return null;
-            var go = new GameObject($"DeityRun {art} Slash backdrop");
+            var go = new GameObject($"BorrowedLight {art} Slash backdrop");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             // Just behind the Knight by depth, at the Knight's own sorting order (0.9.162). 0.9.161 put it
             // one order below the Knight, which in this game (where nearly everything shares order 0 and
             // is sorted by depth) drew it behind the whole room: never seen.
-            go.transform.position = new Vector3(at.x, at.y + DeityRunMod.GS.BladeArtBackdropRaise, at.z + 0.01f);
+            go.transform.position = new Vector3(at.x, at.y + BorrowedLightMod.GS.BladeArtBackdropRaise, at.z + 0.01f);
             var r = go.AddComponent<SpriteRenderer>();
             r.sprite = pic;
             r.sortingLayerID = releasedLayer;
             r.sortingOrder = releasedOrder;
             // The game's pictures face left, as the Knight's own do; turned for a Knight facing right.
-            bool flip = releasedFacingRight != DeityRunMod.GS.BladeArtBackdropFlip;
-            float size = fit * Mathf.Max(0.05f, DeityRunMod.GS.BladeArtBackdropScale);
+            bool flip = releasedFacingRight != BorrowedLightMod.GS.BladeArtBackdropFlip;
+            float size = fit * Mathf.Max(0.05f, BorrowedLightMod.GS.BladeArtBackdropScale);
             // Dash Slash's picture has the Knight's figure off to one side (about 245 px right of its
             // middle, as drawn facing left): that figure, not the picture's middle, goes on the Knight.
-            float anchor = art == "Dash" ? DeityRunMod.GS.BladeDashBackdropAnchor : 0f;
+            float anchor = art == "Dash" ? BorrowedLightMod.GS.BladeDashBackdropAnchor : 0f;
             if (anchor != 0f)
                 go.transform.position += new Vector3((flip ? 1f : -1f) * anchor / pic.pixelsPerUnit * size, 0f, 0f);
             if (!backdropLogged)
-                DeityRunMod.Instance.Log($"Blade overcharge: {art} Slash's backdrop at ({go.transform.position.x:0.0}, {go.transform.position.y:0.0}, {go.transform.position.z:0.000}), " +
+                BorrowedLightMod.Instance.Log($"Blade overcharge: {art} Slash's backdrop at ({go.transform.position.x:0.0}, {go.transform.position.y:0.0}, {go.transform.position.z:0.000}), " +
                     $"layer {SortingLayer.IDToName(r.sortingLayerID)} order {r.sortingOrder}, {pic.bounds.size.x * size:0.0}x{pic.bounds.size.y * size:0.0} units, facing {(releasedFacingRight ? "right" : "left")}{(flip ? " (turned)" : "")}");
             backdropLogged = true;
             StartCoroutine(Fade(go.transform, r, size, flip));
@@ -354,7 +354,7 @@ namespace DeityRun.Blessings
         private static System.Collections.IEnumerator Fade(Transform t, SpriteRenderer r, float size, bool flip)
         {
             const float rise = 0.08f, hold = 0.22f, fade = 0.65f;
-            float peak = Mathf.Clamp01(DeityRunMod.GS.BladeArtBackdropAlpha);
+            float peak = Mathf.Clamp01(BorrowedLightMod.GS.BladeArtBackdropAlpha);
             for (float e = 0f; e < rise + hold + fade; e += Time.deltaTime)
             {
                 if (t == null) yield break;
@@ -386,12 +386,12 @@ namespace DeityRun.Blessings
         {
             if (charged == ringWas) return false;
             ringWas = charged;
-            if (LS == null || !LS.IsDeityRun || !AttackHeld() || Time.time < flickerQuietUntil) return false;
+            if (LS == null || !LS.IsBorrowedLight || !AttackHeld() || Time.time < flickerQuietUntil) return false;
             if (Time.time - flipsFrom > 0.5f) { flipsFrom = Time.time; flips = 0; }
-            if (++flips < Mathf.Max(3, DeityRunMod.GS.BladeFlickerFlips)) return false;
+            if (++flips < Mathf.Max(3, BorrowedLightMod.GS.BladeFlickerFlips)) return false;
             flickerLogs++;
             if (flickerLogs <= 4 || flickerLogs % 10 == 0)
-                DeityRunMod.Instance.Log($"Blade overcharge: the game's charge was flickering ({flips} flips in {Time.time - flipsFrom:0.00} s, #{flickerLogs}); emptied. {Safety.GravityGuard.Describe(h)}");
+                BorrowedLightMod.Instance.Log($"Blade overcharge: the game's charge was flickering ({flips} flips in {Time.time - flipsFrom:0.00} s, #{flickerLogs}); emptied. {Safety.GravityGuard.Describe(h)}");
             try { typeof(HeroController).GetField("nailChargeTimer", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.SetValue(h, 0f); }
             catch (Exception) { }
             h.cState.nailCharging = false;
@@ -419,7 +419,7 @@ namespace DeityRun.Blessings
             brokenLogs++;
             if (brokenLogs > 6 && brokenLogs % 20 != 0) return;
             object timer = typeof(HeroController).GetField("nailChargeTimer", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(h);
-            DeityRunMod.Instance.Log($"Blade overcharge: the charge broke off with the button held (#{brokenLogs}): " +
+            BorrowedLightMod.Instance.Log($"Blade overcharge: the charge broke off with the button held (#{brokenLogs}): " +
                 $"charging {holding}, game's ring {(charged ? "on" : "off")}, charge timer {timer ?? "?"}; " +
                 $"bouncing {h.cState.bouncing}, shroom bouncing {h.cState.shroomBouncing}, recoiling {h.cState.recoiling}, attacking {h.cState.attacking}, " +
                 $"control given up {h.controlReqlinquished}, on the ground {h.cState.onGround}; {(level2 ? "at the second ring" : $"{extra:0.00} s into the second charge")}");

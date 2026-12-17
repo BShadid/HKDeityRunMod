@@ -1,7 +1,7 @@
 using ItemChanger;
 using ItemChanger.UIDefs;
 
-namespace DeityRun.Challenges
+namespace BorrowedLight.Challenges
 {
     /// <summary>The prize at the end of a challenge course: taking it clears the course.</summary>
     public class ChallengeToken : AbstractItem
@@ -10,7 +10,7 @@ namespace DeityRun.Challenges
 
         public static ChallengeToken Make(string side) => new ChallengeToken
         {
-            name = $"DeityRun_Token_{side}",
+            name = $"BorrowedLight_Token_{side}",
             side = side,
             UIDef = new MsgUIDef
             {

@@ -5,7 +5,7 @@ using System.Linq;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Blessings
+namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// Troupe Master Grimm and the Grimmchildren, in his tent once he's beaten (0.9.120). The stage is
@@ -34,7 +34,7 @@ namespace DeityRun.Blessings
 
         public static void OnRoomEntered(string scene)
         {
-            if (scene != Tent || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return;
+            if (scene != Tent || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return;
             GameManager.instance.StartCoroutine(Visit(scene));
         }
 
@@ -44,7 +44,7 @@ namespace DeityRun.Blessings
             if (GameManager.instance.sceneName != scene) yield break;
             // The tent's scouting (0.9.115-0.9.121: its objects, machines and every animation written
             // out as pictures) is gone from 0.9.122: done with, and it stalled the first visit ~2 s.
-            if (DeityRunMod.LS.TroupeMasterBeaten && PlayerData.instance.GetBool(nameof(PlayerData.equippedCharm_40)))
+            if (BorrowedLightMod.LS.TroupeMasterBeaten && PlayerData.instance.GetBool(nameof(PlayerData.equippedCharm_40)))
                 yield return Scene(scene);
         }
 
@@ -76,9 +76,9 @@ namespace DeityRun.Blessings
             Transform handT = holder != null ? holder.Find("Grimm Hand") : null;
             tk2dSpriteAnimator body = spriteT != null ? spriteT.GetComponent<tk2dSpriteAnimator>() : null;
             tk2dSpriteAnimator hand = handT != null ? handT.GetComponent<tk2dSpriteAnimator>() : null;
-            if (body == null || hand == null) { DeityRunMod.Instance.LogWarn("Nursery: Troupe Master Grimm's figure or hand isn't in the tent"); yield break; }
+            if (body == null || hand == null) { BorrowedLightMod.Instance.LogWarn("Nursery: Troupe Master Grimm's figure or hand isn't in the tent"); yield break; }
             GameObject grimm = spriteT.gameObject;
-            if (grimm.activeInHierarchy) { DeityRunMod.Instance.Log("Nursery: Troupe Master Grimm is busy on his stage"); yield break; }
+            if (grimm.activeInHierarchy) { BorrowedLightMod.Instance.Log("Nursery: Troupe Master Grimm is busy on his stage"); yield break; }
 
             Preload();
             // Wait for the Knight to come near his stage.
@@ -93,7 +93,7 @@ namespace DeityRun.Blessings
             {
                 children = UnityEngine.Object.FindObjectsOfType<PlayMakerFSM>()
                     // Every Grimmchild, the Mitosis twin too (0.9.128: only those named "Grimmchild" were
-                    // taken, and the twin is "DeityRun Mitosis Twin": Grimm had a favourite).
+                    // taken, and the twin is "BorrowedLight Mitosis Twin": Grimm had a favourite).
                     .Where(f => f.FsmName == "Control" && f.FsmVariables.IntVariables.Any(v => v.Name == "Grimm Level"))
                     .Select(f => new Child { Fsm = f, Slot = DevouringSwarm.GrimmSlot(f) })
                     .Where(c => c.Fsm.ActiveStateName == "Follow" || (DevouringSwarm.Active && DevouringSwarm.GrimmAsleep(c.Slot)))
@@ -102,7 +102,7 @@ namespace DeityRun.Blessings
                 t0 += 0.25f;
                 yield return new WaitForSeconds(0.25f);
             }
-            if (children.Count == 0) { DeityRunMod.Instance.Log("Nursery: no Grimmchild about"); yield break; }
+            if (children.Count == 0) { BorrowedLightMod.Instance.Log("Nursery: no Grimmchild about"); yield break; }
             foreach (Child c in children)
             {
                 c.Starved = DevouringSwarm.Active && DevouringSwarm.GrimmStarved(c.Slot);
@@ -111,7 +111,7 @@ namespace DeityRun.Blessings
             // One at a time (0.9.129): the starved first (the Knight's before the twin), nursed in
             // turn; then uppies for each healthy one. Each flies home before the next comes.
             children = children.OrderBy(c => c.Starved ? 0 : 1).ThenBy(c => c.Slot).ToList();
-            DeityRunMod.Instance.Log($"Nursery: {children.Count} Grimmchild{(children.Count == 1 ? "" : "ren")}, one at a time: " +
+            BorrowedLightMod.Instance.Log($"Nursery: {children.Count} Grimmchild{(children.Count == 1 ? "" : "ren")}, one at a time: " +
                 string.Join(", ", children.Select(c => $"{(c.Slot == 0 ? "the Knight's" : "the twin")} ({(c.Starved ? "nursing" : "uppies")})").ToArray()));
 
             bool handWasOn = handT.gameObject.activeSelf;
@@ -204,7 +204,7 @@ namespace DeityRun.Blessings
             // Not made again here (0.9.130): a nursed child keeps its own body in the tent, dressed at its
             // level (KeepLook), and is made again at that level as the next room is entered.
             if (nursedSlots.Count > 0)
-                DeityRunMod.Instance.Log($"Nursery: nursed slot{(nursedSlots.Count == 1 ? "" : "s")} {string.Join(", ", nursedSlots.Select(x => x.ToString()).ToArray())} shown at level {Mathf.Clamp(Guardians.GuardianRewards.FullLevel(), 1, 4)}; made again on leaving");
+                BorrowedLightMod.Instance.Log($"Nursery: nursed slot{(nursedSlots.Count == 1 ? "" : "s")} {string.Join(", ", nursedSlots.Select(x => x.ToString()).ToArray())} shown at level {Mathf.Clamp(Guardians.GuardianRewards.FullLevel(), 1, 4)}; made again on leaving");
         }
 
         /// <summary>
@@ -266,7 +266,7 @@ namespace DeityRun.Blessings
         /// </summary>
         private static void Perch(Child c, Vector3 palm, float grimmZ, int full)
         {
-            c.Marker = new GameObject($"DeityRun Grimm's palm {c.Slot}");
+            c.Marker = new GameObject($"BorrowedLight Grimm's palm {c.Slot}");
             c.Marker.transform.position = palm;
             // Its "Brumm Shoulder" looks for Brumm's shoulder by name and tag and found none
             // (0.9.121's errors: it flew at nothing). That search is switched off for the
@@ -394,16 +394,16 @@ namespace DeityRun.Blessings
         /// </summary>
         private static IEnumerator Uppies(string scene, List<Child> children, tk2dSpriteAnimator body, tk2dSpriteAnimator hand, float toward)
         {
-            tk2dSpriteAnimationClip throwClip = Clip(hand.Library, "DeityRun Throw", "Hand Out", new[] { 7, 6, 5, 4, 3, 2, 1 }, 20f);
-            tk2dSpriteAnimationClip catchClip = Clip(hand.Library, "DeityRun Catch", "Hand Out", new[] { 1, 2, 3, 4, 5, 6, 7 }, 20f);
+            tk2dSpriteAnimationClip throwClip = Clip(hand.Library, "BorrowedLight Throw", "Hand Out", new[] { 7, 6, 5, 4, 3, 2, 1 }, 20f);
+            tk2dSpriteAnimationClip catchClip = Clip(hand.Library, "BorrowedLight Catch", "Hand Out", new[] { 1, 2, 3, 4, 5, 6, 7 }, 20f);
             // His look up (0.9.125): teleport0003 mirrored (as drawn it looks left, away from the child),
             // then teleport0004 (already looking up to the right), held; down again the same way.
-            tk2dSpriteAnimationClip turn = Clip(body.Library, "DeityRun Look Turn", "Tele Out", new[] { 2 }, 10f);
-            tk2dSpriteAnimationClip lookUp = Clip(body.Library, "DeityRun Look Up", "Tele Out", new[] { 1 }, 10f);
+            tk2dSpriteAnimationClip turn = Clip(body.Library, "BorrowedLight Look Turn", "Tele Out", new[] { 2 }, 10f);
+            tk2dSpriteAnimationClip lookUp = Clip(body.Library, "BorrowedLight Look Up", "Tele Out", new[] { 1 }, 10f);
             tk2dSprite bodySprite = body.GetComponent<tk2dSprite>();
             if (throwClip == null || catchClip == null)
             {
-                DeityRunMod.Instance.LogWarn("Nursery: Grimm's hand has no \"Hand Out\" frames to throw with");
+                BorrowedLightMod.Instance.LogWarn("Nursery: Grimm's hand has no \"Hand Out\" frames to throw with");
                 yield break;
             }
 
@@ -614,7 +614,7 @@ namespace DeityRun.Blessings
         private static void Play(string clip, Vector3 at, float volume, float pitch = 1f, float cut = 0f)
         {
             clips.TryGetValue(clip, out AudioClip c);
-            if (c == null) { DeityRunMod.Instance.Log($"Nursery: no sound {clip} loaded"); return; }
+            if (c == null) { BorrowedLightMod.Instance.Log($"Nursery: no sound {clip} loaded"); return; }
             Sfx.PlayPitched(c, volume, pitch, cut);   // through the game's sound volume (0.9.127)
         }
 
