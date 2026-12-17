@@ -298,6 +298,7 @@ namespace DeityRun.Challenges
             string favor = d == null ? null : side == "Left" ? d.LeftFavor : d.RightFavor;
             string favorName = d == null ? null : side == "Left" ? d.LeftName : d.RightName;
             if (favor != null && favorName != null) favor = $"<b>{favorName}</b>: {favor}";
+            if (favor != null && side == "Right" && d.RightExtraName != null) favor += $".<br><b>{d.RightExtraName}</b>: {d.RightExtraFavor}";
             DeityRunMod.Instance.Log($"Challenge: {side} course cleared; favor granted: {favor ?? "(none: Go Alone)"}");
             string text = d == null || LS.Deity == "Alone"
                 ? "The course is run, start to finish.<br>No god watched. That was the point."

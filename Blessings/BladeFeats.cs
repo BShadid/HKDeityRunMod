@@ -43,7 +43,10 @@ namespace DeityRun.Blessings
         public static float ChargeCut => Mathf.Clamp(Unhit * DeityRunMod.GS.BladeChargePerFeat, 0f, Mathf.Clamp01(DeityRunMod.GS.BladeChargeMax));
 
         /// <summary>Six guardians beaten unhit and Nailmaster's Glory worn: the arts draw at once.</summary>
-        public static bool Iai => Unhit >= DeityRunMod.GS.BladeIaiFeats && PlayerData.instance != null && PlayerData.instance.equippedCharm_26;
+        public static bool Iai => Unhit >= DeityRunMod.GS.BladeIaiFeats && GloryWorn;
+
+        /// <summary>Nailmaster's Glory worn and not cracked by Brittle (0.9.221: the field is read straight, past Brittle's hook).</summary>
+        public static bool GloryWorn => PlayerData.instance != null && PlayerData.instance.equippedCharm_26 && Run.TitheEffects.CrackedNow() != 26;
 
         public static void Hook()
         {
@@ -99,6 +102,11 @@ namespace DeityRun.Blessings
             if (!IsBlade) return null;
             LS.BladeArenaHits = -1;
             if (LS.LoopHits > 0) return null;
+            if (LS.HurtAbandonedLoop == loop)
+            {
+                DeityRunMod.Instance.Log($"Blade feats: loop {loop} cleared without a scratch, but it was quit out of once hurt: not Flawless, no voucher");
+                return "Not one blow this time. But the descent was abandoned once already, wounded: no voucher.";
+            }
             LS.BladeVouchers++;
             voucherPromptDue = true;   // shown once the loop report is closed (0.9.168)
             DeityRunMod.Instance.Log($"Blade feats: loop {loop} cleared without a scratch (Flawless): a training voucher ({LS.BladeVouchers} held)");
@@ -191,6 +199,7 @@ namespace DeityRun.Blessings
         private static System.Collections.IEnumerator JapaneseFonts(string[] words)
         {
             var done = new List<string>();
+            var fixedKeys = new HashSet<string>();   // 0.9.220: the key alone (done's lines carry a note, so it never matched: 626 repeats)
             for (float t = 0f; t < 1.5f; t += Time.unscaledDeltaTime)
             {
                 yield return null;
@@ -203,7 +212,7 @@ namespace DeityRun.Blessings
                     string value = text.GetValue(c, null) as string;
                     if (string.IsNullOrEmpty(value) || !words.Any(w => value.Contains(w))) continue;
                     string key = $"{c.gameObject.name}/{type.Name}";
-                    if (done.Contains(key)) continue;
+                    if (!fixedKeys.Add(key)) continue;
                     if (c is UnityEngine.UI.Text ui)
                     {
                         if (Hud.JapaneseFont != null) ui.font = Hud.JapaneseFont;
@@ -306,7 +315,7 @@ namespace DeityRun.Blessings
             chargeCharm.SetValue(hero, wantCharm);
             if (wantBegin >= 0f) chargeBegin.SetValue(hero, wantBegin);
             setBegin = wantBegin;
-            bool glory = PlayerData.instance != null && PlayerData.instance.equippedCharm_26;
+            bool glory = GloryWorn;
             if (chargeNow != null) chargeNow.SetValue(hero, glory ? wantCharm : wantDefault);
             if (setDefault >= 0f && (wantDefault < setDefault - 0.001f || wantCharm < setCharm - 0.001f))
                 DeityRunMod.Instance.Log($"Blade feats: nail arts now charge in {(glory ? wantCharm : wantDefault):0.00} s{(wantBegin >= 0f ? $", showing after {wantBegin:0.00} s" : "")}{(Iai ? " (Iai)" : "")}");
@@ -331,10 +340,21 @@ namespace DeityRun.Blessings
         private static HeroController tintedHero;
 
         /// <summary>The nail's slashes: paler gold with each guardian beaten unhit, all gold at the Iai.</summary>
+        private static float GoldShare
+        {
+            get
+            {
+                int iai = Mathf.Max(1, DeityRunMod.GS.BladeIaiFeats);
+                return Iai ? 1f : Unhit > 0 ? 0.2f + 0.6f * Mathf.Min(Unhit, iai) / iai : 0f;
+            }
+        }
+
+        /// <summary>The nail's colour now: white, or the slashes' gold (0.9.200: the inventory's nail matches it).</summary>
+        internal static Color NailColour => Color.Lerp(Color.white, Gold, GoldShare);
+
         private static void Tint(HeroController hero)
         {
-            int iai = Mathf.Max(1, DeityRunMod.GS.BladeIaiFeats);
-            float t = Iai ? 1f : Unhit > 0 ? 0.2f + 0.6f * Mathf.Min(Unhit, iai) / iai : 0f;
+            float t = GoldShare;
             if (Mathf.Approximately(t, tinted) && hero == tintedHero) return;
             tinted = t;
             tintedHero = hero;
@@ -455,10 +475,17 @@ namespace DeityRun.Blessings
                     FsmState noState = convo.AddState(no);
                     askState.AddTransition("YES", yes);
                     askState.AddTransition("NO", no);
-                    yesState.AddLastAction(new Lambda(() => { convo.SetState("Idle"); Train(npc, art, master); }));
+                    // 0.9.218: the Yes/No box closed and the HUD slid away, as the master's own "Yes" does
+                    // (BOX DOWN YN, OUT, BOX DOWN): left up, the empty box and the HUD stayed through the teaching.
+                    // 0.9.221: straight on into the teaching, control kept (set back to Idle first, the
+                    // Knight was handed back and the master's "Listen" showed until the fade).
+                    yesState.AddLastAction(new Lambda(() => { CloseBoxesAndHud(); Train(npc, art, master, straightOn: true); }));
                     noState.AddLastAction(new Lambda(() =>
                     {
+                        PlayMakerFSM.BroadcastEvent("BOX DOWN YN");
+                        PlayMakerFSM.BroadcastEvent("BOX DOWN");
                         convo.SetState("Idle");
+                        ShowPrompt(master, true);
                         HeroController h = HeroController.instance;
                         if (h != null) { h.StartAnimationControl(); h.RegainControl(); }
                         DeityRunMod.Instance.Log($"Blade feats: {npc}'s offer declined; the voucher is kept");
@@ -466,6 +493,14 @@ namespace DeityRun.Blessings
                 }
                 hero.RelinquishControl();
                 hero.StopAnimationControl();
+                // 0.9.221: the Knight faces the master and holds the voucher out (the quick map's
+                // pose), and the master's "Listen" is put away until it's over.
+                if (master != null)
+                {
+                    if (master.transform.position.x < hero.transform.position.x) hero.FaceLeft(); else hero.FaceRight();
+                }
+                GameManager.instance.StartCoroutine(Hub.CorniferMap.HoldOut(hero));
+                ShowPrompt(master, false);
                 convo.SetState(ask);
                 ItemChanger.Util.YNUtil.OpenYNDialogue(master, $"Spend a training voucher on {ArtName(art)}?", true);
                 DeityRunMod.Instance.Log($"Blade feats: {npc} asks before taking the voucher");
@@ -479,12 +514,46 @@ namespace DeityRun.Blessings
             }
         }
 
-        private static void Train(string npc, string art, GameObject master)
+        private static void CloseBoxesAndHud()
+        {
+            PlayMakerFSM.BroadcastEvent("BOX DOWN YN");
+            PlayMakerFSM.BroadcastEvent("BOX DOWN");
+            SlideHud("OUT");
+        }
+
+        /// <summary>The game's HUD slid out or back in (its canvas's "Slide Out" machine).</summary>
+        private static void SlideHud(string ev)
+        {
+            object cams = GameCameras.instance;
+            GameObject canvas = cams?.GetType().GetField("hudCanvas")?.GetValue(cams) as GameObject;
+            PlayMakerFSM slide = canvas != null ? canvas.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Slide Out") : null;
+            if (slide != null) slide.SendEvent(ev);
+            DeityRunMod.Instance.Log($"Blade feats: the HUD sent {ev} ({(slide != null ? "Slide Out" : "no Slide Out machine found")})");
+        }
+
+        /// <summary>The master's "Listen" prompt put away or let show again (its "Prompt" machine, on the Prompt Marker).</summary>
+        private static void ShowPrompt(GameObject master, bool show)
+        {
+            if (master == null) return;
+            foreach (PlayMakerFSM f in master.GetComponentsInChildren<PlayMakerFSM>(true))
+            {
+                if (f.FsmName == "npc_control")
+                {
+                    // Inert while it's away: In Range would raise the prompt again.
+                    if (!show && f.FsmStates.Any(x => x.Name == "Inert")) f.SetState("Inert");
+                    else if (show && f.ActiveStateName == "Inert") f.SetState("Idle");
+                }
+                if (f.FsmName == "Prompt" && !show && (f.ActiveStateName == "Up" || f.ActiveStateName == "Go Up") && f.FsmStates.Any(x => x.Name == "Down"))
+                    f.SetState("Down");
+            }
+        }
+
+        private static void Train(string npc, string art, GameObject master, bool straightOn = false)
         {
             if (LS.BladeVouchers <= 0 || !LS.BladeArtsTrained.Add(art)) return;
             LS.BladeVouchers--;
             DeityRunMod.Instance.Log($"Blade feats: a training voucher spent with {npc}: {ArtName(art)} trained ({LS.BladeVouchers} vouchers left)");
-            GameManager.instance.StartCoroutine(TrainingSequence(npc, art, master));
+            GameManager.instance.StartCoroutine(TrainingSequence(npc, art, master, straightOn));
         }
 
         /// <summary>
@@ -493,9 +562,9 @@ namespace DeityRun.Blessings
         /// conversation's machine in its "Roar" state once the voucher's words are done (past its
         /// asking and any price). If that can't be done, the card as before.
         /// </summary>
-        private static IEnumerator TrainingSequence(string npc, string art, GameObject master)
+        private static IEnumerator TrainingSequence(string npc, string art, GameObject master, bool straightOn)
         {
-            yield return new WaitForSeconds(0.35f);   // the voucher's words closed and handed back
+            if (!straightOn) yield return new WaitForSeconds(0.35f);   // the voucher's words closed and handed back
             PlayMakerFSM convo = master != null ? master.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Conversation Control") : null;
             HeroController hero = HeroController.instance;
             if (convo == null || hero == null || !convo.FsmStates.Any(x => x.Name == "Roar"))
@@ -508,10 +577,13 @@ namespace DeityRun.Blessings
             hero.StopAnimationControl();
             wordsFor = art;
             LogTeaching(convo, npc);
-            Yell(convo, master, npc);
-            convo.SetState("Roar");
-            var path = new System.Collections.Generic.List<string> { "Roar" };
-            string last = "Roar";
+            // 0.9.221: no roar for a voucher (no yell was found, and Sheo's smock vanished in it):
+            // straight into the fade the roar leads to.
+            string first = convo.FsmStates.Any(x => x.Name == "Fade") ? "Fade" : "Roar";
+            if (first == "Roar") Yell(convo, master, npc);
+            convo.SetState(first);
+            var path = new System.Collections.Generic.List<string> { first };
+            string last = first;
             float began = Time.time, stateAt = Time.time;
             while (Time.time - began < 45f && convo != null)
             {
@@ -530,12 +602,14 @@ namespace DeityRun.Blessings
             finishing = false;
             yield return new WaitForSeconds(0.5f);
             wordsFor = null;
+            SlideHud("IN");
             hero = HeroController.instance;
             if (hero != null && !hero.acceptingInput)
             {
                 hero.StartAnimationControl();
                 hero.RegainControl();
             }
+            ShowPrompt(master, true);
             DeityRunMod.Instance.Log($"Blade feats: {npc}'s teaching for the trained {ArtName(art)}: {string.Join(" > ", path.ToArray())} ({took:0.0} s)");
         }
 

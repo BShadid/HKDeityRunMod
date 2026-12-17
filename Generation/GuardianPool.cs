@@ -112,7 +112,8 @@ namespace DeityRun.Generation
             new GuardianInfo { Id = "Crystal_Guardian", Name = "Crystal Guardian", Tier = 2, Scene = "Mines_18",
                 Routes = { R("left1"), R("right1") },
                 Flags = new[] { "defeatedMegaBeamMiner" }, BossObjects = new[] { "Mega Zombie Beam Miner" } },
-            new GuardianInfo { Id = "Flukemarm", Name = "Flukemarm", Tier = 2, Scene = "Waterways_12",
+            new GuardianInfo { Id = "Flukemarm", Name = "Flukemarm", Tier = 3,   // 0.9.222: tier III (was II)
+                Scene = "Waterways_12",
                 Routes = { R("right1") },
                 Flags = new[] { "flukeMotherDefeated" }, BossObjects = new[] { "Fluke Mother" } },
 
@@ -120,7 +121,8 @@ namespace DeityRun.Generation
             new GuardianInfo { Id = "Soul_Master", Name = "Soul Master", Tier = 3, Scene = "Ruins1_24",
                 Routes = { R("right1", "left1") },
                 Flags = new[] { "mageLordDefeated" } },
-            new GuardianInfo { Id = "Broken_Vessel", Name = "Broken Vessel", Tier = 3, Scene = "Abyss_19",
+            new GuardianInfo { Id = "Broken_Vessel", Name = "Broken Vessel", Tier = 2,   // 0.9.222: tier II (was III)
+                Scene = "Abyss_19",
                 Routes = { R("bot1", "left1") },
                 Flags = new[] { "killedInfectedKnight" }, BossObjects = new[] { "Infected Knight" } },
             new GuardianInfo { Id = "Nosk", Name = "Nosk", Tier = 3, Scene = "Deepnest_32",

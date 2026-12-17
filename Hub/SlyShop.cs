@@ -13,11 +13,12 @@ namespace DeityRun.Hub
     /// Hub stage 3a: Sly keeps his shop in Dirtmouth from the start of a run (he never needs
     /// rescuing), and his stock changes with every return from the well.
     ///
-    /// Each visit (before loop 1, between loops) shows up to three items: the first three still
-    /// available from that visit's list, drawn at the start of the run from the charms the coming
-    /// loop could offer (same rarity tiers as the shrines), a mask shard and a vessel fragment.
-    /// Charms you already own drop out, so the next on the list takes their place. Unbought items
-    /// are gone when the visit ends. His base-game stock is removed.
+    /// Each visit (before loop 1, between loops) offers three charms: the first three of that
+    /// visit's list, drawn at the start of the run from the charms the coming loop could offer
+    /// (same rarity tiers as the shrines). Charms already owned elsewhere drop out, so the next on
+    /// the list takes their place; one bought keeps its slot (0.9.221: at most three a visit, and
+    /// no more mask shards or vessel fragments). Unbought charms are gone when the visit ends.
+    /// His base-game stock is removed.
     ///
     /// Prices are placeholders until the economy is calibrated.
     /// </summary>
@@ -60,12 +61,9 @@ namespace DeityRun.Hub
                 var list = CharmPool.All
                     .Where(c => c.Rarity <= max && !NotSold.Contains(c.Item))
                     .OrderBy(_ => rng.Next())
-                    .Take(Candidates - 2)
+                    .Take(Candidates)
                     .Select(c => c.Item)
                     .ToList();
-                // A mask shard and a vessel fragment somewhere in the first six.
-                list.Insert(rng.Next(0, 6), ItemNames.Mask_Shard);
-                list.Insert(rng.Next(0, 6), ItemNames.Vessel_Fragment);
 
                 for (int rank = 0; rank < list.Count; rank++)
                 {
@@ -149,7 +147,11 @@ namespace DeityRun.Hub
         internal static void Register(SlyStockTag tag) { if (!registered.Contains(tag)) registered.Add(tag); }
         internal static void Unregister(SlyStockTag tag) => registered.Remove(tag);
 
-        /// <summary>The ranks on show this visit: the first three of its list not yet bought or owned.</summary>
+        /// <summary>
+        /// The ranks on show this visit: the first three of its list, skipping charms owned from
+        /// elsewhere; one bought here keeps its slot, so a visit sells three at most (0.9.221).
+        /// Mask shards and vessel fragments stocked by an older build aren't shown.
+        /// </summary>
         internal static bool Shows(SlyStockTag tag)
         {
             LocalSettings ls = DeityRunMod.LS;
@@ -157,11 +159,13 @@ namespace DeityRun.Hub
             int visit = Math.Min(ls.LoopsCompleted, Visits - 1);
             if (tag.Visit != visit) return false;
             var showing = registered
-                .Where(t => t.Visit == visit && t.Item != null && !t.Item.IsObtained() && !t.Item.Redundant())
+                .Where(t => t.Visit == visit && t.Item != null && !NotCharm(t.Item.name) && (t.Item.IsObtained() || !t.Item.Redundant()))
                 .OrderBy(t => t.Rank)
                 .Take(PerVisit);
-            return showing.Contains(tag);
+            return showing.Contains(tag) && !tag.Item.IsObtained();
         }
+
+        private static bool NotCharm(string item) => item == ItemNames.Mask_Shard || item == ItemNames.Vessel_Fragment;
     }
 
     /// <summary>Which of Sly's visits an item is stocked for, and its place on that visit's list.</summary>

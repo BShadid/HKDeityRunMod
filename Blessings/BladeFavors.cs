@@ -270,7 +270,7 @@ namespace DeityRun.Blessings
         private static System.Reflection.FieldInfo slashAnimName;
         private static bool loggedClips;
 
-        private static void ScaleSlashAnimations(HeroController hero, float factor)
+        internal static void ScaleSlashAnimations(HeroController hero, float factor)
         {
             try
             {
@@ -298,7 +298,7 @@ namespace DeityRun.Blessings
                 if (!loggedClips)
                 {
                     loggedClips = true;
-                    DeityRunMod.Instance.Log($"Blade: swing animations kept in step with the speed: {string.Join(", ", clips.Select(c => $"{c.name} {baseFps[c]:0.#} fps"))}");
+                    DeityRunMod.Instance.Log($"Nail: swing animations kept in step with the speed (Blade or Copper Nail): {string.Join(", ", clips.Select(c => $"{c.name} {baseFps[c]:0.#} fps"))}");
                 }
             }
             catch (System.Exception e)

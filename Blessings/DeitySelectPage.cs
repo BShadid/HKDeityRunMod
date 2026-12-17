@@ -523,7 +523,7 @@ namespace DeityRun.Blessings
                 // In a few words (0.9.52): how to use them is told once they're earned.
                 // Left is the medium course (practice allowed), right the hard one (death is real).
                 Place(leftFavor, favorY, $"<color=#a8a8b0>Medium challenge reward</color>\n{Named(d.LeftName, d.LeftShort ?? d.LeftFavor)}", -DetailsW / 4f);
-                Place(rightFavor, favorY, $"<color=#a8a8b0>Hard challenge reward</color>\n{Named(d.RightName, d.RightShort ?? d.RightFavor)}", DetailsW / 4f);
+                Place(rightFavor, favorY, $"<color=#a8a8b0>Hard challenge reward</color>\n{Named(d.RightExtraName != null ? $"{d.RightName} + {d.RightExtraName}" : d.RightName, d.RightShort ?? d.RightFavor)}", DetailsW / 4f);
             }
         }
 

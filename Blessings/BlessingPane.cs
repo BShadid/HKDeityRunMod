@@ -83,6 +83,8 @@ namespace DeityRun.Blessings
             if (!merged && costs.Length > 0) rows.Insert(0, ("Charm_Notch", costs, null));
             rows.Add((ch.Left, d.LeftName != null ? $"<b>{d.LeftName}</b>: {d.LeftFavor}" : d.LeftFavor, "Left"));
             rows.Add((ch.Right, d.RightName != null ? $"<b>{d.RightName}</b>: {d.RightFavor}" : d.RightFavor, "Right"));
+            if (d.RightExtraName != null)
+                rows.Add((d.RightExtraIcon ?? ch.Right, $"<b>{d.RightExtraName}</b>: {d.RightExtraFavor}", "Right"));
             return rows;
         }
 
@@ -720,7 +722,7 @@ namespace DeityRun.Blessings
                         perkIcon[i].sprite = s;
                         if (s != null) perkIcon[i].transform.localScale = Vector3.one * IconScale(s);
                     }
-                    if (revealSide != null && perk.Side == revealSide) continue;   // the animation draws this one
+                    if (revealSide != null && i == perks.FindIndex(p => p.Side == revealSide)) continue;   // the animation draws this one
                     perkIcon[i].enabled = earned;
                     perkLock[i].enabled = !earned;
                     perkText[i].Alpha = 1f;
@@ -806,6 +808,7 @@ namespace DeityRun.Blessings
                 var rescued = Hub.NpcRoster.All.Where(n => ls.Rescued.Contains(n.Id)).Select(n => n.Name).ToList();
                 if (rescued.Count > 0) sb.Append($"\nFound and sent home: {string.Join(", ", rescued)}");
                 if (ls.LettersNews != null && ls.TranslatedForLoop == ls.LoopsCompleted + 1) sb.Append($"\nCornifer's news: {ls.LettersNews}");
+                if (ls.MapTier > 0) sb.Append($"\nCornifer's map: level {ls.MapTier} (hold Quick Map in a descent)");
                 if (ls.LoopReports.Count > 0) sb.Append($"\nGrades: {string.Join(", ", ls.LoopReports.Select(r => r.Grade))}");
                 if (ls.LoopActive && ls.RescueByLoop.TryGetValue(done + 1, out RescueSpot lost) && !ls.Rescued.Contains(lost.Id))
                     sb.Append("\nSomeone is lost in this descent");
@@ -828,6 +831,8 @@ namespace DeityRun.Blessings
                 if (feats != null) sb.Append($"\n<color=#f0dc8c>{feats}</color>");
                 string hesitation = Run.Hesitation.Summary();
                 if (hesitation != null) sb.Append($"\n<color=#e8c860>{hesitation}</color>");
+                string copper = Run.CopperNail.Summary();
+                if (copper != null) sb.Append($"\n<color=#e8c860>{copper}</color>");
                 if (ls.LoopActive && Run.Tithes.IsOn(Run.Tithes.Hunt))
                 {
                     float left = Run.TheHunt.Par - Run.TheHunt.Clock;

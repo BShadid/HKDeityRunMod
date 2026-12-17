@@ -147,6 +147,7 @@ namespace DeityRun.Hub
             yield return null;
             if (GameManager.instance.sceneName != scene) yield break;
             if (Object.FindObjectsOfType<ExchangePoint>().Any(p => p.Kind == CharmExchange.Kind.Divine)) yield break;
+            if (Object.FindObjectsOfType<TalkWatcher>().Any(w => w.Name == "Divine")) yield break;
 
             UnityEngine.SceneManagement.Scene room = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             GameObject divine = room.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true))
@@ -167,6 +168,18 @@ namespace DeityRun.Hub
             float? floor = FigureBuilder.FloorBelow(new Vector2(x, dv.y + 2f), 10f);
             Vector3 at = new Vector3(x, floor ?? dv.y, 0f);
 
+            // 0.9.221: talking to Divine is the exchange: a word from her, then the trade (no charm
+            // hanging in front of her). Without her own talk machine, the marked spot as before.
+            if (divine.GetComponents<PlayMakerFSM>().Any(f => f.FsmName == "npc_control"))
+            {
+                int fee = CharmExchange.Fee(CharmExchange.Kind.Divine);
+                Talk.Make(divine, "Divine", () =>
+                    "Ohh, such pretty charms on you, little one... and they smell so <i>delicious</i>.<br>" +
+                    $"Give me one, and I'll give you one of mine. And {fee} Geo, for my trouble. Mmm...",
+                    () => ExchangeMenu.Open(CharmExchange.Kind.Divine), once: false, replace: true);
+                DeityRunMod.Instance.Log($"Exchange: Divine ({divine.name}) at ({dv.x:0.0}, {dv.y:0.0}) trades when talked to");
+                yield break;
+            }
             FloatingCharm("DeityRun Divine Exchange", at + Vector3.up * 1.4f, 0.9f);
             var point = new GameObject("DeityRun Divine Exchange point");
             point.transform.position = at + Vector3.up * 0.5f;

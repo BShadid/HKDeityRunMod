@@ -10,6 +10,7 @@ namespace DeityRun.Logic
         public string Gate;
         public string Direction;   // Left, Right, Top, Bot, Door
         public string Sides;       // Both, OneWayIn, OneWayOut
+        public string VanillaTarget;   // 0.9.213: where it leads in the base game, "Scene[gate]" (null if unknown): Cornifer's map places the gate on the room's picture by it
         public LogicExpr Logic;
     }
 

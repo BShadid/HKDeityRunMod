@@ -1,0 +1,155 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using DeityRun.Challenges;
+using DeityRun.Generation;
+using UnityEngine;
+
+namespace DeityRun.Hub
+{
+    /// <summary>
+    /// The challenges' call (0.9.203). Once the Knight has every ability a challenge course needs,
+    /// the next time they're in Dirtmouth and free to move (landed home from the well with the
+    /// loop report closed, out of Sly's shop, up off the bench after loading, off the stag), they
+    /// stop where they stand, turn toward that course's side of town (left: the medium course,
+    /// right: the hard one) and look up at the sky while a sound plays. Once a side, a run; both at
+    /// once if both opened together, left first. Never during a descent, and not for a course
+    /// whose favor is already earned.
+    ///
+    /// "Free to move" is the Knight on the ground, taking input, not resting, not in a
+    /// transition, with nothing else holding them, for <see cref="GlobalSettings.ChallengeCallSettle"/>
+    /// seconds in a row: long enough for the loop report or any other hold on the Knight to have
+    /// taken them first.
+    /// </summary>
+    internal sealed class ChallengeCall : MonoBehaviour
+    {
+        private float settled;
+        private bool calling;
+
+        /// <summary>Dev (0.9.209): the next time the Knight is free in Dirtmouth, call every course whose abilities are in hand, earned favor or not.</summary>
+        internal static bool Replay;
+
+        public static void Hook()
+        {
+            var go = new GameObject("DeityRun Challenge Call");
+            DontDestroyOnLoad(go);
+            go.AddComponent<ChallengeCall>();
+        }
+
+        /// <summary>The sides whose courses just opened: every ability in hand, not yet called, favor not yet earned.</summary>
+        private static List<ChallengeCourse> Due()
+        {
+            LocalSettings ls = DeityRunMod.LS;
+            var due = new List<ChallengeCourse>();
+            if (ls == null || !ls.IsDeityRun || ls.LoopActive) return due;
+            Dictionary<string, int> have;
+            try { have = Abilities.Current(); } catch { return due; }
+            foreach (ChallengeCourse c in ChallengeCourses.All)
+            {
+                if (!Replay && ls.ChallengesCalled.Contains(c.Side)) continue;
+                if (!Replay && ((c.Side == "Left" && ls.LeftFavor) || (c.Side == "Right" && ls.RightFavor))) continue;
+                if (c.Needs.All(n => have.TryGetValue(n, out int v) && v > 0)) due.Add(c);
+            }
+            return due.OrderBy(c => c.Side == "Left" ? 0 : 1).ToList();
+        }
+
+        private void Update()
+        {
+            if (calling) return;
+            GameManager gm = GameManager.instance;
+            HeroController hero = HeroController.instance;
+            bool free = gm != null && hero != null && gm.sceneName == LoopChain.HubScene && !gm.isPaused
+                && hero.acceptingInput && !hero.controlReqlinquished && hero.cState.onGround && !hero.cState.transitioning
+                && PlayerData.instance != null && !PlayerData.instance.atBench
+                && !Run.LoopReportScreen.Showing && !Run.FinaleCard.Showing;
+            if (!free) { settled = 0f; return; }
+            settled += Time.deltaTime;
+            if (settled < Mathf.Max(0.2f, DeityRunMod.GS.ChallengeCallSettle)) return;
+            settled = 0f;
+            List<ChallengeCourse> due = Due();
+            if (Replay)
+            {
+                Replay = false;
+                DeityRunMod.Instance.Log($"Challenge call (dev replay): {(due.Count == 0 ? "no course has its abilities in hand" : string.Join(", ", due.Select(c => c.Side)))}");
+            }
+            if (due.Count > 0) StartCoroutine(Call(hero, due));
+        }
+
+        private IEnumerator Call(HeroController hero, List<ChallengeCourse> courses)
+        {
+            calling = true;
+            LocalSettings ls = DeityRunMod.LS;
+            foreach (ChallengeCourse c in courses) ls.ChallengesCalled.Add(c.Side);   // marked first: a quit mid-call doesn't call again
+            tk2dSpriteAnimator anim = hero.GetComponent<tk2dSpriteAnimator>();
+            try
+            {
+                hero.RelinquishControl();
+                hero.StopAnimationControl();
+                Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+                if (rb != null) rb.velocity = Vector2.zero;
+            }
+            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Challenge call: couldn't stop the Knight ({e.Message})"); }
+
+            foreach (ChallengeCourse c in courses)
+            {
+                if (hero == null) break;
+                if (c.Side == "Left") hero.FaceLeft(); else hero.FaceRight();
+                if (anim != null && anim.GetClipByName("Idle") != null) anim.Play("Idle");
+                yield return new WaitForSeconds(0.25f);
+                string look = LookClip(anim);
+                if (look != null) anim.Play(look);
+                AudioClip sound = Sound();
+                if (sound != null) Sfx.Play(sound, Mathf.Clamp01(DeityRunMod.GS.ChallengeCallVolume));
+                DeityRunMod.Instance.Log($"Challenge call: the {c.Side.ToLower()} course is open (needs {string.Join(", ", c.Needs)}); the Knight looks up {c.Side.ToLower()}" +
+                    $" (clip {look ?? "none found"}; sound {(sound != null ? sound.name : $"none (\"{DeityRunMod.GS.ChallengeCallSound}\" not loaded)")})");
+                yield return new WaitForSeconds(Mathf.Max(0.5f, DeityRunMod.GS.ChallengeCallHold));
+                if (anim != null && look != null && anim.GetClipByName(look + "End") != null)
+                {
+                    anim.Play(look + "End");
+                    yield return new WaitForSeconds(0.25f);
+                }
+            }
+
+            if (hero != null)
+            {
+                try
+                {
+                    hero.StartAnimationControl();
+                    hero.RegainControl();
+                }
+                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Challenge call: couldn't hand control back ({e.Message})"); }
+            }
+            calling = false;
+        }
+
+        private static bool loggedClips;
+
+        /// <summary>The Knight's look-up clip ("LookUp"), or the nearest by name; the candidates are logged once.</summary>
+        private static string LookClip(tk2dSpriteAnimator anim)
+        {
+            if (anim == null || anim.Library == null) return null;
+            var names = anim.Library.clips.Where(c => c != null && c.name != null).Select(c => c.name).ToList();
+            if (!loggedClips)
+            {
+                loggedClips = true;
+                DeityRunMod.Instance.Log("Challenge call: the Knight's look clips: " + string.Join(", ", names.Where(n => n.IndexOf("look", System.StringComparison.OrdinalIgnoreCase) >= 0)));
+            }
+            return names.FirstOrDefault(n => n == "LookUp")
+                ?? names.FirstOrDefault(n => n.Replace(" ", "").Equals("LookUp", System.StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static AudioClip sound;
+        private static string soundFor;
+
+        /// <summary>The call's sound, by name (<see cref="GlobalSettings.ChallengeCallSound"/>), from whatever is loaded.</summary>
+        private static AudioClip Sound()
+        {
+            string want = DeityRunMod.GS.ChallengeCallSound ?? "";
+            if (want.Length == 0) return null;
+            if (sound != null && soundFor == want) return sound;
+            soundFor = want;
+            sound = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == want);
+            return sound;
+        }
+    }
+}

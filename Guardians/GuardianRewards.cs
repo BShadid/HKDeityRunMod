@@ -151,6 +151,7 @@ namespace DeityRun.Guardians
             float centerX = hero.x;
             string how = "beside the Knight";
             Bounds? arena = null;
+            float spanMin = hero.x - 15f, spanMax = hero.x + 15f, top = hero.y + 10f;
             foreach (CameraLockArea area in Object.FindObjectsOfType<CameraLockArea>())
             {
                 Collider2D c = area.GetComponent<Collider2D>();
@@ -163,6 +164,7 @@ namespace DeityRun.Guardians
             {
                 centerX = arena.Value.center.x;
                 how = $"the camera's lock area ({arena.Value.min.x:0.0} to {arena.Value.max.x:0.0})";
+                spanMin = arena.Value.min.x; spanMax = arena.Value.max.x; top = arena.Value.max.y;
             }
             else
             {
@@ -173,6 +175,7 @@ namespace DeityRun.Guardians
                 {
                     centerX = (right.point.x + left.point.x) / 2f;
                     how = $"the floor between the walls ({left.point.x:0.0} to {right.point.x:0.0})";
+                    spanMin = left.point.x; spanMax = right.point.x;
                 }
             }
 
@@ -185,11 +188,55 @@ namespace DeityRun.Guardians
             float heroFloorY = heroFloor.collider != null ? heroFloor.point.y : hero.y - above;
             if (floor.collider == null || Mathf.Abs(floor.point.y - heroFloorY) > 4f)
             {
-                DeityRunMod.Instance.Log($"Guardian reward: no floor at the middle of the arena (x {centerX:0.0}, from {how}); placed beside the Knight");
+                // 0.9.218: an arena of platforms (Flukemarm's): the lowest floor wide enough to lay the
+                // offer's choices out on, rather than the narrow perch the Knight stands on.
+                Vector3? wide = LowestWideFloor(spanMin, spanMax, top, above, hero.z, out string where);
+                if (wide.HasValue)
+                {
+                    DeityRunMod.Instance.Log($"Guardian reward: no floor at the middle of the arena (x {centerX:0.0}, from {how}); placed on {where}");
+                    return wide.Value;
+                }
+                DeityRunMod.Instance.Log($"Guardian reward: no floor at the middle of the arena (x {centerX:0.0}, from {how}), nor a wide one below; placed beside the Knight");
                 return hero;
             }
             DeityRunMod.Instance.Log($"Guardian reward: placed at the middle of the arena, x {centerX:0.0} (from {how}); the Knight was at x {hero.x:0.0}");
             return new Vector3(centerX, floor.point.y + above, hero.z);
+        }
+
+        private const float WideEnough = 6f;   // three choices 1.6 apart, with room either side
+
+        /// <summary>
+        /// The lowest stretch of level floor across the arena at least WideEnough long: straight down
+        /// from its top every half unit, runs of hits at the same height. Its middle, at the Knight's
+        /// height above the floor.
+        /// </summary>
+        private static Vector3? LowestWideFloor(float minX, float maxX, float top, float above, float z, out string where)
+        {
+            where = null;
+            const float step = 0.5f;
+            var hits = new List<(float x, float y)>();
+            for (float x = minX + 0.5f; x <= maxX - 0.5f; x += step)
+            {
+                Vector2 from = new Vector2(x, top - 0.5f);
+                if (Physics2D.OverlapPoint(from, Terrain) != null) { hits.Add((x, float.NaN)); continue; }
+                RaycastHit2D h = Physics2D.Raycast(from, Vector2.down, 80f, Terrain);
+                hits.Add((x, h.collider != null ? h.point.y : float.NaN));
+            }
+            (float x0, float x1, float y)? best = null;
+            int i = 0;
+            while (i < hits.Count)
+            {
+                if (float.IsNaN(hits[i].y)) { i++; continue; }
+                int j = i;
+                while (j + 1 < hits.Count && !float.IsNaN(hits[j + 1].y) && Mathf.Abs(hits[j + 1].y - hits[i].y) < 0.3f) j++;
+                float x0 = hits[i].x, x1 = hits[j].x;
+                if (x1 - x0 >= WideEnough && (best == null || hits[i].y < best.Value.y)) best = (x0, x1, hits[i].y);
+                i = j + 1;
+            }
+            if (best == null) return null;
+            float mid = (best.Value.x0 + best.Value.x1) / 2f;
+            where = $"the lowest wide floor, {best.Value.x0:0.0} to {best.Value.x1:0.0} at height {best.Value.y:0.0}";
+            return new Vector3(mid, best.Value.y + above, z);
         }
 
         internal static void Place(AbstractPlacement p, IEnumerable<AbstractItem> items, Vector3 at, Cost cost = null)

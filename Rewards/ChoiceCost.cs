@@ -17,8 +17,16 @@ namespace DeityRun.Rewards
 
         public override bool CanPay() => true;
         public override void OnPay() { }
+        private static float lastAsked;
+
         public override string GetCostText()
         {
+            // 0.9.220: the prompt logged as it's asked for (once a second at most), to see how far a pickup got.
+            if (UnityEngine.Time.unscaledTime - lastAsked > 1f)
+            {
+                lastAsked = UnityEngine.Time.unscaledTime;
+                DeityRun.DeityRunMod.Instance.Log($"Choice: the Yes/No prompt asked for{(cacheId != null ? $" ({cacheId})" : "")} in {GameManager.instance?.sceneName}");
+            }
             if (text != null) return text;
             int left = cacheId == null ? 1 : Caches.PicksLeft(cacheId);
             // The Excess takes two: the first pick leaves the others where they are.

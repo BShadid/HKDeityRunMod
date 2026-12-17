@@ -42,6 +42,7 @@ namespace DeityRun.Rewards
 
             ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
             NoCityCrest();
+            WellShrine.Apply();
             DeityRunMod.Instance.Log($"Replaced {placements.Count} base-game charms, mask shards, vessel fragments, notches and Pale Ore with {GeoPerPickup} Geo each");
         }
 

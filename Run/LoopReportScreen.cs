@@ -18,6 +18,9 @@ namespace DeityRun.Run
 
         public static void Show(LoopReport r) => GameManager.instance.StartCoroutine(Run(r));
 
+        /// <summary>A loop report is on screen (0.9.203: the challenges' call waits for it).</summary>
+        public static bool Showing => current != null;
+
         private static IEnumerator Run(LoopReport r)
         {
             // Wait for the Knight to land in Dirtmouth.

@@ -27,6 +27,13 @@ namespace DeityRun.Rewards
         public static void Hook()
         {
             AbstractItem.AfterGiveGlobal += OnAfterGive;
+            // 0.9.220: the take logged before it's given, so a stop between the two shows (0.9.219's freeze logged neither).
+            AbstractItem.BeforeGiveGlobal += args =>
+            {
+                string name = args.Placement?.Name;
+                if (name != null && name.StartsWith(Prefix))
+                    DeityRunMod.Instance.Log($"Taking {args.Item?.name} from {CacheOf(name)} in {GameManager.instance?.sceneName}");
+            };
             var go = new GameObject("DeityRun Offer Icons");
             Object.DontDestroyOnLoad(go);
             go.AddComponent<OfferIcons>();
@@ -206,7 +213,8 @@ namespace DeityRun.Rewards
             foreach (AbstractPlacement p in placements)
             {
                 string cache = Caches.CacheOf(p.Name);
-                if (cache == null || !(cache.EndsWith("S") || cache.EndsWith("G"))) continue;   // charm offerings only
+                // Charm offerings only: shrines, guardians' offers, and (0.9.221) wanderers' finds, Quirrel's and the rest.
+                if (cache == null || !(cache.EndsWith("S") || cache.EndsWith("G") || cache.StartsWith("W"))) continue;
                 if (!(p is IPrimaryLocationPlacement lp) || lp.Location?.sceneName != scene) continue;
                 foreach (AbstractItem item in p.Items)
                 {

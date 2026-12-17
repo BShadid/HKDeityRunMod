@@ -23,6 +23,8 @@ namespace DeityRun.Blessings
         public string LeftShort, RightShort;   // the favors in a few words, for the blessing menu (0.9.52)
         public string LeftName, RightName;     // the favors' names, shown in bold before them (0.9.53)
         public string RightHow;
+        // 0.9.222: a second perk from the hard course, a row of its own (the Sage's Storm Cloak).
+        public string RightExtraName, RightExtraFavor, RightExtraIcon;
         public string SpriteCharm;   // ItemChanger item whose icon stands in for the deity
         public string Strength;      // category made cheaper, if any
         public string Weakness;      // category made dearer, if any
@@ -39,7 +41,7 @@ namespace DeityRun.Blessings
         {
             new Deity { Id = "Blade", LeftName = "Restless", LeftShort = "Parries quicken your nail; the bonus resets when you heal", RightName = "Deep Cut", RightShort = "Each cut makes a foe take more from the next", Name = "The Blade", Flavor = "The nail is enough", Plus = "Nail charms cost 1 less", Minus = "Spell and soul charms cost 1 more", Strength = "Blade", Weakness = "Sage", SpriteCharm = "Fury_of_the_Fallen", LeftFavor = "Each parry adds +3% attack speed, up to +30%; the bonus resets when you Focus or rest", RightFavor = "Nail hits wound bleeding foes, up to +60% nail damage on one; deep wounds close fast, so keep hitting", FavorIsFloor = false,
                 Prompt = "Nail charms cost 1 less. Spell and soul charms cost 1 more." },
-            new Deity { Id = "Sage", LeftName = "Learned", LeftShort = "Spell and soul charms that cost 1 become free", RightName = "Stormblade", RightShort = "Nail arts call down lightning, for soul", Name = "The Sage", Flavor = "Power drawn from soul", Plus = "Spell and soul charms cost 1 less", Minus = "Nail charms cost 1 more", Strength = "Sage", Weakness = "Blade", SpriteCharm = "Shaman_Stone", LeftFavor = "Spell and soul charms that cost 1 notch become free", RightFavor = "With 33 soul, a nail art also calls down lightning on nearby foes, spending the soul",
+            new Deity { Id = "Sage", LeftName = "Quickened", LeftShort = "Spells cast 30% faster", RightName = "Stormblade", RightShort = "Harness the power of lightning", Name = "The Sage", Flavor = "Power drawn from soul", Plus = "Spell and soul charms cost 1 less", Minus = "Nail charms cost 1 more", Strength = "Sage", Weakness = "Blade", SpriteCharm = "Shaman_Stone", LeftFavor = "Spells cast 30% faster: more spells, more damage", FavorIsFloor = false, RightFavor = "Nail arts call lightning for 33 soul", RightExtraName = "Storm Cloak", RightExtraFavor = "Dream Nail + Down: a cloak of lightning turns back the next 3 blows, for 99 soul", RightExtraIcon = "Mothwing_Cloak",
                 Prompt = "Spell and soul charms cost 1 less. Nail charms cost 1 more." },
             new Deity { Id = "Shell", LeftName = "Lifeseed Grenade", LeftShort = "Pull a lifeseed from a lifeblood mask and throw it", RightName = "Bulwark", RightShort = "Brace behind a shield that stuns what strikes it", Name = "The Shell", Flavor = "Endure, and endure", Plus = "Defense charms cost 1 less", Minus = "Nail charms cost 1 more; nail upgrades cost 50% more", Strength = "Shell", Weakness = "Blade", SpriteCharm = "Baldur_Shell", LeftFavor = "Press Dream Nail to pull a lifeseed from a lifeblood mask and again to throw it; attack to put it back", FavorIsFloor = false,
                 RightFavor = "Hold Dream Nail + Down to brace behind a shield; a blow on it stuns the foes in front",

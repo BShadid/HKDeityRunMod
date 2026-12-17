@@ -42,7 +42,8 @@ namespace DeityRun.Logic
                     Gate = (string)t["gateName"],
                     Direction = (string)d["Direction"],
                     Sides = (string)d["Sides"],
-                    Logic = LogicExpr.Parse((string)t["logic"] ?? "FALSE"),
+                    VanillaTarget = (string)d["VanillaTarget"],
+                    Logic = LogicExpr.Parse(Stricter((string)t["sceneName"], name, (string)t["logic"])),
                 });
             }
 
@@ -81,6 +82,33 @@ namespace DeityRun.Logic
         /// allows that are too precise to ask of a regular player. Fungus1_11's journal (0.9.194):
         /// reachable with the left claw alone only by a very tight jump, so it needs the right claw.
         /// </summary>
+        /// <summary>
+        /// 0.9.218: whole rooms Deity Run asks more of, added with "+" to every exit's logic in them.
+        /// Fungus1_15, outside Sheo's hut: its way across needs a dash (Mothwing Cloak or Crystal Heart),
+        /// whatever the randomizer's logic allows.
+        /// </summary>
+        public static readonly Dictionary<string, string> StricterRooms = new Dictionary<string, string>
+        {
+            { "Fungus1_15", "LEFTDASH | RIGHTDASH | LEFTSUPERDASH | RIGHTSUPERDASH" },
+        };
+
+        /// <summary>
+        /// 0.9.222: single exits Deity Run asks more of. Waterways_06[right1] needs Crystal Heart, or
+        /// Monarch Wings with Isma's Tear.
+        /// </summary>
+        public static readonly Dictionary<string, string> StricterGates = new Dictionary<string, string>
+        {
+            { "Waterways_06[right1]", "LEFTSUPERDASH | RIGHTSUPERDASH | (WINGS + ACID)" },
+        };
+
+        private static string Stricter(string scene, string gate, string logic)
+        {
+            if (logic == null) return "FALSE";
+            if (scene != null && StricterRooms.TryGetValue(scene, out string more)) logic = $"({logic}) + ({more})";
+            if (gate != null && StricterGates.TryGetValue(gate, out string gateMore)) logic = $"({logic}) + ({gateMore})";
+            return logic;
+        }
+
         public static readonly Dictionary<string, string> StricterPickups = new Dictionary<string, string>
         {
             { "Wanderer's_Journal-Greenpath_Lower", "RIGHTCLAW" },

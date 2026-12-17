@@ -19,6 +19,10 @@ namespace DeityRun.Hub
     /// One letter is read per loop: extra letters wait for the next visit between loops. To make the
     /// news true, the next loop is generated when she reads it and kept for when you drop down the well
     /// (DeityRunMod.PeekNextLoop).
+    ///
+    /// 0.9.213: the news leads with the guardian at the bottom and a hint at how it fights, so charms
+    /// can be set for it before the drop, and the letter carries Cornifer's map of that descent
+    /// (CorniferMap: hold Quick Map in it). The lost figure's whereabouts follow.
     /// </summary>
     internal static class Letters
     {
@@ -77,19 +81,13 @@ namespace DeityRun.Hub
             ls.LettersThisLoop.Clear();
         }
 
-        /// <summary>New run: every one of Cornifer's spots sells a letter instead of a map.</summary>
+        /// <summary>
+        /// New run. 0.9.217: Cornifer is no longer at the base game's spots: he's met every other descent
+        /// on the way down (CorniferVisit), and his own spots' Cornifers are away.
+        /// </summary>
         public static void Apply()
         {
-            var placements = new List<AbstractPlacement>();
-            foreach (var kv in Finder.GetFullLocationList().Where(kv => kv.Value is CorniferLocation))
-            {
-                AbstractPlacement p = kv.Value.Wrap();
-                p.Add(LetterItem.Make());
-                if (p is ISingleCostPlacement priced) priced.Cost = Cost.NewGeoCost(Price);
-                placements.Add(p);
-            }
-            ItemChangerMod.AddPlacements(placements, PlacementConflictResolution.Replace);
-            DeityRunMod.Instance.Log($"Cornifer sells letters ({Price} Geo) at {placements.Count} spots");
+            DeityRunMod.Instance.Log($"Cornifer is met every {DeityRunMod.GS.CorniferEvery} descents from the first; letters cost {string.Join(", ", DeityRunMod.GS.LetterPrices.Select(p => p.ToString()).ToArray())} Geo in turn");
         }
 
         public static void OnRoomEntered(string scene)
@@ -177,16 +175,36 @@ namespace DeityRun.Hub
             LocalSettings ls = DeityRunMod.LS;
             int loop = ls.LoopsCompleted + 1;
             string text;
+            // 0.9.217: each letter read raises Cornifer's map a level, before the next descent is laid
+            // out (level 5 adds a secret way to it).
+            ls.MapTier++;
             try { text = News(loop); }
             catch (System.Exception e)
             {
+                ls.MapTier--;
                 DeityRunMod.Instance.LogError($"Letters: couldn't work out the news: {e}");
                 return;
             }
+            DeityRunMod.Instance.Log($"Letters: Cornifer's map is now level {ls.MapTier}");
             ls.UnreadLetters--;
             ls.TranslatedForLoop = loop;
 
             Talk.Say(text, TextType.LeftLore, iselda.transform.position);
+            Quill();
+        }
+
+        /// <summary>
+        /// The quill's scratch as Iselda reads and redraws (0.9.221): the game's own map-update sound
+        /// (ui_map_update), as when a map is drawn on a bench.
+        /// </summary>
+        private static AudioClip quill;
+        private static void Quill()
+        {
+            if (quill == null)
+                quill = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == "ui_map_update");
+            if (quill == null) { DeityRunMod.Instance.LogWarn("Letters: no ui_map_update sound loaded for Iselda's quill"); return; }
+            Sfx.Play(quill);
+            DeityRunMod.Instance.Log("Letters: Iselda's quill scratches (ui_map_update)");
         }
 
         private static readonly string[] Ordinals =
@@ -199,25 +217,80 @@ namespace DeityRun.Hub
                                    "He writes to me in a little language of our own, you know. Nobody else can read a word of it.";
             LoopLayout layout = DeityRunMod.Instance.PeekNextLoop();
             LocalSettings ls = DeityRunMod.LS;
+
+            // 0.9.213: first, what waits at the bottom; the guardian is fixed for the loop, so it stays
+            // true even if the loop is laid out again (an ability bought in between).
+            string guardian = Guardian(layout);
+            string mapLine = MapLine(ls.MapTier);
+
+            string lost;
             if (layout == null || !ls.RescueByLoop.TryGetValue(loop, out RescueSpot spot) || DirtmouthFigures.IsRescued(spot.Id))
             {
-                ls.LettersNews = $"Descent {loop}: nobody lost";
-                DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: nobody is lost");
-                ls.LastLetterNews = "Mostly he goes on about the tunnels. Oh, and he says it's quiet down there this time.<br>" +
-                                    "Nobody wandering about that he could see.";
-                return opening + "<page>" + ls.LastLetterNews;
+                ls.LettersNews = $"Descent {loop}: {GuardianName(layout)}; nobody lost";
+                DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {GuardianName(layout)}; nobody is lost");
+                lost = "Nobody wandering about down there that he could see, he says.";
             }
-
-            string who = NpcRoster.Get(spot.Id)?.Name ?? spot.Id;
-            int room = layout.MainPath.FindIndex(l => l.Entry.StartsWith(spot.Scene + "[")) + 1;
-            string area = Logic.RandoDataLoader.Load().MapAreaOfScene.TryGetValue(spot.Scene, out string a) ? a : null;
-            string where = room > 0 && room <= Ordinals.Length ? $"the {Ordinals[room - 1]} room past the well" : "somewhere along the way";
-            ls.LettersNews = $"Descent {loop}: {who}, {(area != null ? area + ", " : "")}room {room}";
-            DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {who} in {spot.Scene} (room {room}, {area})");
-            ls.LastLetterNews = $"He says he spotted {who} wandering {(area != null ? "in " + area : "below")}, looking very lost.<br>" +
-                                $"On your next trip down, that'll be {where}.";
-            return opening + "<page>" + ls.LastLetterNews + "<page>Do bring them home, won't you? And if you see him, tell him I've his favourite ink in.";
+            else
+            {
+                string who = NpcRoster.Get(spot.Id)?.Name ?? spot.Id;
+                int room = layout.MainPath.FindIndex(l => l.Entry.StartsWith(spot.Scene + "[")) + 1;
+                string area = Logic.RandoDataLoader.Load().MapAreaOfScene.TryGetValue(spot.Scene, out string a) ? a : null;
+                string where = room > 0 && room <= Ordinals.Length ? $"the {Ordinals[room - 1]} room past the well" : "somewhere along the way";
+                ls.LettersNews = $"Descent {loop}: {GuardianName(layout)}; {who}, {(area != null ? area + ", " : "")}room {room}";
+                DeityRunMod.Instance.Log($"Letters: Iselda read the news for loop {loop}: {GuardianName(layout)}; {who} in {spot.Scene} (room {room}, {area})");
+                lost = $"He spotted {who} wandering {(area != null ? "in " + area : "below")}, looking very lost. That'll be {where}. Do bring them home, won't you?";
+            }
+            ls.LastLetterNews = guardian + "<page>" + lost + "<br>" + mapLine;
+            return opening + "<page>" + guardian + "<page>" + lost + "<page>" + mapLine + "<br>If you see him, tell him I've his favourite ink in.";
         }
+
+        /// <summary>What this letter adds to Cornifer's map (0.9.217: the map's level is the letters read).</summary>
+        private static string MapLine(int tier)
+        {
+            switch (tier)
+            {
+                case 1: return "And he's drawn you the way down! Hold your map up on the way and you'll see it.<br>He says he'll keep it up to date for every trip down.";
+                case 2: return "He's marked the benches on your map now, so you'll know where to rest.";
+                case 3: return "And look: he's marked where the lost ones are wandering.";
+                case 4: return "He's put the lifeblood cocoons on it too. Lovely blue things, he says.";
+                case 5: return "Oh! He's found a secret way in, and it's on your map. Every trip down will have one more.";
+                default: return "He's tidied up your map again. He does fuss so.";
+            }
+        }
+
+        private static string GuardianName(LoopLayout layout) => GuardianPool.Get(layout?.GuardianId)?.Name ?? "no guardian known";
+
+        /// <summary>Cornifer's word on the guardian at the bottom: who, and a hint at how it fights.</summary>
+        private static string Guardian(LoopLayout layout)
+        {
+            GuardianInfo g = GuardianPool.Get(layout?.GuardianId);
+            if (layout == null || g == null) return "He couldn't see the bottom of it this time. Whatever's waiting, you'll meet it unannounced, I'm afraid.";
+            if (layout.Dream) return $"He says the way ends in a dream, of all things: {g.Name}, as something remembers it. He wouldn't go near.";
+            string hint = Hints.TryGetValue(g.Id, out string h) ? h : "He wouldn't say more than that. He'd not gone close.";
+            return $"At the very bottom, he says, waits {g.Name}.<br>{hint}";
+        }
+
+        private static readonly Dictionary<string, string> Hints = new Dictionary<string, string>
+        {
+            { "False_Knight", "All noise and armour, swinging a great mace. Get behind it when it swings." },
+            { "Hornet_1", "Quick, with a needle on a thread. Mind the needle when it comes back to her." },
+            { "Gruz_Mother", "Asleep and full to bursting. Mind what comes out of her when she falls." },
+            { "Brooding_Mawlek", "A hulking thing that spits acid high, to rain down. Keep moving." },
+            { "Massive_Moss_Charger", "It burrows and bursts out at you. Jump when the ground shakes." },
+            { "Mantis_Lords", "Three proud mantises: one at first, then two at once. Quick feet, he says, and patience." },
+            { "Dung_Defender", "A jolly fellow who throws balls of... well. They bounce, and so does he, under the ground." },
+            { "Crystal_Guardian", "A miner gone half to crystal, firing beams from where his eye was. Keep out of the line." },
+            { "Flukemarm", "A great mother of flukes, hanging there, spewing her young. Thin them, or strike her fast." },
+            { "Soul_Master", "A sorcerer who vanishes and hurls orbs of soul. When he dives, get out from under him." },
+            { "Broken_Vessel", "A husk full of the infection, leaping and spitting orange. Keep to the sides when it bursts." },
+            { "Nosk", "From far off it looks like a friend. It isn't. It leaps, and spits from the ceiling." },
+            { "Hive_Knight", "The Hive's guardian, all lunges and needles, with the bees to help. Be ready when they come." },
+            { "Watcher_Knights", "Six of them, rolling and leaping, though never more than two awake at once." },
+            { "Traitor_Lord", "A mantis who turned on his own, fast and furious. His scythes cut low across the floor." },
+            { "Hornet_2", "Her again, stronger, and she fills the room with spikes. Mind your footing." },
+            { "Enraged_Guardian", "The crystal miner, awake and furious. His beams sweep the whole room now." },
+            { "Collector", "A small, hungry thing that keeps others in jars, and throws them. It's very quick." },
+        };
     }
 
     /// <summary>One of Cornifer's letters. Saved by ItemChanger, so public fields and a parameterless constructor.</summary>
@@ -233,7 +306,7 @@ namespace DeityRun.Hub
                 UIDef = new MsgUIDef
                 {
                     name = new BoxedString("Cornifer's Letter"),
-                    shopDesc = new BoxedString("News from below, in a hand only Iselda can read."),
+                    shopDesc = new BoxedString("News from below and a map of the way down, in a hand only Iselda can read."),
                     sprite = sprite,
                 },
             };
@@ -244,6 +317,13 @@ namespace DeityRun.Hub
             LocalSettings ls = DeityRunMod.LS;
             if (ls == null) return;
             ls.UnreadLetters++;
+            // 0.9.222: the base game opens Iselda's shop once a map's bought from Cornifer; a letter
+            // bought in the first descent left its door shut.
+            if (PlayerData.instance != null && !PlayerData.instance.GetBool("openedMapperShop"))
+            {
+                PlayerData.instance.SetBool("openedMapperShop", true);
+                DeityRunMod.Instance.Log("Letters: Iselda's shop opened (openedMapperShop), a letter in hand");
+            }
             if (ls.LoopActive)
             {
                 string where = Letters.PlacementOf(this);

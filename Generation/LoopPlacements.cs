@@ -40,6 +40,7 @@ namespace DeityRun.Generation
         public static bool CanPlaceAt(string location)
         {
             if (HardSpots.ContainsKey(location)) return false;
+            if (location == Rewards.WellShrine.Location) return false;   // the well's own shrine (0.9.202)
             if (Challenges.ChallengeCourses.IsFinishSpot(location)) return false;   // a course's token
             if (!placeable.TryGetValue(location, out bool ok))
             {

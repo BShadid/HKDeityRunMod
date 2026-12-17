@@ -7,13 +7,16 @@ using UnityEngine;
 namespace DeityRun.Blessings
 {
     /// <summary>
-    /// The Sage's right favor (0.9.18, replacing 0.9.14's chain lightning): the nail arts cast
-    /// lightning, for soul. As an art starts, if the Knight has SageArtSoul soul it's spent and
-    /// every enemy in the art's shape, in sight of the Knight, is struck:
-    ///   Cyclone Slash: a circle around the Knight, wider than the spin itself.
-    ///   Great Slash:   a cone in front.
-    ///   Dash Slash:    a narrower, longer cone in front.
-    /// Without the soul the art is just the art.
+    /// The Sage's right favor, Stormblade: harnessing lightning. As a nail art starts, if the Knight
+    /// has SageArtSoul (33) soul it's spent and the art calls lightning on foes in sight:
+    ///   Great Slash:   chain lightning, jumping foe to foe, soul back for each (Chain, 0.9.204).
+    ///   Dash Slash:    one heavy bolt in a narrow cone that holds the foe still (Burst, 0.9.204).
+    ///   Cyclone Slash: a magnet, pulling small foes in, then one discharge (Magnet, 0.9.210,
+    ///                  SageStormCloak.cs).
+    /// Storm Cloak (Dream Nail + Down, 99 soul) turns back the next blows (SageStormCloak.cs).
+    /// Static, built by running back and forth, jolts the next foe the nail hits (a gimmick).
+    /// Without the soul the art is just the art. The lightning is a spell: Shaman Stone adds
+    /// SageArtShamanBoost (a third) to its damage, SageDashShamanBoost (half) to Dash Slash's.
     ///
     /// An art is seen starting when its attack object under the Knight (Attacks/Cyclone Slash,
     /// Great Slash, Dash Slash) turns on.
@@ -25,7 +28,7 @@ namespace DeityRun.Blessings
     /// (Particle_elec), and its zap sound. The lumafly is preloaded from Uumuu's room
     /// (Fungus3_archive_02, "Zap Cloud"). Anything missing falls back to drawn bolts and flashes.
     /// </summary>
-    internal sealed class SageLightningArts : MonoBehaviour
+    internal sealed partial class SageLightningArts : MonoBehaviour
     {
         private enum Art { Cyclone, Great, Dash }
 
@@ -106,6 +109,16 @@ namespace DeityRun.Blessings
             instance = go.AddComponent<SageLightningArts>();
             source = go;
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) => instance.ScoutScene(to);
+            Modding.ModHooks.SlashHitHook += OnSlashHit;   // 0.9.204: static
+            On.HeroController.TakeDamage += OnTakeDamageCloak;   // 0.9.210: Storm Cloak
+            var hud = new GameObject("DeityRun Storm Cloak HUD");
+            DontDestroyOnLoad(hud);
+            hud.AddComponent<StormCloakHud>();
+            On.HealthManager.Die += (orig, self, dir, type, ignoreEvasion) =>
+            {
+                Stunned.Release(self != null ? self.gameObject : null);   // a held foe's machines run again before it dies
+                orig(self, dir, type, ignoreEvasion);
+            };
         }
 
         // ---------------------------------------------------------------- watching the arts
@@ -116,7 +129,9 @@ namespace DeityRun.Blessings
             HeroController h = HeroController.instance;
             if (h == null) return;
             if (h != hero) FindArts(h);
-            if (!Active) { foreach (Art a in arts.Keys.ToList()) wasOn[a] = arts[a] != null && arts[a].activeInHierarchy; return; }
+            if (!Active) { foreach (Art a in arts.Keys.ToList()) wasOn[a] = arts[a] != null && arts[a].activeInHierarchy; charged = false; CloakOff("favor gone"); return; }
+            Static();
+            Cloak();
 
             foreach (var kv in arts)
             {
@@ -173,57 +188,328 @@ namespace DeityRun.Blessings
             Vector3 at = Centre(hero.gameObject);
             bool right = hero.cState.facingRight;
             Sparks(new Vector3(at.x, at.y, hero.transform.position.z - 0.05f));
-            float reach, halfAngle; int damage, bolts;
-            switch (art)
-            {
-                case Art.Cyclone:
-                    reach = DeityRunMod.GS.SageArtCycloneRadius; halfAngle = 180f; damage = DeityRunMod.GS.SageArtCycloneDamage; bolts = 7; break;
-                case Art.Great:
-                    reach = DeityRunMod.GS.SageArtGreatRange; halfAngle = DeityRunMod.GS.SageArtGreatAngle; damage = DeityRunMod.GS.SageArtGreatDamage; bolts = 4; break;
-                default:
-                    reach = DeityRunMod.GS.SageArtDashRange; halfAngle = DeityRunMod.GS.SageArtDashAngle; damage = DeityRunMod.GS.SageArtDashDamage; bolts = 3; break;
-            }
+            // Great Slash chains (0.9.204), Cyclone Slash pulls in and discharges (0.9.210), Dash Slash is one stunning bolt (0.9.204).
+            if (art == Art.Great) { StartCoroutine(Chain(at, right)); return; }
+            if (art == Art.Cyclone) { StartCoroutine(Magnet(at)); return; }   // 0.9.210: pull in, then one discharge
+            Burst(at, right);   // Dash Slash
+        }
 
+        // ---------------------------------------------------------------- 0.9.204: the reworked arts
+
+        /// <summary>Shaman Stone's share on any of the lightning's damage (the lightning is a spell).</summary>
+        private static int Spell(int damage, float? boost = null)
+        {
+            bool shaman = PlayerData.instance != null && PlayerData.instance.GetBool("equippedCharm_19");
+            float share = Mathf.Max(0f, boost ?? DeityRunMod.GS.SageArtShamanBoost);
+            return Mathf.Max(1, shaman ? Mathf.RoundToInt(damage * (1f + share)) : damage);
+        }
+
+        /// <summary>The live foes in this room, with where their middles are.</summary>
+        private static List<HealthManager> Foes()
+        {
             string scene = GameManager.instance != null ? GameManager.instance.sceneName : "";
-            var struck = new List<string>();
-            foreach (HealthManager h in FindObjectsOfType<HealthManager>())
-            {
-                if (h == null || h.isDead || !h.gameObject.activeInHierarchy || !SceneObjects.IsLive(h.gameObject, scene)) continue;
-                Collider2D col = h.GetComponent<Collider2D>();
-                Vector3 c = Centre(h.gameObject);
-                Vector3 near = col != null ? col.bounds.ClosestPoint(at) : c;
-                if (Vector2.Distance(at, near) > reach) continue;
-                if (halfAngle < 180f && !InCone(at, c, right, halfAngle)) continue;
-                if (Physics2D.Linecast(at, c, 1 << 8).collider != null) continue;   // terrain in the way
+            // 0.9.207: a guardian lives in the room's boss scene ("Fungus1_04_boss"), loaded on top of
+            // the room; only the room's own scene was looked in, so Hornet and False Knight were never found.
+            return FindObjectsOfType<HealthManager>().Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy
+                && (SceneObjects.IsLive(h.gameObject, scene) || h.gameObject.scene.name == scene + "_boss")).ToList();
+        }
 
-                Strike(at, c);
-                h.Hit(new HitInstance
+        private static bool InSight(Vector3 a, Vector3 b) => Physics2D.Linecast(a, b, 1 << 8).collider == null;
+
+        /// <summary>
+        /// Where a bolt aims at a foe: the nearest point of its body (0.9.206). Aiming at its
+        /// middle missed a big foe up close: False Knight's middle is high above the Knight, out of
+        /// Dash Slash's narrow cone, so the bolt found "nothing in reach".
+        /// </summary>
+        private static Vector3 Aim(Vector3 from, HealthManager h)
+        {
+            Collider2D col = h.GetComponent<Collider2D>();
+            Vector3 p = col != null ? (Vector3)col.bounds.ClosestPoint(from) : Centre(h.gameObject);
+            return new Vector3(p.x, p.y, from.z);
+        }
+
+        private static float Reach(Vector3 from, HealthManager h)
+        {
+            Collider2D col = h.GetComponent<Collider2D>();
+            return Vector2.Distance(from, col != null ? (Vector3)col.bounds.ClosestPoint(from) : Centre(h.gameObject));
+        }
+
+        private static System.Reflection.FieldInfo evasion;
+        private static bool evasionLogged;
+
+        /// <summary>
+        /// The lightning's hit (0.9.208): through a shield (a Moss Knight's or a Sentry's block,
+        /// IgnoreInvulnerable), and never lost to the moment a foe ignores hits after being hit:
+        /// the art's own cut lands just before the bolt, and every bolt that followed one was
+        /// thrown away (Crystal Guardian 263 -> 263). That moment is cleared first.
+        /// </summary>
+        private static void Zap(HealthManager h, int damage, Vector3 from)
+        {
+            Vector3 c = Centre(h.gameObject);
+            if (evasion == null)
+                evasion = typeof(HealthManager).GetField("evasionByHitRemaining", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            if (evasion != null) { try { evasion.SetValue(h, 0f); } catch { } }
+            else if (!evasionLogged) { evasionLogged = true; DeityRunMod.Instance.LogWarn("Sage: HealthManager has no evasionByHitRemaining; a bolt right after a hit may be ignored"); }
+            h.Hit(new HitInstance
+            {
+                Source = source,
+                AttackType = AttackTypes.Spell,
+                DamageDealt = damage,
+                Multiplier = 1f,
+                MagnitudeMultiplier = 0.5f,
+                Direction = c.x >= from.x ? 0f : 180f,
+                IgnoreInvulnerable = true,
+            });
+        }
+
+        /// <summary>
+        /// Great Slash: chain lightning. The nearest foe in front within reach is struck, then the
+        /// bolt jumps to the nearest foe not yet struck within <see cref="GlobalSettings.SageChainHop"/>
+        /// of the last, in sight of it, up to <see cref="GlobalSettings.SageChainHits"/> foes, each
+        /// once. No stun. Every foe struck gives back <see cref="GlobalSettings.SageChainSoul"/> soul,
+        /// so a long chain can return more than the 33 it cost.
+        /// </summary>
+        private IEnumerator Chain(Vector3 at, bool right)
+        {
+            GlobalSettings gs = DeityRunMod.GS;
+            int damage = Spell(gs.SageChainDamage), max = Mathf.Max(1, gs.SageChainHits);
+            List<HealthManager> foes = Foes();
+            HealthManager first = foes
+                .Where(h => Reach(at, h) <= gs.SageArtGreatRange && InCone(at, Aim(at, h), right, gs.SageArtGreatAngle) && InSight(at, Aim(at, h)))
+                .OrderBy(h => Reach(at, h)).FirstOrDefault();
+            if (first == null)
+            {
+                for (int i = 0; i < 3; i++)
                 {
-                    Source = source,
-                    AttackType = AttackTypes.Spell,
-                    DamageDealt = Mathf.Max(1, damage),
-                    Multiplier = 1f,
-                    MagnitudeMultiplier = 0.5f,
-                    Direction = c.x >= at.x ? 0f : 180f,
-                    IgnoreInvulnerable = false,
-                });
-                struck.Add(h.name);
+                    float angle = (right ? 0f : 180f) + Random.Range(-gs.SageArtGreatAngle, gs.SageArtGreatAngle);
+                    Vector3 dir = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad), 0f);
+                    float len = gs.SageArtGreatRange * Random.Range(0.6f, 1f);
+                    RaycastHit2D wall = Physics2D.Raycast(at, dir, len, 1 << 8);
+                    Strike(at, at + dir * (wall.collider != null ? wall.distance : len), flash: false);
+                }
+                PlayCrackle(at);
+                DeityRunMod.Instance.Log("Sage: Great Slash's chain: nothing in reach");
+                yield break;
             }
 
-            // Bolts into the shape itself, so the lightning shows even with nothing to hit.
-            for (int i = 0; i < bolts; i++)
+            var struck = new List<string>();
+            var hit = new HashSet<HealthManager>();
+            HealthManager current = first;
+            Vector3 from = at;
+            int soul = 0;
+            while (current != null && hit.Count < max)
             {
-                float spread = halfAngle >= 180f ? Random.Range(0f, 360f) : Random.Range(-halfAngle, halfAngle);
-                float angle = (halfAngle >= 180f ? 0f : (right ? 0f : 180f)) + spread;
-                Vector3 dir = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad), 0f);
-                float len = reach * Random.Range(0.6f, 1f);
-                RaycastHit2D wall = Physics2D.Raycast(at, dir, len, 1 << 8);
-                Strike(at, at + dir * (wall.collider != null ? wall.distance : len), flash: false);
+                Vector3 c = Centre(current.gameObject);
+                hit.Add(current);
+                Strike(from, c);
+                PlayCrackle(c);
+                Zap(current, damage, from);
+                struck.Add(current.name);
+                if (hero != null && gs.SageChainSoul > 0) { hero.AddMPCharge(gs.SageChainSoul); soul += gs.SageChainSoul; }
+                from = c;
+                if (hit.Count >= max) break;
+                yield return new WaitForSeconds(Mathf.Max(0f, gs.SageChainDelay));
+                current = Foes().Where(h => !hit.Contains(h) && Reach(from, h) <= gs.SageChainHop && InSight(from, Aim(from, h)))
+                    .OrderBy(h => Reach(from, h)).FirstOrDefault();
             }
-            PlayCrackle(at);
+            DeityRunMod.Instance.Log($"Sage: Great Slash's chain struck {struck.Count}: {string.Join(" -> ", struck)} for {damage} each; {soul} soul back");
+        }
 
-            DeityRunMod.Instance.Log($"Sage: {art} Slash lightning for {cost} soul: " +
-                (struck.Count > 0 ? $"{string.Join(", ", struck)} for {damage} each" : "nothing in reach"));
+        /// <summary>
+        /// Dash Slash: one bolt, hard, on the nearest foe in the narrow cone in front, and it's held
+        /// stunned where it stands for <see cref="GlobalSettings.SageDashStun"/> seconds (a big foe,
+        /// <see cref="GlobalSettings.SageStunBigHp"/> health or more, for <see cref="GlobalSettings.SageDashStunLarge"/>).
+        /// </summary>
+        private void Burst(Vector3 at, bool right)
+        {
+            GlobalSettings gs = DeityRunMod.GS;
+            HealthManager target = Foes()
+                .Where(h => Reach(at, h) <= gs.SageArtDashRange && InCone(at, Aim(at, h), right, gs.SageArtDashAngle) && InSight(at, Aim(at, h)))
+                .OrderBy(h => Reach(at, h)).FirstOrDefault();
+            if (target == null)
+            {
+                Vector3 dir = right ? Vector3.right : Vector3.left;
+                RaycastHit2D wall = Physics2D.Raycast(at, dir, gs.SageArtDashRange, 1 << 8);
+                Strike(at, at + dir * (wall.collider != null ? wall.distance : gs.SageArtDashRange), flash: false);
+                PlayCrackle(at);
+                DeityRunMod.Instance.Log("Sage: Dash Slash's bolt: nothing in reach");
+                return;
+            }
+            Vector3 c = Centre(target.gameObject);
+            int damage = Spell(gs.SageDashBurstDamage, gs.SageDashShamanBoost);   // Shaman Stone: half again (0.9.207)
+            int hpBefore = target.hp;
+            // A guardian, or anything of its size, is only held a moment.
+            LocalSettings ls = DeityRunMod.LS;
+            string guardianScene = ls?.Layout?.GuardianId != null ? Generation.GuardianPool.Get(ls.Layout.GuardianId)?.Scene : null;
+            bool big = target.hp >= gs.SageStunBigHp || (ls != null && ls.LoopActive && GameManager.instance != null && GameManager.instance.sceneName == guardianScene);
+            Strike(at, c);
+            Strike(at + Vector3.up * 0.3f, c);   // a doubled bolt: the heavy one
+            PlayCrackle(c);
+            Zap(target, damage, at);
+            float stun = big ? gs.SageDashStunLarge : gs.SageDashStun;
+            if (!target.isDead && stun > 0f) Stunned.Hold(target, stun, this);
+            DeityRunMod.Instance.Log($"Sage: Dash Slash's bolt: {target.name} for {damage} (health {hpBefore} -> {Mathf.Max(0, target.hp)}){(target.isDead ? ", felled" : $", stunned {stun:0.0}s{(big ? " (a big foe)" : "")}")}");
+        }
+
+        /// <summary>
+        /// A foe held where it stands: its state machines paused, its animation stopped, its body
+        /// still, with sparks on it now and then. Let go when the time's up, or the moment it's
+        /// about to die (its death goes through its machines, so they're running again first).
+        ///
+        /// 0.9.205: a state machine switched off and on again starts over from its first state
+        /// unless told otherwise (PlayMaker's RestartOnEnable): 0.9.204's Moss Knight went back
+        /// to its pile of leaves, and Brooding Mawlek's body vanished and walked to a corner. Each
+        /// is now told to carry on where it was, and set back as it was afterwards. The machines
+        /// and animations of the foe's children are held too (Mawlek's arms kept attacking), and
+        /// what's held is logged (`Sage: holding …`).
+        /// </summary>
+        internal sealed class Stunned : MonoBehaviour
+        {
+            private HealthManager health;
+            private SageLightningArts arts;
+            private float until, nextSpark;
+            private readonly List<PlayMakerFSM> paused = new List<PlayMakerFSM>();
+            private readonly List<bool> restart = new List<bool>();
+            private readonly List<tk2dSpriteAnimator> anims = new List<tk2dSpriteAnimator>();
+            private Rigidbody2D body;
+            private Vector3 at;
+            private float gravity;
+
+            public static void Hold(HealthManager h, float seconds, SageLightningArts arts)
+            {
+                Stunned s = h.GetComponent<Stunned>();
+                if (s != null) { s.until = Mathf.Max(s.until, Time.time + seconds); return; }
+                s = h.gameObject.AddComponent<Stunned>();
+                s.health = h;
+                s.arts = arts;
+                s.until = Time.time + seconds;
+                s.at = h.transform.position;
+                foreach (PlayMakerFSM f in h.GetComponentsInChildren<PlayMakerFSM>())
+                {
+                    if (!f.enabled) continue;
+                    bool again = true;
+                    try { again = f.Fsm.RestartOnEnable; f.Fsm.RestartOnEnable = false; } catch { }
+                    f.enabled = false;
+                    s.paused.Add(f);
+                    s.restart.Add(again);
+                }
+                foreach (tk2dSpriteAnimator a in h.GetComponentsInChildren<tk2dSpriteAnimator>())
+                    if (a.Playing) { a.Pause(); s.anims.Add(a); }
+                s.body = h.GetComponent<Rigidbody2D>();
+                if (s.body != null) { s.gravity = s.body.gravityScale; s.body.gravityScale = 0f; s.body.velocity = Vector2.zero; }
+                DeityRunMod.Instance.Log($"Sage: holding {h.name} {seconds:0.0}s: machines {(s.paused.Count == 0 ? "none" : string.Join(", ", s.paused.Select(f => (f.gameObject == h.gameObject ? "" : f.gameObject.name + "/") + f.FsmName)))}; " +
+                    $"{s.anims.Count} animation(s); body {(s.body != null ? (s.body.isKinematic ? "kinematic" : "dynamic") : "none (held by its position)")}");
+            }
+
+            /// <summary>Lets go now (called before a held foe dies).</summary>
+            public static void Release(GameObject go)
+            {
+                Stunned s = go != null ? go.GetComponent<Stunned>() : null;
+                if (s != null) { s.LetGo(); Destroy(s); }
+            }
+
+            private void FixedUpdate()
+            {
+                if (body != null) { body.velocity = Vector2.zero; body.position = at; }
+                else transform.position = at;
+            }
+
+            private void Update()
+            {
+                if (health == null || health.isDead || Time.time >= until) { LetGo(); Destroy(this); return; }
+                if (Time.time >= nextSpark && arts != null)
+                {
+                    nextSpark = Time.time + 0.3f;
+                    arts.Sparks(Centre(gameObject), 0.12f);
+                }
+            }
+
+            private bool gone;
+
+            private void LetGo()
+            {
+                if (gone) return;
+                gone = true;
+                for (int i = 0; i < paused.Count; i++)
+                {
+                    PlayMakerFSM f = paused[i];
+                    if (f == null) continue;
+                    f.enabled = true;
+                    try { f.Fsm.RestartOnEnable = restart[i]; } catch { }
+                }
+                foreach (tk2dSpriteAnimator a in anims) if (a != null) a.Resume();
+                if (body != null) body.gravityScale = gravity;
+            }
+
+            private void OnDestroy() => LetGo();
+        }
+
+        // ---------------------------------------------------------------- 0.9.204: static, a gimmick
+
+        private int rubs;
+        private float lastRub = -10f, chargedAt = -100f, nextStaticSpark;
+        private int lastDir;
+        private bool charged;
+
+        /// <summary>
+        /// Running back and forth builds static: each turn the Knight makes at a run within
+        /// <see cref="GlobalSettings.SageStaticWindow"/> of the last counts, and at
+        /// <see cref="GlobalSettings.SageStaticRubs"/> they crackle with it. The next foe their nail
+        /// hits gets a bolt from above (<see cref="GlobalSettings.SageStaticDamage"/>). It fades
+        /// after <see cref="GlobalSettings.SageStaticHold"/> seconds unused. Stormblade's, for fun.
+        /// </summary>
+        private void Static()
+        {
+            if (hero == null) return;
+            GlobalSettings gs = DeityRunMod.GS;
+            // 0.9.206: a turn is the Knight facing the other way while running, never while
+            // recoiling: a nail hit's knock-back reverses the body's speed without a turn, so
+            // walking into one foe and hitting it again and again built static.
+            Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+            float vx = rb != null ? rb.velocity.x : 0f;
+            // 0.9.207: and on the ground: climbing with the claw flips the Knight's facing wall to wall.
+            bool running = Mathf.Abs(vx) > 3f && hero.cState.onGround && !hero.cState.wallSliding
+                && !hero.cState.recoiling && !hero.cState.recoilingLeft && !hero.cState.recoilingRight;
+            int dir = running ? (hero.cState.facingRight ? 1 : -1) : 0;
+            if (dir != 0 && lastDir != 0 && dir != lastDir && !charged)
+            {
+                rubs = Time.time - lastRub <= gs.SageStaticWindow ? rubs + 1 : 1;
+                lastRub = Time.time;
+                if (rubs >= Mathf.Max(2, gs.SageStaticRubs))
+                {
+                    charged = true;
+                    chargedAt = Time.time;
+                    rubs = 0;
+                    Sparks(Centre(hero.gameObject), 0.3f);
+                    PlayCrackle(Centre(hero.gameObject));
+                    DeityRunMod.Instance.Log("Sage: static built up; the next foe the nail hits gets a jolt");
+                }
+            }
+            if (dir != 0) lastDir = dir;
+            if (charged)
+            {
+                if (Time.time - chargedAt > gs.SageStaticHold) { charged = false; DeityRunMod.Instance.Log("Sage: the static faded"); return; }
+                if (Time.time >= nextStaticSpark)
+                {
+                    nextStaticSpark = Time.time + 0.35f;
+                    Sparks(Centre(hero.gameObject) + (Vector3)(Random.insideUnitCircle * 0.4f), 0.08f);
+                }
+            }
+        }
+
+        /// <summary>The nail struck something: with static built up, a foe gets a bolt from above.</summary>
+        private static void OnSlashHit(Collider2D other, GameObject slash)
+        {
+            if (instance == null || !instance.charged || !Active || other == null) return;
+            HealthManager h = other.GetComponentInParent<HealthManager>();
+            if (h == null || h.isDead) return;
+            instance.charged = false;
+            Vector3 c = Centre(h.gameObject);
+            instance.Strike(c + new Vector3(Random.Range(-0.6f, 0.6f), 7f, 0f), c);
+            instance.PlayCrackle(c);
+            int damage = Spell(DeityRunMod.GS.SageStaticDamage);
+            Zap(h, damage, HeroController.instance != null ? HeroController.instance.transform.position : c);
+            DeityRunMod.Instance.Log($"Sage: static discharged into {h.name} for {damage}");
         }
 
         private static bool InCone(Vector3 from, Vector3 to, bool facingRight, float halfAngle)
@@ -324,7 +610,7 @@ namespace DeityRun.Blessings
         }
 
         /// <summary>A short burst of the lumafly's electric particles.</summary>
-        private void Sparks(Vector3 at, float seconds = 0.25f)
+        internal void Sparks(Vector3 at, float seconds = 0.25f)
         {
             if (zapParticles == null) return;
             GameObject p = Instantiate(zapParticles, at, Quaternion.identity);

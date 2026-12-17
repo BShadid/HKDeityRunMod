@@ -111,7 +111,7 @@ namespace DeityRun.Hub
         }
 
         // A frame later, so the room's gates and floors are in place.
-        private static IEnumerator SpawnSoon(RescueSpot spot)
+        internal static IEnumerator SpawnSoon(RescueSpot spot)
         {
             yield return null;
             try { Spawn(spot); }
@@ -120,8 +120,10 @@ namespace DeityRun.Hub
 
         private static void Spawn(RescueSpot spot)
         {
-            Npc n = NpcRoster.Get(spot.Id);
-            GameObject template = NpcRoster.LostTemplate(spot.Id) ?? NpcRoster.Template(spot.Id);
+            // 0.9.217: Cornifer stands in a descent the same way (CorniferVisit), with his own talk.
+            bool cornifer = spot.Id == CorniferVisit.Id;
+            Npc n = cornifer ? CorniferVisit.Figure : NpcRoster.Get(spot.Id);
+            GameObject template = cornifer ? CorniferVisit.Template : NpcRoster.LostTemplate(spot.Id) ?? NpcRoster.Template(spot.Id);
             if (n == null || template == null)
             {
                 DeityRunMod.Instance.LogWarn($"No figure to stand {spot.Id} in {spot.Scene}");
@@ -170,8 +172,18 @@ namespace DeityRun.Hub
                 // if there's more room than that.
                 Vector3 pick = walk.Where(w => Mathf.Abs(w.x - d.x) <= 5.25f).LastOrDefault();
                 if (pick == default(Vector3)) pick = walk[0];
-                at = pick;
-                how = $"walked {Mathf.Abs(walk[walk.Count - 1].x - d.x):0.0} in along the floor ({stopped})";
+                if (InWater(pick))
+                {
+                    var dry = walk.Where(w => !InWater(w)).ToList();
+                    if (dry.Count > 0) pick = dry.OrderBy(w => Mathf.Abs(Mathf.Abs(w.x - d.x) - 5f)).First();
+                    else { walk.Clear(); stopped += "; all of it under water"; }
+                }
+                if (walk.Count > 0)
+                {
+                    at = pick;
+                    how = $"walked {Mathf.Abs(walk[walk.Count - 1].x - d.x):0.0} in along the floor ({stopped})";
+                }
+                else how = $"no dry floor to walk in on ({stopped})";
             }
             else
             {
@@ -179,10 +191,22 @@ namespace DeityRun.Hub
             }
             if (at == null)
             {
+                if (cornifer)
+                {
+                    // 0.9.218: Cornifer has no rescue to fall back on: any wide enough floor in the room
+                    // will do (Waterways_07's doors open over drops, so he was never placed in loop 5).
+                    Vector3? anywhere = Platform(-2.8f, 2.8f, new Vector2(d.x, d.y), out string where);
+                    if (anywhere == null) { DeityRunMod.Instance.LogWarn($"Cornifer: no floor anywhere in {spot.Scene} for him; he isn't met this descent"); return; }
+                    at = anywhere;
+                    how = where;
+                }
+                else
+                {
                 DeityRunMod.Instance.LogWarn($"No solid floor inside {spot.Scene}[{door.name}] to stand {n.Name} on: {how}; they're rescued without being met");
                 if (DeityRunMod.LS.Rescued.Add(spot.Id))
                     DeityRunMod.Instance.Log($"Rescued {n.Name}: they'll be in Dirtmouth");
                 return;
+                }
             }
 
             // Facing the door the Knight comes in by. Lost Bretta keeps her own pose and has no props.
@@ -193,7 +217,7 @@ namespace DeityRun.Hub
             // until all of them (props too) stands over floor the walk crossed.
             if (walk.Count > 0)
             {
-                Vector3 fitted = Fit(group, at.Value, walk, d.x, out string fit, out bool hangs, out float left, out float right);
+                Vector3 fitted = Fit(group, at.Value, walk.Where(w => !InWater(w)).DefaultIfEmpty(at.Value).ToList(), d.x, out string fit, out bool hangs, out float left, out float right);
                 // Still hanging over (0.9.148): the floor by the door is shorter than they are (lost
                 // Bretta on Fungus2_19's ledge, 2.3 wide on 1.5 of floor). Somewhere else in the room,
                 // then: the nearest floor wide enough for all of them.
@@ -215,6 +239,7 @@ namespace DeityRun.Hub
             FigureBuilder.GroundTo(group, at.Value.y, onlyLift: true);
             GameObject fig = group[0];
 
+            if (cornifer) { CorniferVisit.MakeTalkable(fig, spot); DeityRunMod.Instance.Log($"Cornifer stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}; {how}"); return; }
             if (!MakeTalkable(fig, spot, group))
             {
                 // Without a working conversation, rescue them on approach so the run isn't stuck.
@@ -273,6 +298,19 @@ namespace DeityRun.Hub
         /// room overhead, no hazard and no doorway close by. Nearest to where the Knight comes in,
         /// counting climbing up as twice the distance.
         /// </summary>
+        /// <summary>
+        /// Inside the room, not on top of its outer walls (0.9.208): lost Salubra was put on
+        /// Fungus2_11's left wall top, out of sight (x 3, 8 up), heard but not seen. Looking left
+        /// and right from just above the floor, terrain must be met both ways before the room's edge.
+        /// </summary>
+        private static bool Enclosed(float x, float y, float width)
+        {
+            Vector2 from = new Vector2(x, y + 1f);
+            bool l = Physics2D.Raycast(from, Vector2.left, x + 1f, Terrain).collider != null;
+            bool r = Physics2D.Raycast(from, Vector2.right, width - x + 1f, Terrain).collider != null;
+            return l && r;
+        }
+
         private static Vector3? Platform(float left, float right, Vector2 near, out string found)
         {
             found = null;
@@ -301,6 +339,11 @@ namespace DeityRun.Hub
                     tried++;
                     if (!Flat(x + left - Spare, x + right + Spare, y)) continue;
                     if (Hazard(new Vector2(x, y))) continue;
+                    if (!Enclosed(x, y, width)) continue;
+                    // 0.9.222: not on the room's roof, out of reach (Cornifer stood in Fungus1_26's top
+                    // corner): a floor near the top edge, or with no ceiling over it, is passed over.
+                    if (y > height - 3f) continue;
+                    if (Physics2D.Raycast(new Vector2(x, y + 0.5f), Vector2.up, height - y + 2f, Terrain).collider == null && y > near.y + 6f) continue;
                     if (doors.Any(b => b.min.x - 2f < x + right && b.max.x + 2f > x + left && b.min.y - 2f < y + 3f && b.max.y + 2f > y)) continue;
                     best = spot;
                     bestScore = score;
@@ -349,7 +392,25 @@ namespace DeityRun.Hub
 
         /// <summary>Something that hurts the Knight close to a spot (spikes, acid, thorns).</summary>
         private static bool Hazard(Vector2 at) =>
-            Physics2D.OverlapCircleAll(at + Vector2.up * 0.6f, 1f).Any(c => c != null && c.GetComponent<DamageHero>() != null);
+            Physics2D.OverlapCircleAll(at + Vector2.up * 0.6f, 1f).Any(c => c != null && c.GetComponent<DamageHero>() != null) || InWater(at);
+
+        /// <summary>
+        /// Standing in water (0.9.221): Cornifer was put at the bottom of Ruins1_27's fountain pool,
+        /// out of reach. Any trigger at the figure's knees or chest whose object, or a component on it,
+        /// is named for water.
+        /// </summary>
+        internal static bool InWater(Vector2 at)
+        {
+            foreach (float up in new[] { 0.6f, 1.5f })
+                foreach (Collider2D c in Physics2D.OverlapCircleAll(at + Vector2.up * up, 0.4f))
+                {
+                    if (c == null || !c.isTrigger) continue;
+                    if (c.gameObject.name.ToLowerInvariant().Contains("water")) return true;
+                    if (c.GetComponents<Component>().Any(k => k != null && k.GetType().Name.ToLowerInvariant().Contains("water"))) return true;
+                    if (c.GetComponents<PlayMakerFSM>().Any(f => f.FsmName.ToLowerInvariant().Contains("water"))) return true;
+                }
+            return false;
+        }
 
         /// <summary>
         /// The standing spots on the way in from a door: from the floor under where the Knight arrives,
