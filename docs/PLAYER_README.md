@@ -1,0 +1,104 @@
+# Borrowed Light player README
+
+Dec 16, 2026 · @TCM
+
+*Brought in on Dec 17, 2026 (0.9.223) from the Dec 16 doc, with what has changed in the source since set right.*
+
+## What Borrowed Light is
+
+What if every trip down the Dirtmouth well led somewhere new?
+
+Borrowed Light turns Hollow Knight into a roguelike. Each drop down the well builds a fresh descent through Hallownest, stitched from rooms you can cross with the abilities you have right now, and ending at a guardian. No two runs take the same path, and no route you've memorized will carry you.
+
+Before you set out, you choose a god. Each deity's blessing rewrites what your charms cost and offers two favors to earn, so the Blade, the Sage, the Shell, the Brood and the Excess each play like a different Knight. One run you're parrying your way to faster swings; the next, you're overcharmed twice and hitting harder for every notch you're over.
+
+Each descent hands you one new ability, hides locked side branches that only that ability opens, and sends you home to Dirtmouth once its guardian falls. Rescue the lost folk you find along the way and the town grows around you. Twelve descents later, you face the Pure Vessel in a dream: a vessel a god made empty, against one a god has blessed.
+
+Runs start as Steel Soul saves. Die and the run is over. Win, and the well keeps going.
+
+Borrowed Light was inspired by [the original artwork by KadaburaDraws](https://x.com/KadaburaDraws/status/1566865801956712449).
+
+## Installing
+
+Borrowed Light needs the Hollow Knight Modding API and four other mods.
+
+| Mod | Why Borrowed Light needs it |
+| --- | --- |
+| ItemChanger | Room fixes the descents rely on, and placing abilities and rewards |
+| RandomizerMod 4 | Room data and logic, read from your installed copy |
+| MenuChanger | The Borrowed Light button on the play mode menu |
+| SFCore | The Blessing page in the inventory |
+
+1. Install the Modding API and the four mods above with your mod installer.
+2. Put the Borrowed Light folder in your game's `Mods` folder.
+3. Start the game and look for **Borrowed Light** on the play mode menu, beside Classic and Steel Soul.
+
+## How a run works
+
+A run is twelve descents from Dirtmouth, then one final fight.
+
+1. **Pick a blessing.** Choose an empty save slot, then Borrowed Light. Slide through the deity cards, read what each one changes, and confirm one, or choose **Go Alone** for none.
+2. **Drop down the well.** The Knight starts on the Dirtmouth bench. The well builds a new descent: a chain of rooms you can cross with the abilities you have now.
+3. **Find the ability.** Each descent places one new ability along its path. Earlier rooms hide locked side branches that only that ability opens, each ending in a reward.
+4. **Beat the guardian.** The descent ends at a guardian. When it falls, you choose its reward (a charm, plus a charm notch, Pale Ore or a stronger Grimmchild) and every exit leads home.
+5. **Spend it in Dirtmouth.** A report grades the descent. Back in town, the folk you rescued along the way open shops, a charm exchange and the Nailmasters' dojos.
+6. **Face the Pure Vessel.** After the twelfth descent, the well leads to a dream fight in Godhome. Win and the run is complete, and the well keeps going into Godhome's hardest fights.
+
+### Guardians by descent
+
+| Descents | Guardians you may meet |
+| --- | --- |
+| 1–3 | False Knight, Hornet Protector, Gruz Mother, Brooding Mawlek, Massive Moss Charger |
+| 4–6 | Mantis Lords, Dung Defender, Crystal Guardian, Broken Vessel |
+| 7–9 | Soul Master, Flukemarm, Nosk, Hive Knight |
+| 10–12 | Watcher Knights, Traitor Lord, Hornet Sentinel, Enraged Guardian, The Collector |
+
+A guardian never repeats within a run, and you only meet one you can beat with the abilities you'll have by then.
+
+### Rules worth knowing
+
+- **Each foe pays Geo once a descent.** Foes that come back when you re-enter a room drop nothing the second time.
+- **A descent is all or nothing.** Save and quit inside one and you wake on the Dirtmouth bench. You keep the ability you found, but the Geo goes back and the next drop replays the same descent, so you can't reroll a bad one.
+- **Tithes make runs harder by choice.** Tablets found in descents unlock optional challenges, such as The Hunt, where a Shade chases you once you fall behind. Clear the descent and that tithe is yours to switch on in later runs.
+
+## The deities
+
+Each deity makes some charms cheaper and others dearer, and offers two favors you earn by clearing its medium and hard challenge courses.
+
+| Deity | Motto | Cheaper | Dearer | Medium favor | Hard favor |
+| --- | --- | --- | --- | --- | --- |
+| The Blade | The nail is enough | Nail charms, 1 less | Spell and soul charms, 1 more | **Restless:** each parry adds 3% attack speed, up to 30%, until you Focus or rest | **Deep Cut:** nail hits wound foes, up to 60% more nail damage on one |
+| The Sage | Power drawn from soul | Spell and soul charms, 1 less; spells arrive fully upgraded | Nail charms, 1 more | **Quickened:** spells cast 30% faster | **Stormblade:** with 33 soul, nail arts call down lightning; and **Storm Cloak:** for 99 soul, turn back the next 3 blows |
+| The Shell | Endure, and endure | Defense charms, 1 less | Nail charms, 1 more; nail upgrades cost 50% more | **Lifeseed Grenade:** pull a lifeseed from a lifeblood mask and throw it | **Bulwark:** brace behind a shield that stuns what strikes it |
+| The Brood | Never fight alone | Brood charms, 1 less | Mobility charms, 1 more | **Broodmother:** 1-notch brood charms are free | **Mitosis:** hatchlings, weaverlings and Grimmchild come in twos |
+| The Excess | More than you can bear | None | Guardians give 4 notches in a run, not 7 | **Unbearable:** overcharm a second time | **Excess Pays:** 10% more damage for every notch over the limit |
+| Go Alone | The purist's path | Wayward Compass is free | None | None | None |
+
+**The Many**, a seventh deity, is coming in version 1.1.
+
+**Controls for the Shell's favors:** press Dream Nail to pull and throw a lifeseed, and hold Dream Nail + Down to raise the shield.
+
+**Controls for the Sage's Storm Cloak:** press Dream Nail + Down.
+
+## Tips and getting unstuck
+
+- **Stuck in a room?** Hold Dream Nail + Up to re-enter it through the exit you came in by. It doesn't work in a guardian's arena.
+- **Still stuck?** Save and quit to wake in Dirtmouth and start the descent over. You keep its ability.
+- **Exits not on your path** put you back on the last solid ground you stood on, with no damage. The well is one-way once you drop.
+- **Rescue the lost folk you meet.** They help you back in Dirtmouth.
+- **Read your blessing any time** on the Blessing page in the inventory. It shows your deity, its favors and the run's progress.
+- **Settings** are under Options > Mods > Borrowed Light.
+
+## Known issues, bugs and credits
+
+Borrowed Light is in beta, so expect rough edges.
+
+- The finale and some guardian fights are still being tested in play.
+- Descent 12 draws from the descent 10–11 guardians until its own guardian is built.
+- Placeholder art stands in for the deity portraits.
+
+**Reporting a bug:** open an issue on [GitHub](https://github.com/BShadid/HKDeityRunMod/issues) with what happened, your deity, and your `ModLog.txt` from the game's save folder. The mod logs each descent in detail, so the log usually shows the cause.
+
+**Credits:** made by TCM, under the MIT License. Built on ItemChanger, RandomizerMod, MenuChanger and SFCore, and their authors' work.
+
+**Inspiration:** the premise comes from [the original artwork by KadaburaDraws](https://x.com/KadaburaDraws/status/1566865801956712449).
