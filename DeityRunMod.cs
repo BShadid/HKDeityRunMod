@@ -52,7 +52,7 @@ namespace DeityRun
         }
 
         /// <summary>The rescuable NPCs, loaded from their home rooms so they can stand in Dirtmouth.</summary>
-        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).ToList();
+        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).ToList();
 
         public override void Initialize(Dictionary<string, Dictionary<string, UnityEngine.GameObject>> preloadedObjects)
         {
@@ -73,6 +73,8 @@ namespace DeityRun
             catch (Exception e) { LogError($"Swarm: couldn't find Divine's eating: {e}"); }
             try { BladeIai.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Blade: the webbed Knight: {e.Message}"); }
+            try { Hub.CorniferVisit.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Cornifer: couldn't keep him: {e.Message}"); }
             try { CarapaceBench.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Heavy Carapace: couldn't keep the broken bench: {e.Message}"); }
             // Fully qualified: the game has its own global SceneManager class that would win otherwise.
@@ -109,6 +111,11 @@ namespace DeityRun
             ItemChangerSetup.Hook();
             EnemyGeo.Hook();
             Caches.Hook();
+            RarityShine.Hook();
+            Safety.StuckWatch.Hook();
+            InventoryNail.Hook();
+            SageQuickCast.Hook();
+            Hub.ChallengeCall.Hook();
             ReturnToEntrance.Hook();
             SafeGround.Hook();
             OffPathGuard.Hook();
@@ -117,6 +124,7 @@ namespace DeityRun
             GuardianTracker.Hook();
             BlessingRules.Hook();
             BladeFavors.Hook();
+            BladeTotems.Hook();
             SageSpells.Hook();
             SageLightningArts.Hook();
             BroodMitosis.Hook();
@@ -145,6 +153,7 @@ namespace DeityRun
             GrimmTent.Hook();
             Stags.Hook();
             Letters.Hook();
+            Hub.CorniferMap.Hook();   // 0.9.213: a read letter's map, on Quick Map in its descent
             Wanderers.Hook();
             Challenges.ChallengeRun.Hook();
             Finale.Hook();
@@ -249,6 +258,8 @@ namespace DeityRun
             {
                 try { BaseGameReplacements.NoCityCrest(); }
                 catch (Exception e) { LogError($"City Crest: {e.Message}"); }
+                try { WellShrine.Apply(); }   // runs begun before 0.9.202
+                catch (Exception e) { LogError($"Well shrine: {e.Message}"); }
                 SlyShop.FitPreviews();
             }
             Endless.OnLoad();
@@ -347,14 +358,24 @@ namespace DeityRun
                 catch (Exception e) { LogError($"Missed abilities: {e}"); }
             }
 
+            // 0.9.221: the base game's Cornifer is away on the challenge courses too.
+            if (!LS.LoopActive && Challenges.ChallengeRun.Active)
+            {
+                try { Hub.CorniferVisit.OnRoomEntered(scene); }
+                catch (Exception e) { LogError($"Cornifer: {e}"); }
+            }
+
             if (LS.LoopActive)
             {
                 LS.LoopRoomsEntered++;
                 LoopStats.OnRoomEntered(scene);
+                if (LS.MapTier > 0 && !LS.MapHintShown) GameManager.instance.StartCoroutine(Hub.CorniferMap.Remind());
                 try { SecretFound.OnRoomEntered(scene); }
                 catch (Exception e) { LogError($"Secrets: {e}"); }
                 Rewiring.Apply(scene);
                 LostNpcs.OnRoomEntered(scene);
+                try { Hub.CorniferVisit.OnRoomEntered(scene); }
+                catch (Exception e) { LogError($"Cornifer: {e}"); }
                 try { RoomFoes.OnRoomEntered(scene); }
                 catch (Exception e) { LogError($"Foes: {e.Message}"); }
                 try { TitheEffects.OnRoomEntered(scene); }
@@ -442,6 +463,8 @@ namespace DeityRun
             catch (Exception e) { LogError($"Couldn't count grubs: {e.Message}"); }
             try { LostNpcs.Schedule(loop, layout, LS.RunSeed); }
             catch (Exception e) { LogError($"Couldn't choose who's lost in loop {loop}: {e}"); }
+            try { Hub.CorniferVisit.Schedule(loop, layout, LS.RunSeed); }
+            catch (Exception e) { LogError($"Couldn't place Cornifer in loop {loop}: {e}"); }
             GuardianInfo guardian = GuardianPool.Get(layout.GuardianId);
             Log($"  Guardian: {guardian?.Name ?? layout.GuardianId} in {layout.GuardianScene}, enter {layout.GuardianEntry}, " +
                 (layout.GuardianExit == layout.GuardianEntry ? "leave the way you came once it falls" : $"leave by {layout.GuardianExit}") +
@@ -460,6 +483,8 @@ namespace DeityRun
             catch (Exception e) { LogError($"Tithes: Brittle: {e}"); }
             try { BaseGameReplacements.NoCityCrest(); }   // guardians' own drops kept empty each loop (0.9.165)
             catch (Exception e) { LogError($"Guardians' drops: {e.Message}"); }
+            try { WellShrine.Apply(); }   // 0.9.203: on loading, ItemChanger's settings aren't there yet; here they are
+            catch (Exception e) { LogError($"Well shrine: {e.Message}"); }
         }
 
         private static string AbilitySignature() =>
@@ -532,7 +557,9 @@ namespace DeityRun
                     || before.TryGetValue("LEFTCLAW", out int lc) && lc > 0 || before.TryGetValue("WINGS", out int w) && w > 0
                     || before.TryGetValue("LEFTDASH", out int ld) && ld > 0;
                 LoopPlan plan = LoopPlans.For(loop, GS.LoopLength, guardian, route, leftWayOpen);
-                plan.AllowDoors = LS.DoorExits;   // 0.9.191: doors in the paths, for runs begun with them
+                plan.AllowDoors = LS.DoorExits;
+                // 0.9.217: Cornifer's map at level 5 or more finds one more secret way in each descent.
+                if (LS.MapTier >= 5) plan.MaxBranches++;   // 0.9.191: doors in the paths, for runs begun with them
                 bool infected = RoomFoes.Infected;
                 plan.NoFoes = s => RoomFoes.Empty(s, infected);
                 // Abilities the room logic leans on most can't be walked past (0.9.61).
@@ -543,6 +570,13 @@ namespace DeityRun
                 // Each loop's seed comes from the run's seed, so a run can be replayed exactly.
                 // A loop with an ability retries until it has at least one locked branch.
                 LoopLayout fallback = null;
+                // 0.9.214: several layouts that work are scored by how cleanly Cornifer's map of them joins
+                // up, and the cleanest kept. The try chosen is saved, so laying the loop out again (a replay,
+                // or after Cornifer's letter) gives the same loop.
+                string sig = AbilitySignature();
+                int savedTry = LS.LayoutTryByLoop.TryGetValue(loop, out string saved) && saved.StartsWith(sig + "|")
+                    && int.TryParse(saved.Substring(sig.Length + 1), out int st) ? st : -1;
+                LoopLayout best = null; int bestScore = int.MaxValue, bestTry = -1, tried = 0; string bestSummary = null;
                 for (int attempt = 0; attempt < 20; attempt++)
                 {
                     int seed = unchecked(LS.RunSeed * 31 + loop * 1009 + attempt);
@@ -580,9 +614,30 @@ namespace DeityRun
                         fallback = fallback ?? layout;
                         continue;
                     }
+                    if (savedTry >= 0 && attempt < savedTry) continue;   // laid out before: the same try again
+                    int score = 0; string summary = null;
+                    if (savedTry < 0 && GS.MapTries > 1)
+                    {
+                        score = Hub.CorniferMap.Score(layout, out summary);
+                        tried++;
+                        if (score > 0 && score < bestScore) { best = layout; bestScore = score; bestTry = attempt; bestSummary = summary; }
+                        // Keep looking while the map's untidy, short of the tries allowed and of the tries that
+                        // start relaxing the loop's rules (12 on).
+                        if (score > 0 && tried < GS.MapTries && attempt < 11) continue;
+                        if (score > 0) { layout = best; attempt = bestTry; score = bestScore; summary = bestSummary; }
+                    }
+                    LS.LayoutTryByLoop[loop] = sig + "|" + attempt;
                     Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {attempt + 1}) in {timer.ElapsedMilliseconds} ms" +
-                        (plan.AbilityRequired ? $"; {key.Item} is needed to finish it" : ""));
+                        (plan.AbilityRequired ? $"; {key.Item} is needed to finish it" : "") +
+                        (savedTry >= 0 ? "; the same try as before" : score < 0 ? "; the game's map isn't loaded, so its map wasn't checked" :
+                         GS.MapTries > 1 ? $"; Cornifer's map {(score == 0 ? "joins up cleanly" : $"scores {score}")} (best of {tried}: {summary})" : ""));
                     return Dreamed(WithGuardian(layout, pick, guardian), dream);
+                }
+                if (best != null)
+                {
+                    LS.LayoutTryByLoop[loop] = sig + "|" + bestTry;
+                    Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {bestTry + 1}); Cornifer's map scores {bestScore} (best of {tried}: {bestSummary})");
+                    return Dreamed(WithGuardian(best, pick, guardian), dream);
                 }
                 if (fallback != null)
                 {
@@ -683,6 +738,13 @@ namespace DeityRun
             // loop half-abandoned. The HUD reads the new total when it appears.
             // 0.9.193: back to exactly what the Knight had at the well, Geo spent in it (Cornifer's letters)
             // included; the letters themselves are taken back, and the loop's Geo rocks made whole.
+            // 0.9.222: quitting out of a descent once hurt (healed or not) doesn't buy a clean replay:
+            // that descent can no longer be Flawless. Not a Nightmare.
+            if (LS.LoopHits > 0)
+            {
+                LS.HurtAbandonedLoop = LS.LoopsCompleted + 1;
+                Log($"Loop {LS.HurtAbandonedLoop} abandoned after {LS.LoopHits} blow(s): its replay can't be Flawless");
+            }
             int gained = PlayerData.instance.geo - LS.LoopStartGeo;
             PlayerData.instance.geo = System.Math.Max(0, LS.LoopStartGeo);
             Hub.Letters.UndoLoop(LS);

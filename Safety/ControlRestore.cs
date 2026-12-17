@@ -187,7 +187,34 @@ namespace DeityRun.Safety
             catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Control: couldn't clear the dive after {when}: {e.Message}"); }
         }
 
-        private static string StateLine(HeroController hero)
+        /// <summary>
+        /// The game taking control for itself (0.9.221): going through a door, a scene changing, or a
+        /// figure nearby talking (its npc_control past Idle and In Range).
+        /// </summary>
+        private static bool TakenOnPurpose(HeroController hero, out string by)
+        {
+            by = null;
+            if (hero.cState.transitioning || GameManager.instance.gameState != GlobalEnums.GameState.PLAYING) { by = "a scene change"; return true; }
+            Vector2 at = hero.transform.position;
+            foreach (TransitionPoint tp in Object.FindObjectsOfType<TransitionPoint>())
+            {
+                if (!tp.isADoor) continue;
+                Collider2D c = tp.GetComponent<Collider2D>();
+                if (c == null) continue;
+                Bounds near = c.bounds;
+                near.Expand(1f);   // Expand changes the copy in place (it returns nothing)
+                if (near.Contains(new Vector3(at.x, at.y, near.center.z))) { by = $"the door {tp.name}"; return true; }
+            }
+            foreach (PlayMakerFSM f in Object.FindObjectsOfType<PlayMakerFSM>())
+            {
+                if (f.FsmName != "npc_control" || Vector2.Distance(f.transform.position, at) > 8f) continue;
+                string st = f.ActiveStateName;
+                if (st != null && st != "Idle" && st != "In Range" && st != "Init" && st != "Inert" && st != "Off") { by = $"{f.gameObject.name} talking ({st})"; return true; }
+            }
+            return false;
+        }
+
+        internal static string StateLine(HeroController hero)
         {
             PlayMakerFSM spell = Fsm(hero, "Spell Control");
             InputHandler ih = InputHandler.Instance;
@@ -206,13 +233,22 @@ namespace DeityRun.Safety
         private static IEnumerator Watch(string when)
         {
             bool logged = false;
+            string scene = GameManager.instance != null ? GameManager.instance.sceneName : null;
             for (float t = 0f; t < 4f; t += 0.25f)
             {
                 yield return new WaitForSeconds(0.25f);
                 HeroController hero = HeroController.instance;
                 if (hero == null || GameManager.instance == null || GameManager.instance.isPaused || Holding) continue;
+                // 0.9.221: gone through a door already, the watch is over (it handed control back as
+                // the Knight went into Bretta's house, and they walked straight back out).
+                if (GameManager.instance.sceneName != scene) yield break;
                 bool relinquished = Get(hero, "controlReqlinquished") is bool b && b;
                 if (hero.acceptingInput && !relinquished) continue;
+                if (TakenOnPurpose(hero, out string by))
+                {
+                    DeityRunMod.Instance.Log($"Control: taken {t + 0.25f:0.00}s after {when} by {by}; left be");
+                    yield break;
+                }
                 if (!logged)
                 {
                     logged = true;

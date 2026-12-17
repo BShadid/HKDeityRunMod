@@ -78,6 +78,20 @@ namespace DeityRun
         public float BladeIaiCharge = 0.08f;       // ...in this many seconds
         // Hesitation (0.9.144), the Blade's tithe: each focus in a descent costs this much more soul than the last (up to a full vessel).
         public int HesitationStep = 11;
+        // Copper Nail (0.9.197), the Sage's tithe: each swing takes this much longer (0.2: 20% slower), and its slashes are tinted this colour.
+        public float CopperNailSlow = 0.2f;
+        public string CopperNailColor = "F59A5E";
+        public bool CopperNailOverSkins = false;      // (0.9.198) the copper wins over a Custom Knight skin's own slash colours (options page)
+        public float ChallengeCallSettle = 1.5f;      // (0.9.203) the challenges' call: seconds the Knight must be free in Dirtmouth first
+        public float ChallengeCallHold = 2f;          // how long they look up at the sky, a side
+        public string ChallengeCallSound = "";        // the call's sound, a loaded clip's name ("" for none, still to be chosen)
+        public float ChallengeCallVolume = 0.9f;
+        public float CopperSkinColouredPart = 0.1f;   // (0.9.201; was CopperSkinColouredShare) slash effects with more than this share of clearly coloured pixels are a skin's own colours, left untinted
+        // Charm pickups shine in their rarity's colour (0.9.198); anything else stays white.
+        public bool RarityShine = true;
+        public string RarityCommonColor = "8CFF8C";   // green
+        public string RarityUncommonColor = "7AB8FF"; // blue
+        public string RarityRareColor = "D08CFF";     // purple
         // Heavy Carapace (0.9.132), the Shell's tithe: per lifeblood mask on the HUD.
         public float CarapaceRunPerMask = 0.04f;    // running (and air control) this much slower a mask
         public float CarapaceRunMax = 0.24f;        // ...at most
@@ -113,6 +127,16 @@ namespace DeityRun
 
         /// <summary>Run seed for testing. 0 picks a new random seed for each run.</summary>
         public int FixedSeed = 0;
+        // 0.9.214: Cornifer's map. Loop generation tries up to this many layouts that work and keeps the one
+        // whose map joins up cleanest (1: the first that works, as before).
+        public int MapTries = 10;
+        // 0.9.217: Cornifer is met every this many descents, from the first (2: descents 1, 3, 5 …).
+        public int CorniferEvery = 2;
+        // His letters' prices, one after another in a run (the last repeats).
+        public int[] LetterPrices = new[] { 60, 120, 200, 300, 450 };
+        // Where each gate was seen in play, as a share of its room's width and height ("Scene[gate]" -> x, y);
+        // learned in every room entered, so the map's joins get truer over time.
+        public Dictionary<string, float[]> GateSpots = new Dictionary<string, float[]>();
 
         /// <summary>
         /// For testing: a guardian's id (e.g. "Gruz_Mother", see Generation/GuardianPool.cs) to meet at the
@@ -240,14 +264,42 @@ namespace DeityRun
         /// and the look: the Baldur Shell's and Charged Lumafly's clips used (see SageLightningArts).
         /// </summary>
         public int SageArtSoul = 33;
-        public float SageArtCycloneRadius = 4.5f;
-        public int SageArtCycloneDamage = 15;
         public float SageArtGreatRange = 6f;
         public float SageArtGreatAngle = 35f;
-        public int SageArtGreatDamage = 25;
         public float SageArtDashRange = 9f;
         public float SageArtDashAngle = 15f;
-        public int SageArtDashDamage = 25;
+        // Stormblade's reworked arts (0.9.204). Great Slash: chain lightning; Dash Slash: one stunning bolt.
+        public int SageChainDamage = 20;              // each foe the chain strikes
+        public int SageChainHits = 6;                 // at most this many foes, each once
+        public float SageChainHop = 5f;               // how far the bolt jumps from one foe to the next
+        public int SageChainSoul = 6;                 // soul back for each foe struck
+        public float SageChainDelay = 0.07f;          // seconds between jumps
+        public int SageDashBurstDamage = 30;          // (0.9.207: was 45)
+        public float SageDashShamanBoost = 0.5f;      // (0.9.207) Shaman Stone adds this share to Dash Slash's bolt (the other arts: SageArtShamanBoost)
+        public float SageDashStun = 1.2f;             // seconds a foe is held where it stands
+        public float SageDashStunLarge = 0.8f;        // (0.9.208; was SageDashStunBig 0.4) ...a guardian or big foe (SageStunBigHp health or more)
+        public int SageStunBigHp = 300;
+        // Static (0.9.204), a Stormblade gimmick: turns at a run, close together, build it; the next foe the nail hits gets a jolt.
+        public int SageStaticRubs = 10;      // (0.9.206: was 6)
+        public float SageStaticWindow = 0.4f;   // (0.9.206: was 0.6)
+        public float SageStaticHold = 10f;
+        public int SageStaticDamage = 8;
+        // 0.9.210: Cyclone Slash's magnet: foes within the radius are pulled in, then one discharge strikes all in reach.
+        public float SageMagnetRadius = 6f;
+        public float SageMagnetPullTime = 0.35f;
+        public float SageMagnetClose = 1.2f;
+        public int SageMagnetDamage = 15;
+        // 0.9.210: Storm Cloak (Dream Nail + Down): soul to put on, blows turned back, how long it lasts unspent, cooldown once gone.
+        public int SageCloakSoul = 99;
+        public int SageCloakCharges = 3;
+        public float SageCloakDuration = 20f;
+        public float SageCloakCooldown = 45f;
+        public int SageCloakDamage = 15;
+        public float SageCloakPush = 3f;
+        public float SageCloakStun = 0.6f;
+        public float WandererFlukeShare = 0.25f;      // (0.9.204) the Fluke Hermit's offering: this share of the Knight's Geo, for a charm a tier up
+        public float SageCastSpeed = 0.3f;            // (0.9.203) Quickened, the Sage's left favor: spells cast this much faster
+        public float SageArtShamanBoost = 0.33f;      // (0.9.197) the lightning is a spell: Shaman Stone adds this share to its damage
         public string SageArtBoltClip = "Crack";      // the Baldur Shell's clip each bolt is drawn with
         public string SageArtHitClip = "Zap";         // the Charged Lumafly's clip where a bolt strikes ("… End" follows)
         public float SageArtBoltThickness = 1f;       // the stretched crack's height, times its own
@@ -394,6 +446,10 @@ namespace DeityRun
         public float HuntSongVolume = 0.8f;   // its song, if one is found among the loaded clips, times the menu's music volume (0.9.93)
         public float HuntFlyVolume = 0.7f;    // its hollow_shade_fly loop as it comes at the Knight (0.9.92)
         public bool FreeWomb = true;          // Glowing Womb's hatchlings cost no soul (0.9.95)
+        public int BladeTotemSoulPerMask = 33;   // the Blade: a soul totem's soul mends a mask per this much, none given (0.9.222)
+        public float BladeTotemWindow = 1.5f;    // the Blade: seconds after striking a soul totem its soul counts as the totem's (0.9.222)
+        public float LetterDropApart = 2.5f;   // Cornifer's letter put down this far past the Knight, away from him (0.9.222)
+        public float StuckWatchSeconds = 8f;  // the Knight held this long with nothing to show: what holds them is logged (0.9.220)
         public bool PlazaSign = true;         // a sign right of the well toward the plaza (0.9.95)
         public string PlazaSignObject = "";   // which of Dirtmouth's signs to copy (empty: the first found; they're logged)
         public float PlazaSignFromWell = 5f;
@@ -526,7 +582,9 @@ namespace DeityRun
         public List<int> CrackedBuild = new List<int>();
         public bool CrackedOvercharmed;
 
-        /// <summary>The left challenge is cleared: the deity's left favor (most: the strength's cost floor drops to 0).</summary>
+        public HashSet<string> ChallengesCalled = new HashSet<string>();   // (0.9.203) sides whose opening the Knight has been called to ("Left", "Right")
+
+        /// <summary>The left challenge is cleared: the deity's left favor (most: the strength's cost floor drops to 0; the Sage's quickens spells).</summary>
         public bool LeftFavor = false;
 
         /// <summary>The right challenge is cleared: the deity's signature effect (built so far: the Blade's and the Shell's).</summary>
@@ -563,6 +621,9 @@ namespace DeityRun
 
         /// <summary>Each loop's guardian and route, fixed when the loop is first generated, so a replay meets the same one.</summary>
         public Dictionary<int, GuardianPick> GuardianByLoop = new Dictionary<int, GuardianPick>();
+        // 0.9.214: the try each loop's layout came from (for its abilities, "signature|try"), so the loop comes out the same
+        // when it's laid out again (replayed, or after Cornifer's letter), whatever the map has learned since.
+        public Dictionary<int, string> LayoutTryByLoop = new Dictionary<int, string>();
 
         /// <summary>True once the current loop's guardian has fallen.</summary>
         public bool GuardianDefeated = false;
@@ -618,6 +679,7 @@ namespace DeityRun
         // The loop report's measurements (Run/LoopStats.cs), reset when a loop starts.
         public int LoopGeoCollected = 0;
         public int LoopHits = 0;
+        public int HurtAbandonedLoop = 0;   // 0.9.222: a descent quit out of with a mask lost in it; its replay can't be Flawless
         public int LoopMasksLost = 0;
         public int LoopStartGrubs = 0;
 
@@ -648,6 +710,12 @@ namespace DeityRun
         /// <summary>The loop Iselda last read Cornifer's news for, and what it said (for the Blessing page).</summary>
         public int TranslatedForLoop = 0;
         public string LettersNews;
+
+        /// <summary>0.9.217: letters Iselda has read this run: the map's level (Hub/CorniferMap.cs), kept for every descent.</summary>
+        public int MapTier = 0;
+        public bool MapHintShown;   // 0.9.222: the Quick Map reminder shown, on the first descent with Cornifer's map
+        /// <summary>Where Cornifer is met in a descent, by loop (every other descent).</summary>
+        public Dictionary<int, RescueSpot> CorniferByLoop = new Dictionary<int, RescueSpot>();
 
         /// <summary>
         /// The next loop, generated early so a letter's news matches it. Used when the loop starts if

@@ -25,6 +25,20 @@ namespace DeityRun
                 loader: () => DeityRunMod.GS.DevMode ? 1 : 0),
 
             new IMenuMod.MenuEntry(
+                name: "Copper Nail over skins",
+                values: new[] { "Off", "On" },
+                description: "Copper Nail's copper slashes replace a skin's coloured slashes (off: a skin's colours are kept)",
+                saver: v => { DeityRunMod.GS.CopperNailOverSkins = v == 1; DeityRunMod.Instance.Log($"Copper Nail over skins {(v == 1 ? "on" : "off")}"); },
+                loader: () => DeityRunMod.GS.CopperNailOverSkins ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Replay the challenges' call",
+                values: new[] { "-", "Next in town" },
+                description: "The Knight looks to the sky again next time they're free in Dirtmouth, earned favors or not",
+                saver: v => { if (v == 1) { Hub.ChallengeCall.Replay = true; DeityRunMod.Instance.Log("Dev: the challenges' call will replay in Dirtmouth"); } },
+                loader: () => Hub.ChallengeCall.Replay ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
                 name: "Force rescue all vendors",
                 values: new[] { "Off", "On" },
                 description: "Testing: everyone who can be lost counts as rescued (vendors, Nailmasters, Bretta); from the next room",

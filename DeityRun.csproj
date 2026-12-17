@@ -5,7 +5,7 @@
     <AssemblyName>DeityRun</AssemblyName>
     <RootNamespace>DeityRun</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>0.9.196</Version>
+    <Version>0.9.222</Version>
     <Nullable>disable</Nullable>
     <!-- Your Hollow Knight Managed folder. Override without editing this file:
          dotnet build -p:HollowKnightRefs="D:\Games\Hollow Knight\hollow_knight_Data\Managed" -->
