@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Challenges;
+using BorrowedLight.Challenges;
 using ItemChanger;
 using ItemChanger.Modules;
 using Modding;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>
-    /// The mod's options page (Options > Mods > Deity Run, from the title screen or the pause menu):
+    /// The mod's options page (Options > Mods > Borrowed Light, from the title screen or the pause menu):
     /// dev mode, and two buttons for testing the challenge courses on the loaded save.
     /// The Modding API's menu has no plain buttons, so a button is an option switched to its
     /// second value: switching it acts, and it shows "—" again next time the page opens.
@@ -21,57 +21,57 @@ namespace DeityRun
                 name: "Dev mode",
                 values: new[] { "Off", "On" },
                 description: "Courses open any time between descents, as often as you like; no deaths on them",
-                saver: v => { DeityRunMod.GS.DevMode = v == 1; DeityRunMod.Instance.Log($"Dev mode {(v == 1 ? "on" : "off")}"); },
-                loader: () => DeityRunMod.GS.DevMode ? 1 : 0),
+                saver: v => { BorrowedLightMod.GS.DevMode = v == 1; BorrowedLightMod.Instance.Log($"Dev mode {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.DevMode ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Copper Nail over skins",
                 values: new[] { "Off", "On" },
                 description: "Copper Nail's copper slashes replace a skin's coloured slashes (off: a skin's colours are kept)",
-                saver: v => { DeityRunMod.GS.CopperNailOverSkins = v == 1; DeityRunMod.Instance.Log($"Copper Nail over skins {(v == 1 ? "on" : "off")}"); },
-                loader: () => DeityRunMod.GS.CopperNailOverSkins ? 1 : 0),
+                saver: v => { BorrowedLightMod.GS.CopperNailOverSkins = v == 1; BorrowedLightMod.Instance.Log($"Copper Nail over skins {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.CopperNailOverSkins ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Replay the challenges' call",
                 values: new[] { "-", "Next in town" },
                 description: "The Knight looks to the sky again next time they're free in Dirtmouth, earned favors or not",
-                saver: v => { if (v == 1) { Hub.ChallengeCall.Replay = true; DeityRunMod.Instance.Log("Dev: the challenges' call will replay in Dirtmouth"); } },
+                saver: v => { if (v == 1) { Hub.ChallengeCall.Replay = true; BorrowedLightMod.Instance.Log("Dev: the challenges' call will replay in Dirtmouth"); } },
                 loader: () => Hub.ChallengeCall.Replay ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Force rescue all vendors",
                 values: new[] { "Off", "On" },
                 description: "Testing: everyone who can be lost counts as rescued (vendors, Nailmasters, Bretta); from the next room",
-                saver: v => { DeityRunMod.GS.TestRescueAll = v == 1; DeityRunMod.Instance.Log($"Dev: force rescue all {(v == 1 ? "on" : "off")}"); },
-                loader: () => DeityRunMod.GS.TestRescueAll ? 1 : 0),
+                saver: v => { BorrowedLightMod.GS.TestRescueAll = v == 1; BorrowedLightMod.Instance.Log($"Dev: force rescue all {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestRescueAll ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Finale next descent",
                 values: new[] { "Off", "On" },
                 description: "Testing: the next drop down the well goes to the Pure Vessel, whatever the loop count",
-                saver: v => { DeityRunMod.GS.TestFinale = v == 1; DeityRunMod.Instance.Log($"Dev: finale next descent {(v == 1 ? "on" : "off")}"); },
-                loader: () => DeityRunMod.GS.TestFinale ? 1 : 0),
+                saver: v => { BorrowedLightMod.GS.TestFinale = v == 1; BorrowedLightMod.Instance.Log($"Dev: finale next descent {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestFinale ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "All tithes found",
                 values: new[] { "Off", "On" },
                 description: "Testing: every built tithe can be chosen on the Tithes menu",
-                saver: v => { DeityRunMod.GS.UnlockAllTithes = v == 1; DeityRunMod.Instance.Log($"Dev: all tithes found {(v == 1 ? "on" : "off")}"); },
-                loader: () => DeityRunMod.GS.UnlockAllTithes ? 1 : 0),
+                saver: v => { BorrowedLightMod.GS.UnlockAllTithes = v == 1; BorrowedLightMod.Instance.Log($"Dev: all tithes found {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.UnlockAllTithes ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Tablet every descent",
                 values: new[] { "Off", "On" },
                 description: "Testing: from the next new descent, each holds a tithe's tablet, found ones too",
-                saver: v => { DeityRunMod.GS.TestTablets = v == 1; DeityRunMod.Instance.Log($"Dev: tablet every descent {(v == 1 ? "on" : "off")}"); },
-                loader: () => DeityRunMod.GS.TestTablets ? 1 : 0),
+                saver: v => { BorrowedLightMod.GS.TestTablets = v == 1; BorrowedLightMod.Instance.Log($"Dev: tablet every descent {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestTablets ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Dream loops now",
                 values: new[] { "Off", "On" },
                 description: "Testing, in a won save: every loop ends in a Godhome dream, as past loop 12",
-                saver: v => { DeityRunMod.GS.TestEndless = v == 1; DeityRunMod.Instance.Log($"Dev: dream loops now {(v == 1 ? "on" : "off")}"); },
-                loader: () => DeityRunMod.GS.TestEndless ? 1 : 0),
+                saver: v => { BorrowedLightMod.GS.TestEndless = v == 1; BorrowedLightMod.Instance.Log($"Dev: dream loops now {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestEndless ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Reset challenge rewards",
@@ -101,7 +101,7 @@ namespace DeityRun
                 saver: v =>
                 {
                     if (v != 1) return;
-                    if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: ending the guardian fight needs dev mode on"); return; }
+                    if (!BorrowedLightMod.GS.DevMode) { BorrowedLightMod.Instance.LogWarn("Dev: ending the guardian fight needs dev mode on"); return; }
                     if (!SaveLoaded("ending the guardian fight")) return;
                     Guardians.GuardianTracker.EndByHand();
                 },
@@ -114,7 +114,7 @@ namespace DeityRun
                 saver: v =>
                 {
                     if (v != 1) return;
-                    if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: calling the Shade needs dev mode on"); return; }
+                    if (!BorrowedLightMod.GS.DevMode) { BorrowedLightMod.Instance.LogWarn("Dev: calling the Shade needs dev mode on"); return; }
                     if (!SaveLoaded("calling the Shade")) return;
                     Blessings.ShadeAlly.CallByHand();
                 },
@@ -128,7 +128,7 @@ namespace DeityRun
                 {
                     if (v == 2) { Run.RoomFoes.StopScan(); return; }
                     if (v != 1) return;
-                    if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: counting foes needs dev mode on"); return; }
+                    if (!BorrowedLightMod.GS.DevMode) { BorrowedLightMod.Instance.LogWarn("Dev: counting foes needs dev mode on"); return; }
                     if (!SaveLoaded("counting foes")) return;
                     Run.RoomFoes.StartScan();
                 },
@@ -141,20 +141,20 @@ namespace DeityRun
                 saver: v =>
                 {
                     if (v == 0) return;
-                    if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: infecting the Crossroads needs dev mode on"); return; }
+                    if (!BorrowedLightMod.GS.DevMode) { BorrowedLightMod.Instance.LogWarn("Dev: infecting the Crossroads needs dev mode on"); return; }
                     if (!SaveLoaded("infecting the Crossroads")) return;
                     PlayerData.instance.SetBool(nameof(PlayerData.crossroadsInfected), v == 1);
-                    DeityRunMod.Instance.Log($"Dev: the Crossroads {(v == 1 ? "infected" : "cured")} from the next room");
+                    BorrowedLightMod.Instance.Log($"Dev: the Crossroads {(v == 1 ? "infected" : "cured")} from the next room");
                 },
                 loader: () => 0),
         };
 
         private static bool SaveLoaded(string what)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls != null && ls.IsDeityRun && PlayerData.instance != null && GameManager.instance != null
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls != null && ls.IsBorrowedLight && PlayerData.instance != null && GameManager.instance != null
                 && !GameManager.instance.sceneName.StartsWith("Menu_")) return true;
-            DeityRunMod.Instance.LogWarn($"Dev: {what} needs a Deity Run save loaded (use the pause menu's options)");
+            BorrowedLightMod.Instance.LogWarn($"Dev: {what} needs a Borrowed Light save loaded (use the pause menu's options)");
             return false;
         }
 
@@ -162,7 +162,7 @@ namespace DeityRun
         public static void ResetChallengeRewards()
         {
             if (!SaveLoaded("resetting challenge rewards")) return;
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             ls.LeftFavor = false;
             ls.RightFavor = false;
             ls.LeftAttemptLoop = -1;
@@ -171,21 +171,21 @@ namespace DeityRun
             ls.Nightmares = 0;
 
             int tokens = ChallengeCourses.All.Sum(ChallengeCourses.RefreshToken);
-            DeityRunMod.Instance.Log($"Dev: challenge rewards reset (favors, {tokens} token(s), the left attempt, counts, nightmares); charm costs update in the next room");
+            BorrowedLightMod.Instance.Log($"Dev: challenge rewards reset (favors, {tokens} token(s), the left attempt, counts, nightmares); charm costs update in the next room");
         }
 
         public static void GrantFavors(bool left, bool right)
         {
-            if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: granting favors needs dev mode on"); return; }
+            if (!BorrowedLightMod.GS.DevMode) { BorrowedLightMod.Instance.LogWarn("Dev: granting favors needs dev mode on"); return; }
             if (!SaveLoaded("granting favors")) return;
-            if (left) DeityRunMod.LS.LeftFavor = true;
-            if (right) DeityRunMod.LS.RightFavor = true;
-            DeityRunMod.Instance.Log($"Dev: granted the {(left && right ? "left and right favors" : left ? "left favor" : "right favor")} ({DeityRunMod.LS.Deity}); costs update in the next room");
+            if (left) BorrowedLightMod.LS.LeftFavor = true;
+            if (right) BorrowedLightMod.LS.RightFavor = true;
+            BorrowedLightMod.Instance.Log($"Dev: granted the {(left && right ? "left and right favors" : left ? "left favor" : "right favor")} ({BorrowedLightMod.LS.Deity}); costs update in the next room");
         }
 
         public static void GiveCourseAbilities()
         {
-            if (!DeityRunMod.GS.DevMode) { DeityRunMod.Instance.LogWarn("Dev: giving abilities needs dev mode on"); return; }
+            if (!BorrowedLightMod.GS.DevMode) { BorrowedLightMod.Instance.LogWarn("Dev: giving abilities needs dev mode on"); return; }
             if (!SaveLoaded("giving abilities")) return;
             PlayerData pd = PlayerData.instance;
             foreach (string b in new[] { "hasDash", "canDash", "hasWalljump", "canWallJump", "hasSuperDash", "canSuperDash", "hasDoubleJump" })
@@ -196,7 +196,7 @@ namespace DeityRun
                 if (split != null) { split.hasWalljumpLeft = true; split.hasWalljumpRight = true; }
             }
             catch { /* no split claw on this save */ }
-            DeityRunMod.Instance.Log("Dev: gave Mothwing Cloak, Mantis Claw (both halves), Crystal Heart and Monarch Wings");
+            BorrowedLightMod.Instance.Log("Dev: gave Mothwing Cloak, Mantis Claw (both halves), Crystal Heart and Monarch Wings");
         }
     }
 }

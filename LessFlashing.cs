@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using Modding;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>
     /// The Less Flashing Lights mod (Arwangha), if it's installed and on (0.9.176). Its "Remove CDash
@@ -33,7 +33,7 @@ namespace DeityRun
                     if (!logged)
                     {
                         logged = true;
-                        DeityRunMod.Instance.Log($"Less Flashing Lights found: \"Remove CDash flashes\" is {(off ? "on, so the trained arts' flashes are left out" : "off")}");
+                        BorrowedLightMod.Instance.Log($"Less Flashing Lights found: \"Remove CDash flashes\" is {(off ? "on, so the trained arts' flashes are left out" : "off")}");
                     }
                     return off;
                 }

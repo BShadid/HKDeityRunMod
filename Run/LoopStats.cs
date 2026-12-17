@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
+using BorrowedLight.Generation;
 using ItemChanger;
 using ItemChanger.Internal;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Measures each loop for the report shown back in Dirtmouth (UI/LoopReportScreen.cs), and names
@@ -28,15 +28,16 @@ namespace DeityRun.Run
         {
             On.HeroController.AddGeo += (orig, self, amount) =>
             {
-                if (Active) DeityRunMod.LS.LoopGeoCollected += Math.Max(0, amount);
+                if (Active) BorrowedLightMod.LS.LoopGeoCollected += Math.Max(0, amount);
                 orig(self, amount);
             };
             Modding.ModHooks.TakeHealthHook += damage =>
             {
                 if (Active && damage > 0)
                 {
-                    DeityRunMod.LS.LoopHits++;
-                    DeityRunMod.LS.LoopMasksLost += damage;
+                    BorrowedLightMod.LS.LoopHits++;
+                    BorrowedLightMod.LS.LoopMasksLost += damage;
+                    Blessings.BladeFeats.OnHurtInDescent();
                 }
                 return damage;
             };
@@ -46,8 +47,8 @@ namespace DeityRun.Run
                 // Which room each grub was freed in, so a room met again in a later loop doesn't
                 // count its freed grubs as waiting (0.6.9 graded loop 7 "0 of 2" for two grubs freed
                 // in earlier loops).
-                LocalSettings ls = DeityRunMod.LS;
-                if (name == nameof(PlayerData.grubsCollected) && ls != null && ls.IsDeityRun && PlayerData.instance != null)
+                LocalSettings ls = BorrowedLightMod.LS;
+                if (name == nameof(PlayerData.grubsCollected) && ls != null && ls.IsBorrowedLight && PlayerData.instance != null)
                 {
                     int freed = value - PlayerData.instance.GetInt(name);
                     string scene = GameManager.instance?.sceneName;
@@ -67,7 +68,7 @@ namespace DeityRun.Run
         /// </summary>
         private static int FreedIn(string scene)
         {
-            DeityRunMod.LS.GrubsFreedByScene.TryGetValue(scene, out int counted);
+            BorrowedLightMod.LS.GrubsFreedByScene.TryGetValue(scene, out int counted);
             int saved = 0;
             try
             {
@@ -78,11 +79,11 @@ namespace DeityRun.Run
             return Math.Max(counted, saved);
         }
 
-        private static bool Active => DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && DeityRunMod.LS.LoopActive;
+        private static bool Active => BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BorrowedLightMod.LS.LoopActive;
 
         public static void OnLoopStart()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             ls.LoopGeoCollected = 0;
             ls.LoopHits = 0;
             ls.LoopMasksLost = 0;
@@ -93,7 +94,7 @@ namespace DeityRun.Run
 
         public static void OnRoomEntered(string scene)
         {
-            if (Active && LoopChain.IsChainScene(scene)) DeityRunMod.LS.LoopRoomsSeen.Add(scene);
+            if (Active && LoopChain.IsChainScene(scene)) BorrowedLightMod.LS.LoopRoomsSeen.Add(scene);
         }
 
         /// <summary>
@@ -105,7 +106,7 @@ namespace DeityRun.Run
             if (sheet != "Titles" || !Active || GameManager.instance == null) return orig;
             if (GameManager.instance.sceneName != LoopChain.StartScene) return orig;
             if (!key.StartsWith("CROSSROADS")) return orig;
-            int loop = DeityRunMod.LS.LoopsCompleted + 1;
+            int loop = BorrowedLightMod.LS.LoopsCompleted + 1;
             if (key.EndsWith("_MAIN")) return $"Descent {loop} of {Generation.LoopPlans.RunLoops}";
             if (key.EndsWith("_SUPER") || key.EndsWith("_SUB")) return "";
             return orig;
@@ -134,14 +135,14 @@ namespace DeityRun.Run
         public static (int main, int branches) CountWaitingGrubs(LoopLayout layout)
         {
             var (main, branches) = GrubsIn(layout, onlyWaiting: true);
-            DeityRunMod.LS.LoopGrubsWaiting = main + branches;
+            BorrowedLightMod.LS.LoopGrubsWaiting = main + branches;
             return (main, branches);
         }
 
         /// <summary>The loop just cleared, measured and graded. Saved with the run.</summary>
         public static LoopReport Report(int loop, LoopLayout layout, int seconds)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             var r = new LoopReport { Loop = loop, Seconds = seconds, Geo = ls.LoopGeoCollected, Hits = ls.LoopHits, MasksLost = ls.LoopMasksLost };
 
             if (layout != null)

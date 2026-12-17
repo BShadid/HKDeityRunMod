@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Heavy Carapace's punchline (0.9.135): a Knight carrying the full load (at the run's cap, 6
@@ -31,7 +31,7 @@ namespace DeityRun.Run
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Carapace Bench");
+            var go = new GameObject("BorrowedLight Carapace Bench");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<CarapaceBench>();
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) =>
@@ -41,7 +41,7 @@ namespace DeityRun.Run
                 brokenBench = null;
                 held.Clear();
                 wreckFloor = null;
-                if (DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun && instance != null) instance.StartCoroutine(Scout(to.name));
+                if (BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && instance != null) instance.StartCoroutine(Scout(to.name));
             };
             Modding.ModHooks.SetPlayerBoolHook += (name, value) =>
             {
@@ -52,8 +52,8 @@ namespace DeityRun.Run
 
         // The broken bench (0.9.136, from 0.9.135's scout): in a City room, at the top of the scene.
         private const string DefaultScene = "Ruins2_07", DefaultPath = "broken_bench_02";
-        private static string BenchScene => string.IsNullOrEmpty(DeityRunMod.GS?.BrokenBenchScene) ? DefaultScene : DeityRunMod.GS.BrokenBenchScene;
-        private static string BenchPath => string.IsNullOrEmpty(DeityRunMod.GS?.BrokenBenchPath) ? DefaultPath : DeityRunMod.GS.BrokenBenchPath;
+        private static string BenchScene => string.IsNullOrEmpty(BorrowedLightMod.GS?.BrokenBenchScene) ? DefaultScene : BorrowedLightMod.GS.BrokenBenchScene;
+        private static string BenchPath => string.IsNullOrEmpty(BorrowedLightMod.GS?.BrokenBenchPath) ? DefaultPath : BorrowedLightMod.GS.BrokenBenchPath;
 
         /// <summary>The broken bench, loaded with the mod.</summary>
         public static List<(string, string)> PreloadNames() => new List<(string, string)> { (BenchScene, BenchPath) };
@@ -62,7 +62,7 @@ namespace DeityRun.Run
         {
             if (preloaded != null && preloaded.TryGetValue(BenchScene, out var objects) && objects.TryGetValue(BenchPath, out GameObject go) && go != null)
                 template = Group(new List<GameObject> { go }, $"{BenchScene}/{BenchPath} (loaded with the mod)");
-            else DeityRunMod.Instance.LogWarn($"Heavy Carapace: the broken bench {BenchScene}/{BenchPath} didn't load; it's copied when the Knight first enters a room with it");
+            else BorrowedLightMod.Instance.LogWarn($"Heavy Carapace: the broken bench {BenchScene}/{BenchPath} didn't load; it's copied when the Knight first enters a room with it");
         }
 
         // ---- The scout, and the broken bench's picture ----
@@ -77,10 +77,10 @@ namespace DeityRun.Run
                 UnityEngine.SceneManagement.Scene here = UnityEngine.SceneManagement.SceneManager.GetSceneByName(scene);
                 benches = FindObjectsOfType<Renderer>(true)
                     .Where(r => r != null && r.gameObject.scene == here && r.gameObject.name.IndexOf("bench", StringComparison.OrdinalIgnoreCase) >= 0
-                        && !r.gameObject.name.StartsWith("DeityRun"))
+                        && !r.gameObject.name.StartsWith("BorrowedLight"))
                     .ToList();
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Bench scout: {e.Message}"); yield break; }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Bench scout: {e.Message}"); yield break; }
             if (benches.Count == 0) yield break;
             if (scene == LoopChain.HubScene)
             {
@@ -88,13 +88,13 @@ namespace DeityRun.Run
                 if (home != null) Learn(ModelOf(home));
             }
 
-            if (DeityRunMod.GS.ScoutBenches && scouted.Add(scene))
-                DeityRunMod.Instance.Log($"Bench scout: in {scene}: " + string.Join("; ", benches.Select(r =>
+            if (BorrowedLightMod.GS.ScoutBenches && scouted.Add(scene))
+                BorrowedLightMod.Instance.Log($"Bench scout: in {scene}: " + string.Join("; ", benches.Select(r =>
                     $"{Path(r.transform)}{(r.gameObject.activeInHierarchy ? "" : " (off)")} at ({r.transform.position.x:0.0}, {r.transform.position.y:0.0}), " +
                     $"{r.bounds.size.x:0.0}x{r.bounds.size.y:0.0}{(r.GetComponentsInParent<PlayMakerFSM>(true).Any(f => f.FsmName == "Bench Control") ? ", a bench to sit on" : "")}").ToArray()));
 
             if (template != null) yield break;
-            string[] words = (DeityRunMod.GS.BrokenBenchMatch ?? "").Split(',').Select(w => w.Trim()).Where(w => w.Length > 0).ToArray();
+            string[] words = (BorrowedLightMod.GS.BrokenBenchMatch ?? "").Split(',').Select(w => w.Trim()).Where(w => w.Length > 0).ToArray();
             List<GameObject> broken = benches
                 .Where(r => r.gameObject.activeInHierarchy && words.Any(w => r.gameObject.name.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0)
                     && !r.GetComponentsInParent<PlayMakerFSM>(true).Any(f => f.FsmName == "Bench Control"))
@@ -122,7 +122,7 @@ namespace DeityRun.Run
                 }
             Vector3 foot = any ? new Vector3(all.center.x, all.min.y, pieces[0].transform.position.z) : pieces[0].transform.position;
 
-            var group = new GameObject("DeityRun Broken Bench");
+            var group = new GameObject("BorrowedLight Broken Bench");
             group.SetActive(false);
             DontDestroyOnLoad(group);
             foreach (GameObject p in pieces)
@@ -137,7 +137,7 @@ namespace DeityRun.Run
                 copy.SetActive(true);
             }
             templateFrom = from;
-            DeityRunMod.Instance.Log($"Heavy Carapace: the broken bench kept from {from}: {string.Join(", ", pieces.Select(p => Path(p.transform)).ToArray())}, " +
+            BorrowedLightMod.Instance.Log($"Heavy Carapace: the broken bench kept from {from}: {string.Join(", ", pieces.Select(p => Path(p.transform)).ToArray())}, " +
                 $"{(any ? $"{all.size.x:0.0}x{all.size.y:0.0}" : "no picture")}");
             return group;
         }
@@ -188,7 +188,7 @@ namespace DeityRun.Run
             float bottom = body != null
                 ? hero.transform.TransformPoint(new Vector3(body.offset.x, body.offset.y - body.size.y / 2f, 0f)).y
                 : (hero.GetComponent<Renderer>()?.bounds.min.y ?? y);
-            return floor + (y - bottom) - (body != null ? DeityRunMod.GS.CarapaceBenchSitLower : 0f);
+            return floor + (y - bottom) - (body != null ? BorrowedLightMod.GS.CarapaceBenchSitLower : 0f);
         }
 
         // ---- Keeping the Knight on the floor while they sit in the wreck (0.9.140, 0.9.141) ----
@@ -222,7 +222,7 @@ namespace DeityRun.Run
             clip = anim != null && anim.CurrentClip != null ? anim.CurrentClip.name : null;
             if (clip == null) return false;
             if (clip.StartsWith("Sit", StringComparison.Ordinal)) return true;
-            string set = DeityRunMod.GS.CarapaceBenchHoldClips ?? "";
+            string set = BorrowedLightMod.GS.CarapaceBenchHoldClips ?? "";
             if (set != holdSet) { holdSet = set; holdWords = set.Split(',').Select(w => w.Trim()).Where(w => w.Length > 0).ToArray(); }
             foreach (string w in holdWords)
                 if (clip.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0) return true;
@@ -269,7 +269,7 @@ namespace DeityRun.Run
                     Trail(hero, clip, false);
                     if (Time.unscaledTime > trailUntil)
                     {
-                        DeityRunMod.Instance.Log($"Heavy Carapace: the Knight's clips around the sit (height above sitting on the floor): {string.Join(" > ", trail.ToArray())}");
+                        BorrowedLightMod.Instance.Log($"Heavy Carapace: the Knight's clips around the sit (height above sitting on the floor): {string.Join(" > ", trail.ToArray())}");
                         trail.Clear();
                         trailLast = null;
                         trailUntil = -1f;
@@ -300,7 +300,7 @@ namespace DeityRun.Run
         private static void LetGo(string why)
         {
             if (!holding) return;
-            DeityRunMod.Instance.Log($"Heavy Carapace: sat in the wreck, on the floor from the first frame (clip {firstClip}, " +
+            BorrowedLightMod.Instance.Log($"Heavy Carapace: sat in the wreck, on the floor from the first frame (clip {firstClip}, " +
                 $"{(firstAtBench ? "resting already" : "before the rest began")}); put back down {putBack} time(s) (at most {putBackMost:0.00} up) until they {why}");
             holding = false;
             putBack = 0;
@@ -314,8 +314,8 @@ namespace DeityRun.Run
         /// </summary>
         private static float ToFloor(Transform who, Renderer pic, float? floor)
         {
-            float drop = floor.HasValue && pic != null ? pic.bounds.min.y - floor.Value - 0.02f : DeityRunMod.GS.CarapaceBenchSitDrop;
-            if (!floor.HasValue) DeityRunMod.Instance.LogWarn($"Heavy Carapace: no floor found under {who.name}; dropped {drop:0.00}");
+            float drop = floor.HasValue && pic != null ? pic.bounds.min.y - floor.Value - 0.02f : BorrowedLightMod.GS.CarapaceBenchSitDrop;
+            if (!floor.HasValue) BorrowedLightMod.Instance.LogWarn($"Heavy Carapace: no floor found under {who.name}; dropped {drop:0.00}");
             drop = Mathf.Clamp(drop, 0f, 1.5f);
             who.position -= new Vector3(0f, drop, 0f);
             return drop;
@@ -325,7 +325,7 @@ namespace DeityRun.Run
 
         // ---- The bench giving way ----
 
-        public static int Threshold => DeityRunMod.GS.CarapaceBenchMasks;
+        public static int Threshold => BorrowedLightMod.GS.CarapaceBenchMasks;
 
         private void Sat()
         {
@@ -381,7 +381,7 @@ namespace DeityRun.Run
                     Renderer seat = Seat(brokenBench);
                     if (seat != null) foreach (Renderer r in BenchPictures(brokenBench, seat.bounds)) r.enabled = false;
                 }
-                if (i == 0) yield return new WaitForSeconds(DeityRunMod.GS.CarapaceBenchDelay);
+                if (i == 0) yield return new WaitForSeconds(BorrowedLightMod.GS.CarapaceBenchDelay);
             }
         }
 
@@ -409,16 +409,16 @@ namespace DeityRun.Run
         /// <summary>Dirtmouth's bench, as drawn: kept in the settings, so a run loaded away from Dirtmouth knows it.</summary>
         private static void Learn(string model)
         {
-            if (string.IsNullOrEmpty(model) || DeityRunMod.GS.CarapaceBenchHomeModel == model) return;
-            DeityRunMod.GS.CarapaceBenchHomeModel = model;
-            DeityRunMod.Instance.Log($"Heavy Carapace: Dirtmouth's bench is drawn from {model}; benches drawn the same can give way");
+            if (string.IsNullOrEmpty(model) || BorrowedLightMod.GS.CarapaceBenchHomeModel == model) return;
+            BorrowedLightMod.GS.CarapaceBenchHomeModel = model;
+            BorrowedLightMod.Instance.Log($"Heavy Carapace: Dirtmouth's bench is drawn from {model}; benches drawn the same can give way");
         }
 
         /// <summary>The pictures of benches that break: <see cref="GlobalSettings.CarapaceBenchModels"/>, or (empty) Dirtmouth's.</summary>
         private static List<string> Allowed()
         {
-            string set = DeityRunMod.GS.CarapaceBenchModels;
-            if (string.IsNullOrEmpty(set)) set = DeityRunMod.GS.CarapaceBenchHomeModel ?? "";
+            string set = BorrowedLightMod.GS.CarapaceBenchModels;
+            if (string.IsNullOrEmpty(set)) set = BorrowedLightMod.GS.CarapaceBenchHomeModel ?? "";
             return set.Split(',').Select(w => w.Trim()).Where(w => w.Length > 0).ToList();
         }
 
@@ -433,7 +433,7 @@ namespace DeityRun.Run
                 .FirstOrDefault();
             if (bench == null || Vector2.Distance(bench.transform.position, hero.transform.position) > 5f)
             {
-                DeityRunMod.Instance.Log("Heavy Carapace: sat with the full load, but no bench was found to give way");
+                BorrowedLightMod.Instance.Log("Heavy Carapace: sat with the full load, but no bench was found to give way");
                 yield break;
             }
             // Only a bench drawn like Dirtmouth's (0.9.143): the broken bench is that bench, broken,
@@ -444,19 +444,19 @@ namespace DeityRun.Run
             if (model == null || !allowed.Contains(model))
             {
                 if (held.Add(scene))
-                    DeityRunMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} in {scene} holds under {masks} masks: it isn't drawn like Dirtmouth's bench " +
+                    BorrowedLightMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} in {scene} holds under {masks} masks: it isn't drawn like Dirtmouth's bench " +
                         $"(its picture: {model ?? "none of its own"}; benches that break: {(allowed.Count == 0 ? "not known yet, until Dirtmouth's bench is seen" : string.Join(", ", allowed.ToArray()))})");
                 yield break;
             }
             if (template == null)
             {
-                DeityRunMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} would give way under {masks} masks, but the broken bench isn't known yet " +
+                BorrowedLightMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} would give way under {masks} masks, but the broken bench isn't known yet " +
                     "(enter its City room once this session, or set BrokenBenchScene and BrokenBenchPath)");
                 yield break;
             }
             brokenIn = scene;
             // The Knight settles onto it first.
-            yield return new WaitForSeconds(DeityRunMod.GS.CarapaceBenchDelay);
+            yield return new WaitForSeconds(BorrowedLightMod.GS.CarapaceBenchDelay);
             if (GameManager.instance.sceneName != scene || bench == null) yield break;
 
             Renderer seatPic = Seat(bench);
@@ -467,7 +467,7 @@ namespace DeityRun.Run
             brokenBench = bench;
 
             GameObject wreck = Instantiate(template);
-            wreck.name = "DeityRun Broken Bench (sat on)";
+            wreck.name = "BorrowedLight Broken Bench (sat on)";
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(wreck, UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             wreck.transform.position = new Vector3(was.center.x, floor ?? was.min.y, seatPic != null ? seatPic.transform.position.z : bench.transform.position.z);
             wreck.SetActive(true);
@@ -495,7 +495,7 @@ namespace DeityRun.Run
             foreach (Transform t in sitters)
             {
                 if (t == null || t.gameObject.scene.name != scene || t.IsChildOf(bench.transform) || t.IsChildOf(hero.transform)
-                    || t.IsChildOf(wreck.transform) || t.gameObject.name.StartsWith("DeityRun")) continue;
+                    || t.IsChildOf(wreck.transform) || t.gameObject.name.StartsWith("BorrowedLight")) continue;
                 Renderer pic = t.GetComponent<Renderer>() ?? t.GetComponentInChildren<Renderer>();
                 if (pic == null || !pic.enabled) continue;
                 Bounds b = pic.bounds;
@@ -512,7 +512,7 @@ namespace DeityRun.Run
                 t.position -= new Vector3(0f, drop, 0f);
                 others.Add($"{t.gameObject.name} ({drop:0.00} down{Unbench(t)})");
             }
-            DeityRunMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} gave way under {masks} lifeblood masks in {scene} " +
+            BorrowedLightMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} gave way under {masks} lifeblood masks in {scene} " +
                 $"(the broken bench from {templateFrom}; {pictures.Count} picture{(pictures.Count == 1 ? "" : "s")} hidden; the Knight {drop:0.00} down" +
                 $"{(others.Count > 0 ? "; with them " + string.Join(", ", others.ToArray()) : "")}; whole again when the room loads)");
         }

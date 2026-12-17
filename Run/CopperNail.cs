@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Blessings;
+using BorrowedLight.Blessings;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Copper Nail (0.9.197), the Sage's own tithe: the nail is recast in copper. It swings
@@ -43,7 +43,7 @@ namespace DeityRun.Run
         public static bool InForce => Tithes.IsOn(Tithes.CopperNail);
 
         /// <summary>How much longer each swing takes: 0.2 is 20% slower.</summary>
-        public static float Slow => Mathf.Clamp(DeityRunMod.GS.CopperNailSlow, 0f, 2f);
+        public static float Slow => Mathf.Clamp(BorrowedLightMod.GS.CopperNailSlow, 0f, 2f);
 
         /// <summary>The Blessing page's line (0.9.202), while the tithe is in force.</summary>
         public static string Summary() =>
@@ -52,7 +52,7 @@ namespace DeityRun.Run
         public static void Hook()
         {
             Modding.ModHooks.HeroUpdateHook += OnHeroUpdate;
-            var go = new GameObject("DeityRun Copper Nail");
+            var go = new GameObject("BorrowedLight Copper Nail");
             Object.DontDestroyOnLoad(go);
             go.AddComponent<Look>();
         }
@@ -65,7 +65,7 @@ namespace DeityRun.Run
                 HeroController hero = HeroController.instance;
                 if (hero == null) return;
                 bool on = InForce;
-                bool over = on && DeityRunMod.GS.CopperNailOverSkins;
+                bool over = on && BorrowedLightMod.GS.CopperNailOverSkins;
                 Tint(hero, on, over);
                 OverSkins(over);
             }
@@ -109,7 +109,7 @@ namespace DeityRun.Run
             hero.ATTACK_DURATION_CH = baseDurationQuick * k;
             BladeFavors.ScaleSlashAnimations(hero, 1f / k);
 
-            DeityRunMod.Instance.Log(on
+            BorrowedLightMod.Instance.Log(on
                 ? $"Copper Nail: the nail swings {slow * 100:0}% slower (cooldown {baseCooldown:0.###} -> {hero.ATTACK_COOLDOWN_TIME:0.###}, with Quick Slash {baseCooldownQuick:0.###} -> {hero.ATTACK_COOLDOWN_TIME_CH:0.###}; swing {baseDuration:0.###} -> {hero.ATTACK_DURATION:0.###})"
                 : "Copper Nail: off; the nail swings at its own speed again");
         }
@@ -123,7 +123,7 @@ namespace DeityRun.Run
             get
             {
                 if (copper.a > 0f) return copper;
-                if (!ColorUtility.TryParseHtmlString("#" + (DeityRunMod.GS.CopperNailColor ?? "").TrimStart('#'), out copper))
+                if (!ColorUtility.TryParseHtmlString("#" + (BorrowedLightMod.GS.CopperNailColor ?? "").TrimStart('#'), out copper))
                     copper = new Color(0.96f, 0.6f, 0.37f, 1f);
                 copper.a = 1f;
                 return copper;
@@ -154,7 +154,7 @@ namespace DeityRun.Run
             if (on && !loggedTint)
             {
                 loggedTint = true;
-                DeityRunMod.Instance.Log($"Copper Nail: {slashes.Count} slash picture(s) tinted copper (#{ColorUtility.ToHtmlStringRGB(c)}): " +
+                BorrowedLightMod.Instance.Log($"Copper Nail: {slashes.Count} slash picture(s) tinted copper (#{ColorUtility.ToHtmlStringRGB(c)}): " +
                     string.Join(", ", slashes.Where(s => s != null).Select(s => s.gameObject.name).Distinct()));
             }
         }
@@ -179,7 +179,7 @@ namespace DeityRun.Run
             if (coloured.TryGetValue(tex, out bool known)) return known;
             bool result = false;
             try { result = Measure(tex); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Copper Nail: couldn't look at \"{tex.name}\"'s colours ({e.Message}); taken as the game's own"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Copper Nail: couldn't look at \"{tex.name}\"'s colours ({e.Message}); taken as the game's own"); }
             coloured[tex] = result;
             return result;
         }
@@ -229,7 +229,7 @@ namespace DeityRun.Run
             }
             if (rects.Count == 0)
             {
-                DeityRunMod.Instance.Log($"Copper Nail: no slash effect pictures found in \"{tex.name}\"; taken as the game's own");
+                BorrowedLightMod.Instance.Log($"Copper Nail: no slash effect pictures found in \"{tex.name}\"; taken as the game's own");
                 return false;
             }
 
@@ -265,8 +265,8 @@ namespace DeityRun.Run
                 RenderTexture.ReleaseTemporary(rt);
             }
             float share = visible > 0 ? vivid / (float)visible : 0f;
-            bool result = share > DeityRunMod.GS.CopperSkinColouredPart;
-            DeityRunMod.Instance.Log($"Copper Nail: the slashes in \"{tex.name}\" ({rects.Count} picture(s) of {string.Join(", ", clipNames.OrderBy(n => n))}) are {share * 100:0}% coloured: " +
+            bool result = share > BorrowedLightMod.GS.CopperSkinColouredPart;
+            BorrowedLightMod.Instance.Log($"Copper Nail: the slashes in \"{tex.name}\" ({rects.Count} picture(s) of {string.Join(", ", clipNames.OrderBy(n => n))}) are {share * 100:0}% coloured: " +
                 (result ? "a skin's own colours, left as they are (\"Copper Nail over skins\" makes them copper)" : "the game's own white, tinted copper") + $" ({clock.ElapsedMilliseconds} ms)");
             return result;
         }
@@ -284,7 +284,7 @@ namespace DeityRun.Run
                 foreach (var kv in swapped)
                     if (kv.Key != null && plain.ContainsValue(kv.Key.sharedMaterial)) kv.Key.sharedMaterial = kv.Value;
                 swapped.Clear();
-                DeityRunMod.Instance.Log("Copper Nail: the slashes are drawn from their own textures again");
+                BorrowedLightMod.Instance.Log("Copper Nail: the slashes are drawn from their own textures again");
                 return;
             }
             foreach (tk2dSprite s in slashes)
@@ -322,11 +322,11 @@ namespace DeityRun.Run
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 Texture2D grey = Colourless(tex);
                 m = new Material(from) { name = from.name + " (copper)", mainTexture = grey };
-                DeityRunMod.Instance.Log($"Copper Nail: a colourless copy of \"{tex.name}\" ({tex.width}x{tex.height}) made for the slashes in {clock.ElapsedMilliseconds} ms, so the copper shows over a skin's colours");
+                BorrowedLightMod.Instance.Log($"Copper Nail: a colourless copy of \"{tex.name}\" ({tex.width}x{tex.height}) made for the slashes in {clock.ElapsedMilliseconds} ms, so the copper shows over a skin's colours");
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Copper Nail: couldn't copy \"{tex.name}\" for the slashes ({e.Message}); the tint stays laid over it");
+                BorrowedLightMod.Instance.LogWarn($"Copper Nail: couldn't copy \"{tex.name}\" for the slashes ({e.Message}); the tint stays laid over it");
             }
             plain[tex] = m;
             return m;
@@ -382,8 +382,8 @@ namespace DeityRun.Run
             foreach (Transform t in attacks)
                 if (t.name.Contains("Slash"))
                     slashes.AddRange(t.GetComponentsInChildren<tk2dSprite>(true));
-            if (InForce || DeityRunMod.GS.DevMode)
-                DeityRunMod.Instance.Log("Copper Nail: the slash pictures and their colours: " + (slashes.Count == 0 ? "none found under Attacks" :
+            if (InForce || BorrowedLightMod.GS.DevMode)
+                BorrowedLightMod.Instance.Log("Copper Nail: the slash pictures and their colours: " + (slashes.Count == 0 ? "none found under Attacks" :
                     string.Join(", ", slashes.Select(s => $"{s.gameObject.name} #{ColorUtility.ToHtmlStringRGBA(s.color)}"))));
         }
     }

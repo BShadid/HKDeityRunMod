@@ -2,12 +2,12 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
-using DeityRun.Guardians;
+using BorrowedLight.Generation;
+using BorrowedLight.Guardians;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Loops past the last (0.9.73), in a save whose Pure Vessel has fallen: each ends not in a guardian's
@@ -25,7 +25,7 @@ namespace DeityRun.Run
     /// </summary>
     internal static class Endless
     {
-        private static LocalSettings LS => DeityRunMod.LS;
+        private static LocalSettings LS => BorrowedLightMod.LS;
 
         /// <summary>The Knight died in a dream arena: the run is over (until the menu).</summary>
         public static bool Fell { get; private set; }
@@ -65,7 +65,7 @@ namespace DeityRun.Run
         public static GuardianInfo Get(string id) => id == null ? null : Arenas.FirstOrDefault(a => a.Id == id);
 
         /// <summary>This loop is past the last, in a won save: it ends in a dream.</summary>
-        public static bool IsDreamLoop(int loop) => (loop > LoopPlans.RunLoops || DeityRunMod.GS.TestEndless) && Finale.Beaten;
+        public static bool IsDreamLoop(int loop) => (loop > LoopPlans.RunLoops || BorrowedLightMod.GS.TestEndless) && Finale.Beaten;
 
         /// <summary>The Knight is in this loop's dream arena.</summary>
         public static bool InDream =>
@@ -77,7 +77,7 @@ namespace DeityRun.Run
             On.GameManager.BeginSceneTransition += (orig, self, info) =>
             {
                 try { Redirect(self.sceneName, info); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Endless: {e}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Endless: {e}"); }
                 orig(self, info);
             };
             ModHooks.BeforePlayerDeadHook += OnDeath;
@@ -108,7 +108,7 @@ namespace DeityRun.Run
             }
             GuardianInfo arena = options[rng.Next(options.Count)];
             LS.GuardianByLoop[loop] = new GuardianPick { Id = arena.Id, Entry = Finale.EntryGate, Exit = Finale.EntryGate };
-            DeityRunMod.Instance.Log($"Loop {loop}, past the last: it ends in a dream of {arena.Name} ({arena.Scene}){(again ? ", fought before: every dream has been had" : $", one of {options.Count} not yet had")}");
+            BorrowedLightMod.Instance.Log($"Loop {loop}, past the last: it ends in a dream of {arena.Name} ({arena.Scene}){(again ? ", fought before: every dream has been had" : $", one of {options.Count} not yet had")}");
             return arena;
         }
 
@@ -126,7 +126,7 @@ namespace DeityRun.Run
                 ChainLink last = layout.MainPath.LastOrDefault();
                 if (last != null) { last.Entry = dream; changed++; }
             }
-            DeityRunMod.Instance.Log($"  The way into {shapedFor} leads into the dream instead: {dream} ({changed} link{(changed == 1 ? "" : "s")})");
+            BorrowedLightMod.Instance.Log($"  The way into {shapedFor} leads into the dream instead: {dream} ({changed} link{(changed == 1 ? "" : "s")})");
             layout.GuardianId = arena.Id;
             layout.GuardianScene = arena.Scene;
             layout.GuardianEntry = Finale.EntryGate;
@@ -137,7 +137,7 @@ namespace DeityRun.Run
 
         private static void Redirect(string from, GameManager.SceneLoadInfo info)
         {
-            if (LS == null || !LS.IsDeityRun || !LS.LoopActive || LS.Layout == null || !LS.Layout.Dream) return;
+            if (LS == null || !LS.IsBorrowedLight || !LS.LoopActive || LS.Layout == null || !LS.Layout.Dream) return;
             string arena = LoopChain.GuardianScene;
 
             // Into the dream: as a Hall of Gods statue sends you, like the finale.
@@ -148,11 +148,11 @@ namespace DeityRun.Run
                 info.PreventCameraFadeOut = true;
                 info.EntryDelay = 0f;
                 GuardianInfo boss = Get(LS.Layout.GuardianId);
-                DeityRunMod.Instance.Log($"Endless: from {from}, the Knight dreams of {boss?.Name ?? LS.Layout.GuardianId} ({arena}, level {DeityRunMod.GS.EndlessBossLevel})");
+                BorrowedLightMod.Instance.Log($"Endless: from {from}, the Knight dreams of {boss?.Name ?? LS.Layout.GuardianId} ({arena}, level {BorrowedLightMod.GS.EndlessBossLevel})");
                 try { PlayerData.instance.SetString("dreamReturnScene", LoopChain.HubScene); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Endless: couldn't set the dream's return: {e.Message}"); }
-                try { Finale.SetUpBossScene(Tithes.BossLevel(DeityRunMod.GS.EndlessBossLevel), GuardianTracker.ArenaSaysDead); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Endless: couldn't set up the arena: {e}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Endless: couldn't set the dream's return: {e.Message}"); }
+                try { Finale.SetUpBossScene(Tithes.BossLevel(BorrowedLightMod.GS.EndlessBossLevel), GuardianTracker.ArenaSaysDead); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Endless: couldn't set up the arena: {e}"); }
                 return;
             }
 
@@ -164,7 +164,7 @@ namespace DeityRun.Run
                 if (PlayerData.instance.health <= 0) DreamDeath($"left the dream dead, to {info.SceneName}");
                 else
                 {
-                    DeityRunMod.Instance.LogWarn($"Endless: the dream let the Knight go alive, to {info.SceneName}, with its fall unseen; counted as won");
+                    BorrowedLightMod.Instance.LogWarn($"Endless: the dream let the Knight go alive, to {info.SceneName}, with its fall unseen; counted as won");
                     GuardianTracker.ArenaSaysDead();
                 }
             }
@@ -173,7 +173,7 @@ namespace DeityRun.Run
             if (from == arena && info.SceneName != LoopChain.HubScene
                 && (info.SceneName.StartsWith("GG_") || info.SceneName.StartsWith("Dream_")))
             {
-                DeityRunMod.Instance.Log($"Endless: the dream's way back went to {info.SceneName}[{info.EntryGateName}]; now Dirtmouth[{Finale.ReturnGate}]");
+                BorrowedLightMod.Instance.Log($"Endless: the dream's way back went to {info.SceneName}[{info.EntryGateName}]; now Dirtmouth[{Finale.ReturnGate}]");
                 info.SceneName = LoopChain.HubScene;
                 info.EntryGateName = Finale.ReturnGate;
             }
@@ -183,14 +183,14 @@ namespace DeityRun.Run
         public static void Won(string how)
         {
             waking = true;
-            DeityRunMod.Instance.Log($"Endless: the dream is won ({how}); the Knight wakes in Dirtmouth soon");
-            GameManager.instance.StartCoroutine(Finale.WakeHome(DeityRunMod.GS.GodhomeLinger, LoopChain.GuardianScene));
+            BorrowedLightMod.Instance.Log($"Endless: the dream is won ({how}); the Knight wakes in Dirtmouth soon");
+            GameManager.instance.StartCoroutine(Finale.WakeHome(BorrowedLightMod.GS.GodhomeLinger, LoopChain.GuardianScene));
         }
 
         /// <summary>Each room entered in a run.</summary>
         public static void OnRoomEntered(string scene)
         {
-            if (LS == null || !LS.IsDeityRun || !Finale.Beaten) return;
+            if (LS == null || !LS.IsBorrowedLight || !Finale.Beaten) return;
             if (LS.LoopActive && LS.Layout != null && LS.Layout.Dream && scene == LoopChain.GuardianScene && !LS.GuardianDefeated)
             {
                 GameManager.instance.StartCoroutine(Finale.WatchForDeath(scene,
@@ -203,7 +203,7 @@ namespace DeityRun.Run
             {
                 waking = false;
                 try { Finale.ClearWhiteSoon(); }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"Endless: couldn't fade the white out: {e.Message}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Endless: couldn't fade the white out: {e.Message}"); }
             }
             KeepRecord(null);
         }
@@ -217,7 +217,7 @@ namespace DeityRun.Run
         {
             try
             {
-                if (LS == null || !LS.IsDeityRun || !Finale.Beaten || PlayerData.instance == null || Fell) return;
+                if (LS == null || !LS.IsBorrowedLight || !Finale.Beaten || PlayerData.instance == null || Fell) return;
                 int loop = LS.LoopsCompleted + 1;
                 string scene = GameManager.instance.sceneName;
                 if (InDream)
@@ -228,7 +228,7 @@ namespace DeityRun.Run
                 if (PlayerData.instance.permadeathMode == 1)
                     KeepRecord(LS.LoopActive ? $"descent {loop}, {scene}" : scene);
             }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Endless: {e}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Endless: {e}"); }
         }
 
         /// <summary>
@@ -242,7 +242,7 @@ namespace DeityRun.Run
             GuardianInfo boss = Get(LS.Layout?.GuardianId);
             string where = $"descent {loop}, the dream of {boss?.Name ?? LoopChain.GuardianScene}";
             Fell = true;
-            DeityRunMod.Instance.Log($"Endless: the Knight fell in {where} ({how}); the run is over");
+            BorrowedLightMod.Instance.Log($"Endless: the Knight fell in {where} ({how}); the run is over");
             KeepRecord(where);
             Finale.BreakSave();
             Finale.HoldAfterLoss(LoopChain.GuardianScene);
@@ -252,25 +252,25 @@ namespace DeityRun.Run
         private static IEnumerator RunOver(int loop, string boss)
         {
             // On the black the run ended in (0.9.76), once it has come.
-            yield return new WaitForSecondsRealtime(DeityRunMod.GS.LossBlackDelay + 1.5f);
+            yield return new WaitForSecondsRealtime(BorrowedLightMod.GS.LossBlackDelay + 1.5f);
             FinaleCard.Show($"Descent {loop} of {LoopPlans.RunLoops}, against {boss ?? "the dream"}",
                 "THE KNIGHT HAS FALLEN",
                 "The run ends here. Its win stays in the record.", 0.5f, always: true);
             yield return new WaitForSecondsRealtime(FinaleCard.Duration);
-            DeityRunMod.Instance.Log("Endless: the run is over; back to the menu");
+            BorrowedLightMod.Instance.Log("Endless: the run is over; back to the menu");
             UIManager.instance.UIReturnToMainMenu();
         }
 
         /// <summary>The run's record (won already) keeps the loops cleared since, and where it ended.</summary>
         private static void KeepRecord(string fellIn)
         {
-            RunRecord r = DeityRunMod.GS.RunHistory.LastOrDefault(x => x.Won && x.Seed == LS.RunSeed);
+            RunRecord r = BorrowedLightMod.GS.RunHistory.LastOrDefault(x => x.Won && x.Seed == LS.RunSeed);
             if (r == null) return;
             bool changed = false;
             if (LS.LoopsCompleted > r.Loops) { r.Loops = LS.LoopsCompleted; changed = true; }
             if (fellIn != null) { r.FellIn = $"{fellIn} (after the win)"; changed = true; }
             if (!changed) return;
-            DeityRunMod.Instance.Log($"Run record: {r.Loops} loops cleared{(fellIn != null ? $", fell in {r.FellIn}" : "")}");
+            BorrowedLightMod.Instance.Log($"Run record: {r.Loops} loops cleared{(fellIn != null ? $", fell in {r.FellIn}" : "")}");
             Finale.SaveRecord();
         }
     }

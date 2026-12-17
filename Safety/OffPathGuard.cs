@@ -1,4 +1,4 @@
-namespace DeityRun.Safety
+namespace BorrowedLight.Safety
 {
     /// <summary>
     /// Some rooms change scene without a door: lifts (the one above King's Station rides up to
@@ -17,27 +17,27 @@ namespace DeityRun.Safety
             On.GameManager.BeginSceneTransition += (orig, self, info) =>
             {
                 try { Redirect(self, info); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Off-path check failed: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Off-path check failed: {e.Message}"); }
                 orig(self, info);
             };
         }
 
         private static void Redirect(GameManager gm, GameManager.SceneLoadInfo info)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun || !ls.LoopActive) return;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight || !ls.LoopActive) return;
 
             string from = gm.sceneName;
             string to = info.SceneName;
             if (string.IsNullOrEmpty(to) || to == from) return;
             if (Rewiring.DoorWay(from, to, info.EntryGateName, out Gate door))
             {
-                DeityRunMod.Instance.Log($"Doors: {from}'s door to {to}[{info.EntryGateName}] leads on in the loop, to {door}");
+                BorrowedLightMod.Instance.Log($"Doors: {from}'s door to {to}[{info.EntryGateName}] leads on in the loop, to {door}");
                 info.SceneName = door.Scene;
                 info.EntryGateName = door.Name;
                 return;
             }
-            if (!DeityRunMod.GS.BlockOffPathTransitions) return;
+            if (!BorrowedLightMod.GS.BlockOffPathTransitions) return;
             if (!LoopChain.IsChainScene(from)) return;            // already somewhere else: not ours to judge
             if (LoopChain.IsChainScene(to) || to == LoopChain.HubScene) return;
             if (to.StartsWith("Dream_") || to.StartsWith("GG_") || to.StartsWith("Menu_") || to.StartsWith("Quit_") || to.StartsWith("Cinematic_")) return;
@@ -48,10 +48,10 @@ namespace DeityRun.Safety
             string gate = Rewiring.CurrentScene == from ? Rewiring.CurrentReturnGate : null;
             if (string.IsNullOrEmpty(gate))
             {
-                DeityRunMod.Instance.LogWarn($"Off-path: {from} -> {to}[{info.EntryGateName}] isn't part of the loop, but there's no door to send the Knight back through");
+                BorrowedLightMod.Instance.LogWarn($"Off-path: {from} -> {to}[{info.EntryGateName}] isn't part of the loop, but there's no door to send the Knight back through");
                 return;
             }
-            DeityRunMod.Instance.Log($"Off-path: {from} -> {to}[{info.EntryGateName}] isn't part of the loop; back into {from}[{gate}]");
+            BorrowedLightMod.Instance.Log($"Off-path: {from} -> {to}[{info.EntryGateName}] isn't part of the loop; back into {from}[{gate}]");
             info.SceneName = from;
             info.EntryGateName = gate;
         }

@@ -1,7 +1,7 @@
 using ItemChanger;
 using ItemChanger.Modules;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>
     /// Creates an ItemChanger profile for each new run.
@@ -17,27 +17,27 @@ namespace DeityRun
         {
             // Runs when the player starts a new game from the menu, before the save is
             // created, which is when ItemChanger expects profiles to be set up. Only for saves
-            // started with the Deity Run button.
+            // started with the Borrowed Light button.
             On.UIManager.StartNewGame += OnStartNewGame;
             On.GameManager.ContinueGame += OnContinueGame;
         }
 
         /// <summary>
-        /// A Deity Run starts in Dirtmouth, skipping the opening and King's Pass. ItemChanger's start
+        /// A Borrowed Light run starts in Dirtmouth, skipping the opening and King's Pass. ItemChanger's start
         /// location loads the new save straight into Town through GameManager.ContinueGame; this
         /// then points the respawn at Dirtmouth's bench, so the Knight wakes sitting on it.
         /// </summary>
         private static void OnContinueGame(On.GameManager.orig_ContinueGame orig, GameManager self)
         {
-            if (DeityRunModeConstructor.BenchStart)
+            if (BorrowedLightModeConstructor.BenchStart)
             {
-                DeityRunModeConstructor.BenchStart = false;
+                BorrowedLightModeConstructor.BenchStart = false;
                 PlayerData pd = self.playerData ?? PlayerData.instance;
                 pd.respawnScene = LoopChain.HubScene;
                 pd.respawnMarkerName = "RestBench";
                 pd.respawnType = 1;   // a bench: sit on it
                 pd.mapZone = GlobalEnums.MapZone.TOWN;
-                DeityRunMod.Instance.Log("New Deity Run: starting on the Dirtmouth bench");
+                BorrowedLightMod.Instance.Log("New Borrowed Light run: starting on the Dirtmouth bench");
             }
             orig(self);
         }
@@ -76,9 +76,9 @@ namespace DeityRun
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"ItemChanger room fixes: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"ItemChanger room fixes: {e.Message}");
             }
-            DeityRunMod.Instance.Log($"ItemChanger room fixes on: {string.Join(", ", ensured)}" +
+            BorrowedLightMod.Instance.Log($"ItemChanger room fixes on: {string.Join(", ", ensured)}" +
                 (missing.Count > 0 ? $"; this ItemChanger has no {string.Join(", ", missing)}" : ""));
         }
 
@@ -94,12 +94,12 @@ namespace DeityRun
 
         private static void OnStartNewGame(On.UIManager.orig_StartNewGame orig, UIManager self, bool permaDeath, bool bossRush)
         {
-            if (DeityRunModeConstructor.Starting)
+            if (BorrowedLightModeConstructor.Starting)
             {
                 // Don't overwrite a profile another mod (e.g. the Randomizer) already made.
                 ItemChangerMod.CreateSettingsProfile(overwrite: false, createDefaultModules: false);
                 ItemChangerMod.Modules.GetOrAdd<TransitionFixes>();
-                // No Elevator Pass in a Deity Run: the lifts stay shut, as in a randomizer run with the
+                // No Elevator Pass in a Borrowed Light run: the lifts stay shut, as in a randomizer run with the
                 // pass randomized and not yet found (the City lift in Ruins2_10b led off the loop).
                 ItemChangerMod.Modules.GetOrAdd<ElevatorPass>().hasElevatorPass = false;
                 // Shows each charm's notch cost after its name, e.g. "Mark of Pride [3]", in pickups and
@@ -115,18 +115,18 @@ namespace DeityRun
                     Y = 0f,
                     MapZone = (int)GlobalEnums.MapZone.TOWN,
                 });
-                DeityRunMod.Instance.Log("ItemChanger profile ready with TransitionFixes, ElevatorPass (no pass) and NotchCostUI");
+                BorrowedLightMod.Instance.Log("ItemChanger profile ready with TransitionFixes, ElevatorPass (no pass) and NotchCostUI");
 
                 try { Rewards.BaseGameReplacements.Apply(); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Couldn't replace base-game pickups: {e}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Couldn't replace base-game pickups: {e}"); }
 
                 try { Challenges.ChallengeCourses.Apply(); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Couldn't place the challenge tokens: {e}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Couldn't place the challenge tokens: {e}"); }
                 try { Hub.Letters.Apply(); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Couldn't give Cornifer his letters: {e}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Couldn't give Cornifer his letters: {e}"); }
 
-                try { Hub.SlyShop.Apply(DeityRunMod.GS.FixedSeed != 0 ? DeityRunMod.GS.FixedSeed : new System.Random().Next()); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogError($"Couldn't stock Sly's shop: {e}"); }
+                try { Hub.SlyShop.Apply(BorrowedLightMod.GS.FixedSeed != 0 ? BorrowedLightMod.GS.FixedSeed : new System.Random().Next()); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Couldn't stock Sly's shop: {e}"); }
             }
             orig(self, permaDeath, bossRush);
         }

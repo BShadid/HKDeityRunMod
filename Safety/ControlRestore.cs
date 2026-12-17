@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-namespace DeityRun.Safety
+namespace BorrowedLight.Safety
 {
     /// <summary>
     /// Full control back on the way home. Desolate Diving out of Dung Defender's arena (0.8.4) left
@@ -68,16 +68,16 @@ namespace DeityRun.Safety
                 bool unsure = !hero.cState.onGround || state == "airborne" || hero.cState.transitioning || !hero.acceptingInput;
                 still = solid && Mathf.Abs(rb.velocity.y) < 0.5f && unsure ? still + Time.deltaTime : 0f;
                 if (still < 0.4f) continue;
-                DeityRunMod.Instance.Log($"Control: home, standing on the street but not landed ({t:0.00}s in; on the ground {hero.cState.onGround}, " +
+                BorrowedLightMod.Instance.Log($"Control: home, standing on the street but not landed ({t:0.00}s in; on the ground {hero.cState.onGround}, " +
                     $"speed {rb.velocity.x:0.0},{rb.velocity.y:0.0}; {StateLine(hero)}); landed by hand");   // 0.9.196: the machine dump dropped: this is the usual way home now, every loop
                 rb.velocity = new Vector2(0f, rb.velocity.y);
                 try { typeof(HeroController).GetMethod("BackOnGround", Any, null, System.Type.EmptyTypes, null)?.Invoke(hero, null); }
-                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Control: the controller's own landing failed: {e.Message}"); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Control: the controller's own landing failed: {e.Message}"); }
                 if (hero.cState.transitioning)
                 {
                     hero.cState.transitioning = false;
                     try { typeof(HeroController).GetMethod("FinishedEnteringScene", Any)?.Invoke(hero, new object[] { true, false }); }
-                    catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Control: couldn't finish the entry: {e.Message}"); }
+                    catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Control: couldn't finish the entry: {e.Message}"); }
                 }
                 Restore("landing home");
                 yield break;
@@ -97,7 +97,7 @@ namespace DeityRun.Safety
                 if (!logged)
                 {
                     logged = true;
-                    DeityRunMod.Instance.Log($"Control: arrived home mid-{spell.ActiveStateName} ({t:0.00}s in, transitioning: {hero.cState.transitioning}); spells set back to idle");
+                    BorrowedLightMod.Instance.Log($"Control: arrived home mid-{spell.ActiveStateName} ({t:0.00}s in, transitioning: {hero.cState.transitioning}); spells set back to idle");
                 }
                 spell.SetState("Inactive");
                 hero.AffectedByGravity(true);
@@ -133,7 +133,7 @@ namespace DeityRun.Safety
                 bool stuck = (spell != null && spellState != "Inactive") || (rb != null && (rb.isKinematic || rb.gravityScale < 0.1f))
                     || hero.cState.invulnerable || !hero.acceptingInput;
                 if (stuck)
-                    DeityRunMod.Instance.Log($"Control: restored after {when} (spells: {spellState}, accepting input: {hero.acceptingInput}, " +
+                    BorrowedLightMod.Instance.Log($"Control: restored after {when} (spells: {spellState}, accepting input: {hero.acceptingInput}, " +
                         $"gravity: {(rb != null ? rb.gravityScale.ToString("0.00") : "?")}, kinematic: {rb != null && rb.isKinematic}, invulnerable: {hero.cState.invulnerable})");
 
                 if (spell != null && spellState != "Inactive") spell.SetState("Inactive");
@@ -150,7 +150,7 @@ namespace DeityRun.Safety
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Control: couldn't fully reset after {when}: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Control: couldn't fully reset after {when}: {e.Message}");
             }
             hero.StartAnimationControl();
             hero.RegainControl();
@@ -184,7 +184,7 @@ namespace DeityRun.Safety
                 InputHandler ih = InputHandler.Instance;
                 ih?.GetType().GetMethod("StartAcceptingInput", Any, null, System.Type.EmptyTypes, null)?.Invoke(ih, null);
             }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Control: couldn't clear the dive after {when}: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Control: couldn't clear the dive after {when}: {e.Message}"); }
         }
 
         /// <summary>
@@ -246,13 +246,13 @@ namespace DeityRun.Safety
                 if (hero.acceptingInput && !relinquished) continue;
                 if (TakenOnPurpose(hero, out string by))
                 {
-                    DeityRunMod.Instance.Log($"Control: taken {t + 0.25f:0.00}s after {when} by {by}; left be");
+                    BorrowedLightMod.Instance.Log($"Control: taken {t + 0.25f:0.00}s after {when} by {by}; left be");
                     yield break;
                 }
                 if (!logged)
                 {
                     logged = true;
-                    DeityRunMod.Instance.Log($"Control: taken again {t + 0.25f:0.00}s after {when} ({StateLine(hero)}); handed back");
+                    BorrowedLightMod.Instance.Log($"Control: taken again {t + 0.25f:0.00}s after {when} ({StateLine(hero)}); handed back");
                 }
                 PlayMakerFSM spell = Fsm(hero, "Spell Control");
                 if (spell != null && spell.ActiveStateName != "Inactive") spell.SetState("Inactive");
@@ -261,7 +261,7 @@ namespace DeityRun.Safety
                 hero.RegainControl();
             }
             HeroController h = HeroController.instance;
-            if (h != null) DeityRunMod.Instance.Log($"Control: 4s after {when}: {StateLine(h)}");
+            if (h != null) BorrowedLightMod.Instance.Log($"Control: 4s after {when}: {StateLine(h)}");
         }
     }
 }

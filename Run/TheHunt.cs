@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
-using DeityRun.Blessings;
+using BorrowedLight.Blessings;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// The Hunt (0.9.90): past the descent's par time (4 minutes, `HuntPar`), a Shade comes out of
@@ -28,7 +28,7 @@ namespace DeityRun.Run
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun The Hunt");
+            var go = new GameObject("BorrowedLight The Hunt");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<TheHunt>();
             // Any room loaded, the same one again included (the Dream Gate return, 0.9.92): the Shade
@@ -49,7 +49,7 @@ namespace DeityRun.Run
             announced = false;
         }
 
-        public static float Par => DeityRunMod.GS.HuntPar;
+        public static float Par => BorrowedLightMod.GS.HuntPar;
 
         /// <summary>
         /// The Hunt's trial taken up mid-descent (0.9.191): the Shade comes now, whatever the clock says,
@@ -57,23 +57,23 @@ namespace DeityRun.Run
         /// </summary>
         public static void StartSoon(float delay)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null) return;
             if (clockLoop != ls.LoopsCompleted + 1) OnLoopStart(ls.LoopsCompleted + 1);
             float was = Clock;
             Clock = Mathf.Max(Clock, Par - Mathf.Max(0f, delay));
-            DeityRunMod.Instance.Log($"The Hunt: its trial taken at {was:0}s into the descent; the Shade comes in {Mathf.Max(0f, Par - Clock):0.0}s");
+            BorrowedLightMod.Instance.Log($"The Hunt: its trial taken at {was:0}s into the descent; the Shade comes in {Mathf.Max(0f, Par - Clock):0.0}s");
         }
 
         /// <summary>Is the Shade hunting now (or would be, in a room it can follow into)?</summary>
-        public static bool Hunting => Tithes.IsOn(Tithes.Hunt) && Clock >= Par && !(DeityRunMod.LS?.GuardianDefeated ?? true);
+        public static bool Hunting => Tithes.IsOn(Tithes.Hunt) && Clock >= Par && !(BorrowedLightMod.LS?.GuardianDefeated ?? true);
 
         private void Update()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             HeroController hero = HeroController.instance;
             string scene = GameManager.instance?.sceneName;
-            bool loop = ls != null && ls.IsDeityRun && ls.LoopActive && !ls.GuardianDefeated;
+            bool loop = ls != null && ls.IsBorrowedLight && ls.LoopActive && !ls.GuardianDefeated;
             if (!loop || hero == null || scene == null || scene == LoopChain.HubScene)
             {
                 Dismiss();
@@ -86,7 +86,7 @@ namespace DeityRun.Run
             // Not in the guardian's room: reaching it ends the hunt.
             if (!Tithes.IsOn(Tithes.Hunt) || Clock < Par || scene == LoopChain.GuardianScene || Endless.InDream || Finale.InFight)
             {
-                if (scene == LoopChain.GuardianScene && shade != null) DeityRunMod.Instance.Log("The Hunt: the guardian's room; the Shade falls back");
+                if (scene == LoopChain.GuardianScene && shade != null) BorrowedLightMod.Instance.Log("The Hunt: the guardian's room; the Shade falls back");
                 Dismiss();
                 HuntShade.StopMusic();
                 return;
@@ -103,13 +103,13 @@ namespace DeityRun.Run
             // The Knight's first steady spot in the room, as they come through its door.
             if (entry == null && !hero.cState.transitioning && hero.acceptingInput) entry = hero.transform.position;
             inRoom += Time.deltaTime;
-            if (shade == null && entry.HasValue && inRoom >= DeityRunMod.GS.HuntArriveDelay && !hero.cState.transitioning && !hero.cState.dead)
+            if (shade == null && entry.HasValue && inRoom >= BorrowedLightMod.GS.HuntArriveDelay && !hero.cState.transitioning && !hero.cState.dead)
             {
                 bool first = !announced;
                 if (!announced)
                 {
                     announced = true;
-                    DeityRunMod.Instance.Log($"The Hunt: par ({Par:0}s) passed in loop {ls.LoopsCompleted + 1}; the Shade hunts");
+                    BorrowedLightMod.Instance.Log($"The Hunt: par ({Par:0}s) passed in loop {ls.LoopsCompleted + 1}; the Shade hunts");
                     FinaleCard.Show("THE HUNT", "SOMETHING FOLLOWS", "It can't be fought. Reach the guardian to be rid of it.");
                 }
                 shade = HuntShade.Make(scene, first, entry.Value);
@@ -165,9 +165,9 @@ namespace DeityRun.Run
             var shadeClips = Resources.FindObjectsOfTypeAll<AudioClip>()
                 .Where(c => c != null && c.name.IndexOf("shade", StringComparison.OrdinalIgnoreCase) >= 0 && !clips.Contains(c)).Distinct().ToList();
             songClip = musicCue == null ? shadeClips.Where(c => c.length > 20f).OrderByDescending(c => c.length).FirstOrDefault() : null;
-            DeityRunMod.Instance.Log($"The Hunt: other loaded clips named for the Shade: {(shadeClips.Count == 0 ? "none" : string.Join(", ", shadeClips.Select(c => $"{c.name} ({c.length:0}s)")))}; song clip {songClip?.name ?? "none"}");
+            BorrowedLightMod.Instance.Log($"The Hunt: other loaded clips named for the Shade: {(shadeClips.Count == 0 ? "none" : string.Join(", ", shadeClips.Select(c => $"{c.name} ({c.length:0}s)")))}; song clip {songClip?.name ?? "none"}");
             var snapshots = values.Where(v => v.value is UnityEngine.Audio.AudioMixerSnapshot).Select(v => $"{v.state}: {((UnityEngine.Object)v.value)?.name}").Distinct();
-            DeityRunMod.Instance.Log($"The Hunt: the Shade's sounds: {string.Join(", ", clips.Select(c => c.name))}; fly loop {flyClip?.name ?? "none"}; " +
+            BorrowedLightMod.Instance.Log($"The Hunt: the Shade's sounds: {string.Join(", ", clips.Select(c => c.name))}; fly loop {flyClip?.name ?? "none"}; " +
                 $"song {musicCue?.name ?? "none"}; snapshots in its machines: {string.Join(", ", snapshots)}; used: {musicSnapshot?.name ?? "none"}");
         }
 
@@ -181,7 +181,7 @@ namespace DeityRun.Run
         public static void FollowSong(float? distance)
         {
             if (songSource == null || !songSource.isPlaying) return;
-            GlobalSettings g = DeityRunMod.GS;
+            GlobalSettings g = BorrowedLightMod.GS;
             float near = 0f;
             if (distance.HasValue)
             {
@@ -211,7 +211,7 @@ namespace DeityRun.Run
                     // Its song on a source of its own, kept across rooms, at the music volume set in the menu.
                     if (songSource == null)
                     {
-                        var go = new GameObject("DeityRun Hunt Song");
+                        var go = new GameObject("BorrowedLight Hunt Song");
                         UnityEngine.Object.DontDestroyOnLoad(go);
                         songSource = go.AddComponent<AudioSource>();
                         songSource.loop = true;
@@ -221,7 +221,7 @@ namespace DeityRun.Run
                     if (!songSource.isPlaying) songSource.Play();
                 }
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"The Hunt: its song: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"The Hunt: its song: {e.Message}"); }
         }
         private Vector3 baseSize;
         private float hurtReady;
@@ -233,13 +233,13 @@ namespace DeityRun.Run
             HeroController hero = HeroController.instance;
             if (prefab == null || hero == null)
             {
-                DeityRunMod.Instance.LogWarn("The Hunt: the game's Shade wasn't found; nothing hunts here");
+                BorrowedLightMod.Instance.LogWarn("The Hunt: the game's Shade wasn't found; nothing hunts here");
                 return null;
             }
-            var holder = new GameObject("DeityRun Hunt Holder");
+            var holder = new GameObject("BorrowedLight Hunt Holder");
             holder.SetActive(false);
             GameObject go = Instantiate(prefab, holder.transform);
-            go.name = "DeityRun Shade (the Hunt)";
+            go.name = "BorrowedLight Shade (the Hunt)";
             FindSounds(go);
             ShadeAllyBody.Strip(go, "the hunting Shade");
             // Its parts (slash arcs, spells, particles) stay asleep: only its body is shown.
@@ -252,7 +252,7 @@ namespace DeityRun.Run
             Vector3 away = entry - k;
             away.z = 0f;
             Vector3 outward = away.sqrMagnitude > 0.01f ? away.normalized : new Vector3(hero.cState.facingRight ? -1f : 1f, 0f, 0f);
-            Vector3 at = entry + outward * DeityRunMod.GS.HuntArriveBeyond + new Vector3(0f, 1f, 0f);
+            Vector3 at = entry + outward * BorrowedLightMod.GS.HuntArriveBeyond + new Vector3(0f, 1f, 0f);
             go.transform.SetParent(null);
             go.transform.position = new Vector3(at.x, at.y, k.z + 0.003f);
             Destroy(holder);
@@ -278,7 +278,7 @@ namespace DeityRun.Run
                 shade.flySource.clip = flyClip;
                 shade.flySource.loop = true;
                 shade.flySource.playOnAwake = false;
-                shade.flySource.volume = DeityRunMod.GS.HuntFlyVolume;
+                shade.flySource.volume = BorrowedLightMod.GS.HuntFlyVolume;
             }
             go.SetActive(true);
             shade.flySource?.Play();
@@ -286,11 +286,11 @@ namespace DeityRun.Run
             try
             {
                 // Full as it first comes in a descent, quieter in each room after (0.9.91).
-                float volume = DeityRunMod.GS.HuntSoundVolume * (first ? 1f : DeityRunMod.GS.HuntSoundLater);
+                float volume = BorrowedLightMod.GS.HuntSoundVolume * (first ? 1f : BorrowedLightMod.GS.HuntSoundLater);
                 if (ShadeAllyBody.KeptShake != null) hero.GetComponent<AudioSource>()?.PlayOneShot(ShadeAllyBody.KeptShake, volume);
             }
             catch (Exception) { }
-            DeityRunMod.Instance.Log($"The Hunt: the Shade comes into {scene}");
+            BorrowedLightMod.Instance.Log($"The Hunt: the Shade comes into {scene}");
             return shade;
         }
 
@@ -298,7 +298,7 @@ namespace DeityRun.Run
         {
             HeroController hero = HeroController.instance;
             if (hero == null) return;
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             float speed = Mathf.Min(gs.HuntTopSpeed, gs.HuntStartSpeed + Chase * gs.HuntQuicken);
 
             // After the Knight's middle, with a slow bob, straight through walls: it's a Shade.
@@ -327,7 +327,7 @@ namespace DeityRun.Run
                 {
                     hero.TakeDamage(gameObject, to.x > 0f ? GlobalEnums.CollisionSide.right : GlobalEnums.CollisionSide.left, 1, 1);
                 }
-                catch (Exception e) { DeityRunMod.Instance.LogWarn($"The Hunt: its touch failed: {e.Message}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"The Hunt: its touch failed: {e.Message}"); }
             }
         }
     }

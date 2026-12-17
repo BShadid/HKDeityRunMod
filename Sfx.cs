@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>
     /// One-shot sounds played flat (2D), through the same mixer group as the Knight's own sounds,
@@ -17,7 +17,7 @@ namespace DeityRun
             if (clip == null) return;
             if (source == null)
             {
-                var go = new GameObject("DeityRun Sfx");
+                var go = new GameObject("BorrowedLight Sfx");
                 Object.DontDestroyOnLoad(go);
                 source = go.AddComponent<AudioSource>();
                 source.playOnAwake = false;
@@ -45,7 +45,7 @@ namespace DeityRun
         public static void PlayPitched(AudioClip clip, float volume, float pitch, float cut = 0f)
         {
             if (clip == null) return;
-            var go = new GameObject("DeityRun Sfx (pitched)");
+            var go = new GameObject("BorrowedLight Sfx (pitched)");
             AudioSource s = go.AddComponent<AudioSource>();
             s.playOnAwake = false;
             s.spatialBlend = 0f;

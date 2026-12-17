@@ -1,7 +1,7 @@
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Safety
+namespace BorrowedLight.Safety
 {
     /// <summary>
     /// The Dream Gate return: hold Dream Nail + Up for a moment to re-enter the room through the
@@ -52,7 +52,7 @@ namespace DeityRun.Safety
 
         private static bool WantsToReturn()
         {
-            if (!DeityRunMod.LoopIsRunning() || Rewiring.CurrentReturnGate == null) return false;
+            if (!BorrowedLightMod.LoopIsRunning() || Rewiring.CurrentReturnGate == null) return false;
             if (Rewiring.CurrentScene == LoopChain.GuardianScene) return false;
             if (SafeGround.Busy) return false;   // lying down after a sealed exit
 
@@ -65,11 +65,11 @@ namespace DeityRun.Safety
 
         /// <summary>Whether there's an exit to re-enter by (none right after loading a save outside the chain).</summary>
         public static bool CanReturn() =>
-            DeityRunMod.LoopIsRunning() && Rewiring.CurrentScene != null && Rewiring.CurrentReturnGate != null;
+            BorrowedLightMod.LoopIsRunning() && Rewiring.CurrentScene != null && Rewiring.CurrentReturnGate != null;
 
         public static void Return()
         {
-            DeityRunMod.Instance.Log($"Dream Gate return: {Rewiring.CurrentScene}[{Rewiring.CurrentReturnGate}]");
+            BorrowedLightMod.Instance.Log($"Dream Gate return: {Rewiring.CurrentScene}[{Rewiring.CurrentReturnGate}]");
             GameManager.instance.BeginSceneTransition(new GameManager.SceneLoadInfo
             {
                 SceneName = Rewiring.CurrentScene,

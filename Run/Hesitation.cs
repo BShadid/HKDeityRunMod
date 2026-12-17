@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Hesitation (0.9.144), the Blade's own tithe: each focus in a descent costs more soul than the
@@ -30,7 +30,7 @@ namespace DeityRun.Run
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Hesitation");
+            var go = new GameObject("BorrowedLight Hesitation");
             DontDestroyOnLoad(go);
             go.AddComponent<Hesitation>();
             Modding.ModHooks.GetPlayerIntHook += (name, orig) =>
@@ -42,7 +42,7 @@ namespace DeityRun.Run
         {
             get
             {
-                LocalSettings ls = DeityRunMod.LS;
+                LocalSettings ls = BorrowedLightMod.LS;
                 return ls != null && ls.LoopActive && Tithes.IsOn(Tithes.Hesitation);
             }
         }
@@ -52,7 +52,7 @@ namespace DeityRun.Run
         {
             get
             {
-                LocalSettings ls = DeityRunMod.LS;
+                LocalSettings ls = BorrowedLightMod.LS;
                 return ls != null && ls.HesitationLoop == ls.LoopsCompleted + 1 ? ls.HesitationFocuses : 0;
             }
         }
@@ -62,13 +62,13 @@ namespace DeityRun.Run
         {
             int full = PlayerData.instance != null && PlayerData.instance.maxMP > 0 ? PlayerData.instance.maxMP : 99;
             int start = usual > 0 ? usual : BaseCost;
-            return Mathf.Min(full, start + DeityRunMod.GS.HesitationStep * Focuses);
+            return Mathf.Min(full, start + BorrowedLightMod.GS.HesitationStep * Focuses);
         }
 
         /// <summary>A new descent: the price starts over.</summary>
         public static void OnLoopStart(int loop)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null) return;
             ls.HesitationLoop = loop;
             ls.HesitationFocuses = 0;
@@ -101,7 +101,7 @@ namespace DeityRun.Run
                 {
                     fieldsLogged = true;
                     if (heroCost == null || heroDraining == null)
-                        DeityRunMod.Instance.LogWarn($"Hesitation: the Knight's controller has no {(heroCost == null ? "focusMP_amount" : "drainMP")}; " +
+                        BorrowedLightMod.Instance.LogWarn($"Hesitation: the Knight's controller has no {(heroCost == null ? "focusMP_amount" : "drainMP")}; " +
                             "only the focus machine's check is raised, so a focus may still heal for 33");
                 }
             }
@@ -125,12 +125,12 @@ namespace DeityRun.Run
             if (state != "Focus Heal" && state != "Focus Heal 2") return;
             if (!InForce) return;
 
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             int loop = ls.LoopsCompleted + 1;
             if (ls.HesitationLoop != loop) { ls.HesitationLoop = loop; ls.HesitationFocuses = 0; }
             int paid = Cost(BaseCost);
             ls.HesitationFocuses++;
-            DeityRunMod.Instance.Log($"Hesitation: focus {ls.HesitationFocuses} this descent cost {paid} soul; the next costs {Cost(BaseCost)}");
+            BorrowedLightMod.Instance.Log($"Hesitation: focus {ls.HesitationFocuses} this descent cost {paid} soul; the next costs {Cost(BaseCost)}");
         }
 
         /// <summary>The controller drains the price before healing: kept at it, but never changed mid-drain.</summary>

@@ -1,11 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
+using BorrowedLight.Generation;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// The first time the Knight steps into a side branch's first room in a loop, the game's own
@@ -30,13 +30,13 @@ namespace DeityRun.Run
         private static void FindClip()
         {
             clip = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == ClipName);
-            if (clip != null) DeityRunMod.Instance.Log($"Secrets: found the sound {ClipName}");
+            if (clip != null) BorrowedLightMod.Instance.Log($"Secrets: found the sound {ClipName}");
         }
 
         /// <summary>In a loop: the Knight has come into this room. A branch's first room, new this loop, is a secret found.</summary>
         public static void OnRoomEntered(string scene)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             LoopLayout layout = ls?.Layout;
             if (layout == null) return;
             int loop = ls.LoopsCompleted + 1;
@@ -45,7 +45,7 @@ namespace DeityRun.Run
                 Branch b = layout.Branches[i];
                 if (b.Links.Count == 0 || SceneOf(b.Links[0].Entry) != scene) continue;
                 if (!ls.SecretsFound.Add($"{loop}:{i}")) return;
-                DeityRunMod.Instance.Log($"Secret found: loop {loop}'s branch {i + 1}, {b.Links[0].Exit} -> {b.Links[0].Entry}");
+                BorrowedLightMod.Instance.Log($"Secret found: loop {loop}'s branch {i + 1}, {b.Links[0].Exit} -> {b.Links[0].Entry}");
                 GameManager.instance.StartCoroutine(Announce());
                 return;
             }
@@ -72,10 +72,10 @@ namespace DeityRun.Run
             else if (!warnedNoClip)
             {
                 warnedNoClip = true;
-                DeityRunMod.Instance.LogWarn($"Secrets: the sound {ClipName} isn't loaded yet; the notice shows without it");
+                BorrowedLightMod.Instance.LogWarn($"Secrets: the sound {ClipName} isn't loaded yet; the notice shows without it");
             }
 
-            GameObject canvas = Hud.Canvas("DeityRun Secret Found", 70, out CanvasGroup group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Secret Found", 70, out CanvasGroup group);
             Text text = Hud.Label(canvas.transform, "Text", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), 46, TextAnchor.MiddleCenter);
             text.text = "A secret is found";
             RectTransform rect = text.rectTransform;

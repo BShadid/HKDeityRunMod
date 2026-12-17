@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Rewards;
+using BorrowedLight.Rewards;
 using ItemChanger;
 using ItemChanger.UIDefs;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>One tithe: a harder rule a Knight may take on for a whole run (0.9.80).</summary>
     internal sealed class TitheDef
@@ -30,7 +30,7 @@ namespace DeityRun.Run
     /// menu beside the blessing cards for every run after. A death, as ever, ends the run.
     ///
     /// Built so far: Cracked Shell, Brittle, Infected, Ascended Dreams, Tithe, The Hunt, (0.9.103)
-    /// Devouring Swarm and (0.9.132) Heavy Carapace. The others are planned (README, Tithes) and show nowhere yet.
+    /// Devouring Swarm, (0.9.132) Heavy Carapace, (0.9.144) Hesitation and (0.9.197) Copper Nail. The others are planned (README, Tithes) and show nowhere yet.
     /// </summary>
     internal static class Tithes
     {
@@ -43,6 +43,7 @@ namespace DeityRun.Run
         public const string DevouringSwarm = "DevouringSwarm";
         public const string HeavyCarapace = "HeavyCarapace";
         public const string Hesitation = "Hesitation";
+        public const string CopperNail = "CopperNail";
 
         public static readonly List<TitheDef> All = new List<TitheDef>
         {
@@ -68,8 +69,8 @@ namespace DeityRun.Run
             new TitheDef { Id = Hesitation, Prompt = "Focus costs more", Name = "Hesitation", Weight = 2, Deity = "Blade", MinLoop = 3, Built = true,
                 Text = "Each focus in a descent costs more soul than the last.",
                 Hint = "Its tablet lies deep in a descent with the Blade, from the third." },
-            new TitheDef { Id = "CopperNail", Prompt = "Slow lightning nail", Name = "Copper Nail", Weight = 2, Deity = "Sage", MinLoop = 3,
-                Text = "The nail calls the lightning down, but swings slow.",
+            new TitheDef { Id = CopperNail, Prompt = "A slow copper nail", Name = "Copper Nail", Weight = 2, Deity = "Sage", MinLoop = 3, Built = true,
+                Text = "The nail is recast in copper: it swings 20% slower.",
                 Hint = "Its tablet lies deep in a descent with the Sage, from the third." },
             new TitheDef { Id = HeavyCarapace, Prompt = "Lifeblood weighs", Name = "Heavy Carapace", Weight = 2, Deity = "Shell", MinLoop = 3, Built = true,
                 Text = "Each lifeblood mask carried slows the Knight.",
@@ -89,7 +90,7 @@ namespace DeityRun.Run
 
         /// <summary>Found for good: on the menu (dev mode's "All tithes found" finds every built one).</summary>
         public static bool Found(string id) =>
-            DeityRunMod.GS.FoundTithes.Contains(id) || (DeityRunMod.GS.UnlockAllTithes && Get(id)?.Built == true);
+            BorrowedLightMod.GS.FoundTithes.Contains(id) || (BorrowedLightMod.GS.UnlockAllTithes && Get(id)?.Built == true);
 
         /// <summary>
         /// The tithes the Tithes menu lists: every built one for any run. A blessing's own isn't on
@@ -105,13 +106,13 @@ namespace DeityRun.Run
         /// Any blessing's own tithe found: the blessing menu shows the Devout switch from then on.
         /// Dev mode's "All tithes found" shows it too, built or not, so the switch can be tried.
         /// </summary>
-        public static bool AnyOwnFound() => DeityRunMod.GS.UnlockAllTithes || All.Any(t => t.Deity != null && t.Built && Found(t.Id));
+        public static bool AnyOwnFound() => BorrowedLightMod.GS.UnlockAllTithes || All.Any(t => t.Deity != null && t.Built && Found(t.Id));
 
         /// <summary>A blessing's own tithe a Devout run would start with: switched on, built and found.</summary>
         public static TitheDef DevoutFor(string deity)
         {
             TitheDef own = OwnFor(deity);
-            return DeityRunMod.GS.Devout && own != null && own.Built && Found(own.Id) ? own : null;
+            return BorrowedLightMod.GS.Devout && own != null && own.Built && Found(own.Id) ? own : null;
         }
 
         /// <summary>The run's tithes, chosen on the menu: their names and total weight, for the pages that show them.</summary>
@@ -123,8 +124,8 @@ namespace DeityRun.Run
         /// <summary>Is this tithe in force now: chosen for the run, or its trial under way this descent.</summary>
         public static bool IsOn(string id)
         {
-            LocalSettings ls = DeityRunMod.LS;
-            if (ls == null || !ls.IsDeityRun) return false;
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (ls == null || !ls.IsBorrowedLight) return false;
             if (ls.Tithes != null && ls.Tithes.Contains(id)) return true;
             return ls.TrialTithe == id && ls.LoopActive && ls.TrialLoop == ls.LoopsCompleted + 1;
         }
@@ -140,8 +141,9 @@ namespace DeityRun.Run
             };
             TitheEffects.Hook();
             TheHunt.Hook();
-            DeityRun.Run.HeavyCarapace.Hook();   // the class, not the tithe's id of the same name
-            DeityRun.Run.Hesitation.Hook();      // likewise
+            BorrowedLight.Run.HeavyCarapace.Hook();   // the class, not the tithe's id of the same name
+            BorrowedLight.Run.Hesitation.Hook();      // likewise
+            BorrowedLight.Run.CopperNail.Hook();      // likewise
             CarapaceBench.Hook();
         }
 
@@ -149,7 +151,7 @@ namespace DeityRun.Run
         public static int BossLevel(int level)
         {
             if (!IsOn(AscendedDreams) || level >= 1) return level;
-            DeityRunMod.Instance.Log("Tithes: Ascended Dreams: this fight is at Ascended");
+            BorrowedLightMod.Instance.Log("Tithes: Ascended Dreams: this fight is at Ascended");
             return 1;
         }
 
@@ -162,8 +164,8 @@ namespace DeityRun.Run
         /// </summary>
         public static string TabletFor(int loop, Random rng)
         {
-            GlobalSettings gs = DeityRunMod.GS;
-            LocalSettings ls = DeityRunMod.LS;
+            GlobalSettings gs = BorrowedLightMod.GS;
+            LocalSettings ls = BorrowedLightMod.LS;
             bool test = gs.TestTablets;
             bool dream = Endless.IsDreamLoop(loop);
             if (!test && loop < 2) return null;
@@ -178,7 +180,7 @@ namespace DeityRun.Run
         }
 
         /// <summary>Tithe's fee for a loop: 30 Geo for the first, 30 more each loop after.</summary>
-        public static int Fee(int loop) => DeityRunMod.GS.TitheFeeStep * Math.Max(1, loop);
+        public static int Fee(int loop) => BorrowedLightMod.GS.TitheFeeStep * Math.Max(1, loop);
 
         /// <summary>
         /// The fee at a loop's end (called with whether Tithe was on for it): taken if the Knight has
@@ -191,12 +193,12 @@ namespace DeityRun.Run
             int fee = Fee(loop), had = pd.geo;
             if (had < fee)
             {
-                DeityRunMod.Instance.Log($"Tithes: Tithe: loop {loop}'s fee is {fee} Geo and the Knight has {had}: the deity is displeased");
+                BorrowedLightMod.Instance.Log($"Tithes: Tithe: loop {loop}'s fee is {fee} Geo and the Knight has {had}: the deity is displeased");
                 return -1;
             }
             try { HeroController.instance.TakeGeo(fee); }
             catch (Exception) { pd.geo -= fee; }
-            DeityRunMod.Instance.Log($"Tithes: Tithe: loop {loop}'s fee of {fee} Geo paid ({had} -> {had - fee})");
+            BorrowedLightMod.Instance.Log($"Tithes: Tithe: loop {loop}'s fee of {fee} Geo paid ({had} -> {had - fee})");
             return fee;
         }
 
@@ -219,10 +221,10 @@ namespace DeityRun.Run
             yield return new UnityEngine.WaitForSecondsRealtime(FinaleCard.Duration);
             RunSummaryScreen.Show(false, () =>
             {
-                LocalSettings ls = DeityRunMod.LS;
+                LocalSettings ls = BorrowedLightMod.LS;
                 if (ls != null) ls.RunOver = true;
                 Finale.BreakSave();
-                DeityRunMod.Instance.Log("Tithes: Tithe: the run is over; back to the menu");
+                BorrowedLightMod.Instance.Log("Tithes: Tithe: the run is over; back to the menu");
                 UIManager.instance.UIReturnToMainMenu();
             });
         }
@@ -241,16 +243,16 @@ namespace DeityRun.Run
         /// <summary>The tablet was taken up: its tithe is on until the descent ends.</summary>
         public static void BeginTrial(string id)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             TitheDef t = Get(id);
             if (ls == null || t == null) return;
             ls.TrialTithe = id;
             ls.TrialLoop = ls.LoopsCompleted + 1;
-            DeityRunMod.Instance.Log($"Tithes: the trial of {t.Name} begins in loop {ls.TrialLoop}: on until the descent ends");
+            BorrowedLightMod.Instance.Log($"Tithes: the trial of {t.Name} begins in loop {ls.TrialLoop}: on until the descent ends");
             FinaleCard.Show("THE TRIAL OF A TITHE", t.Name.ToUpperInvariant(), $"{t.Text} Clear this descent to find it for good.");
             // Brittle cracks a charm now (its card follows this one); Infected starts with the next room.
             if (id == Brittle) TitheEffects.Crack(ls.TrialLoop, FinaleCard.Duration + 0.5f);
-            if (id == Hunt) TheHunt.StartSoon(DeityRunMod.GS.HuntTrialDelay);   // 0.9.191: the Shade comes now
+            if (id == Hunt) TheHunt.StartSoon(BorrowedLightMod.GS.HuntTrialDelay);   // 0.9.191: the Shade comes now
         }
 
         /// <summary>
@@ -259,9 +261,9 @@ namespace DeityRun.Run
         /// </summary>
         public static string AtLoopEnd(int cleared)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             try { TitheEffects.Mend(); }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Tithes: Brittle: couldn't mend the charm: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Tithes: Brittle: couldn't mend the charm: {e.Message}"); }
             if (ls?.TrialTithe == null) return null;
             string id = ls.TrialTithe;
             bool passed = ls.TrialLoop == cleared;
@@ -269,9 +271,9 @@ namespace DeityRun.Run
             ls.TrialLoop = 0;
             if (!passed) return null;
             TitheDef t = Get(id);
-            DeityRunMod.GS.FoundTithes.Add(id);
+            BorrowedLightMod.GS.FoundTithes.Add(id);
             Finale.SaveRecord();
-            DeityRunMod.Instance.Log($"Tithes: the trial of {t?.Name ?? id} is passed; found for good ({DeityRunMod.GS.FoundTithes.Count} found)");
+            BorrowedLightMod.Instance.Log($"Tithes: the trial of {t?.Name ?? id} is passed; found for good ({BorrowedLightMod.GS.FoundTithes.Count} found)");
             return t?.Name ?? id;
         }
     }
@@ -294,7 +296,7 @@ namespace DeityRun.Run
             catch (Exception) { }
             return new TitheTablet
             {
-                name = $"DeityRun_Tablet_L{loop}",
+                name = $"BorrowedLight_Tablet_L{loop}",
                 titheId = titheId,
                 UIDef = new MsgUIDef
                 {

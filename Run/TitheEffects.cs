@@ -5,7 +5,7 @@ using System.Linq;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Pass 2's tithes in the world (0.9.81): Brittle's cracked charm and Infected's glowing foes.
@@ -41,14 +41,14 @@ namespace DeityRun.Run
                 if (n == 0 || orig == null) return orig;
                 if (orig.Contains("resting at a bench"))
                 {
-                    if (!loggedTipKey) { loggedTipKey = true; DeityRunMod.Instance.Log($"Tithes: Brittle: the bench tip is {sheet}/{key}"); }
+                    if (!loggedTipKey) { loggedTipKey = true; BorrowedLightMod.Instance.Log($"Tithes: Brittle: the bench tip is {sheet}/{key}"); }
                     return orig.Replace("resting at a bench", "resting at the bench in Dirtmouth");
                 }
                 if (sheet == "UI" && (key == $"CHARM_DESC_{n}" || key.StartsWith($"CHARM_DESC_{n}_")))
                     return orig + "\n\n<color=#e8c860>Cracked: it does nothing until this descent's guardian falls.</color>";
                 return orig;
             };
-            var go = new GameObject("DeityRun Brittle Icon");
+            var go = new GameObject("BorrowedLight Brittle Icon");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<CrackedIcon>();
         }
@@ -89,7 +89,7 @@ namespace DeityRun.Run
                     // Once a session: what the Equipped row holds (0.9.87 matched every icon by its
                     // sprite's name, so all were dimmed: the names aren't the charms').
                     described = true;
-                    DeityRunMod.Instance.Log($"Tithes: Brittle: the Equipped row for {CharmName(n)} (icon \"{icon.name}\"): " + string.Join("; ",
+                    BorrowedLightMod.Instance.Log($"Tithes: Brittle: the Equipped row for {CharmName(n)} (icon \"{icon.name}\"): " + string.Join("; ",
                         all.Where(r => r != null).Select(r => $"{r.transform.parent?.name}/{r.name} \"{r.sprite?.name}\"{(r.sprite == icon ? " = it" : "")}")));
                 }
                 foreach (SpriteRenderer r in all)
@@ -99,7 +99,7 @@ namespace DeityRun.Run
                     if (match && !dimmed.ContainsKey(r))
                     {
                         dimmed[r] = r.color;
-                        if (!logged) { logged = true; DeityRunMod.Instance.Log($"Tithes: Brittle: dimmed {CharmName(n)} in the Equipped row ({r.name})"); }
+                        if (!logged) { logged = true; BorrowedLightMod.Instance.Log($"Tithes: Brittle: dimmed {CharmName(n)} in the Equipped row ({r.name})"); }
                     }
                     if (match) r.color = Dim;
                     else if (dimmed.TryGetValue(r, out Color c)) { r.color = c; dimmed.Remove(r); }   // the row was rebuilt
@@ -123,7 +123,7 @@ namespace DeityRun.Run
         /// </summary>
         public static int CrackedNow()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null || ls.CrackedCharm == 0 || !ls.LoopActive || ls.GuardianDefeated) return 0;
             return ls.CrackedLoop == ls.LoopsCompleted + 1 ? ls.CrackedCharm : 0;
         }
@@ -142,14 +142,14 @@ namespace DeityRun.Run
         /// </summary>
         public static void Crack(int loop, float cardDelay)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             PlayerData pd = PlayerData.instance;
             if (ls == null || pd == null) return;
             if (ls.CrackedLoop == loop && ls.CrackedCharm != 0 && ls.CrackedCharm != WaywardCompass && pd.equippedCharms.Contains(ls.CrackedCharm))
             {
                 // A replayed descent keeps its crack, if the charm is still worn (charms can be changed
                 // at Dirtmouth's bench between): the card says so again.
-                DeityRunMod.Instance.Log($"Tithes: Brittle: {CharmName(ls.CrackedCharm)} is still cracked for loop {loop} (replayed)");
+                BorrowedLightMod.Instance.Log($"Tithes: Brittle: {CharmName(ls.CrackedCharm)} is still cracked for loop {loop} (replayed)");
                 GameManager.instance.StartCoroutine(CrackCard(CharmName(ls.CrackedCharm), cardDelay));
                 return;
             }
@@ -158,7 +158,7 @@ namespace DeityRun.Run
             List<int> worn = pd.equippedCharms.Where(n => n != VoidHeart && n != WaywardCompass).Distinct().OrderBy(n => n).ToList();
             if (worn.Count == 0)
             {
-                DeityRunMod.Instance.Log($"Tithes: Brittle: no charm worn, so nothing cracks in loop {loop}");
+                BorrowedLightMod.Instance.Log($"Tithes: Brittle: no charm worn, so nothing cracks in loop {loop}");
                 return;
             }
             int n = worn[new System.Random(unchecked(ls.RunSeed * 17 + loop * 7919)).Next(worn.Count)];
@@ -167,7 +167,7 @@ namespace DeityRun.Run
             ls.CrackedWasWorn = true;
             RefreshCharms();
             string name = CharmName(n);
-            DeityRunMod.Instance.Log($"Tithes: Brittle: {name} (charm {n}) cracks for loop {loop}: still worn, does nothing; charms fixed until the guardian falls");
+            BorrowedLightMod.Instance.Log($"Tithes: Brittle: {name} (charm {n}) cracks for loop {loop}: still worn, does nothing; charms fixed until the guardian falls");
             GameManager.instance.StartCoroutine(CrackCard(name, cardDelay));
         }
 
@@ -191,7 +191,7 @@ namespace DeityRun.Run
         /// <summary>The guardian has fallen (or the descent ended without it): the cracked charm works again.</summary>
         public static void Mend()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             PlayerData pd = PlayerData.instance;
             if (ls == null || pd == null || ls.CrackedCharm == 0) return;
             int n = ls.CrackedCharm;
@@ -207,7 +207,7 @@ namespace DeityRun.Run
             ls.CrackedBuild = new List<int>();
             ls.CrackedOvercharmed = false;
             RefreshCharms();
-            DeityRunMod.Instance.Log($"Tithes: Brittle: {CharmName(n)} is whole again");
+            BorrowedLightMod.Instance.Log($"Tithes: Brittle: {CharmName(n)} is whole again");
         }
 
         public static string CharmName(int n)
@@ -229,7 +229,7 @@ namespace DeityRun.Run
             int filled = pd.equippedCharms.Sum(m => pd.GetInt($"charmCost_{m}"));
             pd.SetInt(nameof(PlayerData.charmSlotsFilled), filled);
             pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.charmSlots);
-            try { HeroController.instance?.CharmUpdate(); } catch (Exception e) { DeityRunMod.Instance.LogWarn($"Tithes: charm update: {e.Message}"); }
+            try { HeroController.instance?.CharmUpdate(); } catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Tithes: charm update: {e.Message}"); }
             PlayMakerFSM.BroadcastEvent("CHARM INDICATOR CHECK");
             PlayMakerFSM.BroadcastEvent("CHARM EQUIP CHECK");
         }
@@ -247,7 +247,7 @@ namespace DeityRun.Run
         private static IEnumerator Infect(string scene)
         {
             yield return new WaitForSeconds(0.5f);   // after each foe's own setup has set its health
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null || GameManager.instance.sceneName != scene) yield break;
 
             List<HealthManager> foes = UnityEngine.Object.FindObjectsOfType<HealthManager>()
@@ -274,7 +274,7 @@ namespace DeityRun.Run
                 h.gameObject.AddComponent<InfectedGlow>();
                 picked.Add($"{h.gameObject.name} ({h.hp} hp)");
             }
-            DeityRunMod.Instance.Log($"Tithes: Infected in {scene}: {string.Join(", ", picked)}");
+            BorrowedLightMod.Instance.Log($"Tithes: Infected in {scene}: {string.Join(", ", picked)}");
         }
 
         /// <summary>
@@ -304,7 +304,10 @@ namespace DeityRun.Run
                 baseColor = sprite != null ? sprite.color : plain != null ? plain.color : Color.white;
                 Vector3 s = transform.localScale;
                 baseSize = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), s.z);
+                body = GetComponents<Collider2D>().FirstOrDefault(c => c != null && !c.isTrigger);
             }
+
+            private Collider2D body;
 
             private void LateUpdate()
             {
@@ -325,6 +328,13 @@ namespace DeityRun.Run
                 bool atOriginal = Near(ax, baseSize.x) && Near(ay, baseSize.y);
                 bool atOurs = Near(ax, baseSize.x * applied) && Near(ay, baseSize.y * applied);
                 if (!atOriginal && !atOurs) return;   // something else is sizing it
+                // 0.9.221: growing around its middle pushed a foe's feet into the floor, and Kingdom's
+                // Edge's Hoppers stuck there. While it grows, it's lifted by what its feet would sink.
+                if (atOurs && want > applied && body != null)
+                {
+                    float below = transform.position.y - body.bounds.min.y;
+                    if (below > 0f) transform.position += Vector3.up * below * (want / applied - 1f);
+                }
                 transform.localScale = new Vector3(Mathf.Sign(now.x) * baseSize.x * want, Mathf.Sign(now.y) * baseSize.y * want, now.z);
                 applied = want;
             }

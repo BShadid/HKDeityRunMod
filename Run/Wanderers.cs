@@ -1,15 +1,16 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Rewards;
+using BorrowedLight.Rewards;
 using ItemChanger;
 using ItemChanger.Locations;
+using ItemChanger.Placements;
 using ItemChanger.UIDefs;
 using ItemChanger.Util;
 using UnityEngine;
 using Random = System.Random;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// The base game's wanderers, met where the game itself puts them (0.9.44): Quirrel, the Eternal
@@ -22,6 +23,10 @@ namespace DeityRun.Run
     ///   Tiso: a mask shard. Cloth: a vessel fragment.
     ///   Zote: a small pouch of Geo and one of his own precepts (from the game's text, 0.9.45).
     ///   Emilitia: a lot of Geo to make the Knight leave. Myla: a Pale Ore she dug up (0.9.45).
+    ///   The Fluke Hermit (0.9.204): an offering. A charm a tier above the loop's lies at the
+    ///   Knight's feet, once a quarter of the Geo they carry is taken (0.9.222: taken as the talk ends,
+    ///   no longer a price on the pickup; WandererFlukeShare),
+    ///   asked with the game's own Yes/No; left unpaid, it waits there at that price.
     ///
     /// Not in Dirtmouth or the market (Zote and Tiso turn up in Dirtmouth on their own; that's home,
     /// not the wild). They're found by name among the room's talkable figures (those with an
@@ -47,6 +52,8 @@ namespace DeityRun.Run
             // Friendly Myla only: once she's infected she's an enemy, with no conversation to have.
             // Her friendly self is named "Miner" (Crossroads_45, 0.9.94's log), not for her.
             new Wanderer { Id = "Myla", Name = "Myla", Hints = new[] { "myla", "miner" } },
+            // 0.9.204: the Fluke Hermit (Room_GG_Shortcut), who keeps the Mother's shrine.
+            new Wanderer { Id = "FlukeHermit", Name = "the Fluke Hermit", Hints = new[] { "fluke hermit" } },
         };
 
         private static readonly Dictionary<string, string> Lines = new Dictionary<string, string>
@@ -57,6 +64,7 @@ namespace DeityRun.Run
             ["Zote"] = "You stand before Zote the Mighty, and Zote is feeling generous. Take this, and do not squander it.",
             ["Myla"] = "Oh! Hello, little friend! I've been digging all day, and look what turned up!<page>It's far too pretty for a miner like me. Take it! Maybe someone up top can make something nice out of it.",
             ["Emilitia"] = "Oh. You're still here. How very tiresome.<page>Take this, and go somewhere else, little thing. Somewhere far from me.",
+            ["FlukeHermit"] = "Shh... The Mother is never sated.<page>Leave an offering for her. A quarter of what you carry.<br>She gives back to those who feed her.",
         };
 
         // Zote's own precepts, read from the game's text (0.9.45): whatever its language files hold
@@ -85,7 +93,7 @@ namespace DeityRun.Run
                     if (precepts.Count > 0) break;
                 }
             }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Wanderers: couldn't read the game's text for Zote's precepts: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Wanderers: couldn't read the game's text for Zote's precepts: {e.Message}"); }
             if (precepts.Count == 0)
             {
                 // Or by asking for likely keys one by one; a missing key comes back marked "#!#".
@@ -100,7 +108,7 @@ namespace DeityRun.Run
                             precepts.Add(text);
                         }
             }
-            DeityRunMod.Instance.Log(precepts.Count > 0
+            BorrowedLightMod.Instance.Log(precepts.Count > 0
                 ? $"Wanderers: Zote's precepts found in the game's text: {precepts.Count} ({string.Join(", ", keys.Take(4))}{(keys.Count > 4 ? ", ..." : "")})"
                 : "Wanderers: no precepts found in the game's text; Zote gives his gift without one");
             return precepts;
@@ -115,7 +123,7 @@ namespace DeityRun.Run
             {
                 if (scanning != null && GameManager.instance != null) GameManager.instance.StopCoroutine(scanning);
                 scanning = null;
-                if (!DeityRunMod.GS.WandererGifts || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return;
+                if (!BorrowedLightMod.GS.WandererGifts || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return;
                 if (GameManager.instance != null) scanning = GameManager.instance.StartCoroutine(Scan(to.name));
             };
         }
@@ -134,16 +142,16 @@ namespace DeityRun.Run
             System.Reflection.FieldInfo town = fields.FirstOrDefault(f => f.Name.ToLowerInvariant().Contains("town"));
             if (town == null)
             {
-                DeityRunMod.Instance.LogWarn($"Wanderers: no town flag for Tiso; his flags: {string.Join(", ", fields.Select(f => $"{f.Name}={f.GetValue(pd)}").ToArray())}");
+                BorrowedLightMod.Instance.LogWarn($"Wanderers: no town flag for Tiso; his flags: {string.Join(", ", fields.Select(f => $"{f.Name}={f.GetValue(pd)}").ToArray())}");
                 return;
             }
             if ((bool)town.GetValue(pd)) return;
             town.SetValue(pd, true);
-            DeityRunMod.Instance.Log($"Wanderers: Tiso moves on from Dirtmouth ({town.Name} set; his flags: {string.Join(", ", fields.Select(f => $"{f.Name}={f.GetValue(pd)}").ToArray())})");
+            BorrowedLightMod.Instance.Log($"Wanderers: Tiso moves on from Dirtmouth ({town.Name} set; his flags: {string.Join(", ", fields.Select(f => $"{f.Name}={f.GetValue(pd)}").ToArray())})");
         }
 
         private static bool InTheWild(string scene) =>
-            DeityRunMod.LoopIsRunning() && scene != "Town" && !Hub.Market.Scenes.Contains(scene);
+            BorrowedLightMod.LoopIsRunning() && scene != "Town" && !Hub.Market.Scenes.Contains(scene);
 
         /// <summary>
         /// Looks over the room's talkable figures every second while the Knight is in it: some only
@@ -172,8 +180,8 @@ namespace DeityRun.Run
                             watch.Id = w.Id;
                             watch.Control = fsm;
                         }
-                        bool given = DeityRunMod.LS.WandererGifts.Contains(Key(w.Id, scene));
-                        DeityRunMod.Instance.Log($"Wanderers: {w.Name} is here in {scene} ({path}, its talk in \"{fsm.ActiveStateName}\")" +
+                        bool given = BorrowedLightMod.LS.WandererGifts.Contains(Key(w.Id, scene));
+                        BorrowedLightMod.Instance.Log($"Wanderers: {w.Name} is here in {scene} ({path}, its talk in \"{fsm.ActiveStateName}\")" +
                             (given ? "; their gift here was already given this run" : "; talk to them for a gift"));
                     }
                 }
@@ -181,7 +189,7 @@ namespace DeityRun.Run
                 {
                     logAt = 0f;
                     if (others.Count > 0 && loggedRooms.Add(scene))
-                        DeityRunMod.Instance.Log($"Wanderers: other talkable figures in {scene}: {string.Join("; ", others)}");
+                        BorrowedLightMod.Instance.Log($"Wanderers: other talkable figures in {scene}: {string.Join("; ", others)}");
                 }
                 yield return new WaitForSeconds(1f);
             }
@@ -208,33 +216,33 @@ namespace DeityRun.Run
             string scene = GameManager.instance?.sceneName;
             if (scene == null || !InTheWild(scene)) return;
             string key = Key(id, scene);
-            if (!DeityRunMod.LS.WandererGifts.Add(key))
+            if (!BorrowedLightMod.LS.WandererGifts.Add(key))
             {
-                DeityRunMod.Instance.Log($"Wanderers: talked to {id} in {scene} again; their gift here was already given");
+                BorrowedLightMod.Instance.Log($"Wanderers: talked to {id} in {scene} again; their gift here was already given");
                 return;
             }
             string line = Lines[id];
             if (id == "Zote")
             {
-                var rng = new Random(unchecked(DeityRunMod.LS.RunSeed * 131 + DeityRunMod.LS.WandererGifts.Count * 7));
+                var rng = new Random(unchecked(BorrowedLightMod.LS.RunSeed * 131 + BorrowedLightMod.LS.WandererGifts.Count * 7));
                 List<string> all = Precepts();
                 if (all.Count > 0) line += "<page>And heed this, one of my precepts:<br>" + all[rng.Next(all.Count)];
             }
-            DeityRunMod.Instance.Log($"Wanderers: {id} gives the Knight a gift in {scene}");
+            BorrowedLightMod.Instance.Log($"Wanderers: {id} gives the Knight a gift in {scene}");
             Hub.Talk.Say(line, TextType.Lore, figure != null ? figure.transform.position : (Vector3?)null, () => Give(id, scene));
         }
 
         private static void Give(string id, string scene)
         {
             if (HeroController.instance == null || GameManager.instance.sceneName != scene) return;
-            int loop = DeityRunMod.LS.LoopsCompleted + 1;
-            GlobalSettings gs = DeityRunMod.GS;
+            int loop = BorrowedLightMod.LS.LoopsCompleted + 1;
+            GlobalSettings gs = BorrowedLightMod.GS;
             switch (id)
             {
                 case "Quirrel":
                     {
-                        var rng = new Random(unchecked(DeityRunMod.LS.RunSeed * 977 + scene.GetHashCode()));
-                        var exclude = new HashSet<string>(DeityRunMod.LS.GuardianOfferByLoop.TryGetValue(loop, out List<string> g) ? g : new List<string>());
+                        var rng = new Random(unchecked(BorrowedLightMod.LS.RunSeed * 977 + scene.GetHashCode()));
+                        var exclude = new HashSet<string>(BorrowedLightMod.LS.GuardianOfferByLoop.TryGetValue(loop, out List<string> g) ? g : new List<string>());
                         List<string> charms = CharmPool.Draw(loop, false, Mathf.Max(1, gs.WandererQuirrelCharms), rng, exclude);
                         if (charms.Count == 0)
                         {
@@ -244,7 +252,7 @@ namespace DeityRun.Run
                         }
                         string cacheId = "W" + new string((id + scene).Where(char.IsLetterOrDigit).ToArray());
                         Caches.Open(CacheItem.Make(cacheId, "Quirrel's Finds", charms));
-                        DeityRunMod.Instance.Log($"Wanderers: Quirrel's finds: {string.Join(", ", charms)}");
+                        BorrowedLightMod.Instance.Log($"Wanderers: Quirrel's finds: {string.Join(", ", charms)}");
                         break;
                     }
                 case "Tiso": Drop(id, scene, Finder.GetItem("Mask_Shard")); break;
@@ -252,6 +260,26 @@ namespace DeityRun.Run
                 case "Myla": Drop(id, scene, Finder.GetItem("Pale_Ore")); break;
                 case "Zote": Drop(id, scene, GeoGift(gs.WandererZoteGeo + gs.WandererZoteGeoPerLoop * loop)); break;
                 case "Emilitia": Drop(id, scene, GeoGift(gs.WandererEmilitiaGeo + gs.WandererEmilitiaGeoPerLoop * loop)); break;
+                case "FlukeHermit":
+                    {
+                        // A guardian's draw: the tier above the loop's, that tier guaranteed when there's one left.
+                        var rng = new Random(unchecked(BorrowedLightMod.LS.RunSeed * 389 + loop * 61));
+                        var exclude = new HashSet<string>(BorrowedLightMod.LS.GuardianOfferByLoop.TryGetValue(loop, out List<string> g) ? g : new List<string>());
+                        List<string> charms = CharmPool.Draw(loop, true, 1, rng, exclude);
+                        if (charms.Count == 0)
+                        {
+                            BorrowedLightMod.Instance.Log("Wanderers: the Fluke Hermit has nothing the Knight doesn't already own");
+                            Hub.Talk.Say("...The Mother has nothing for you. Not yet.", TextType.Lore);
+                            break;
+                        }
+                        int geo = PlayerData.instance != null ? PlayerData.instance.geo : 0;
+                        int price = geo <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(geo * Mathf.Clamp01(gs.WandererFlukeShare)));
+                        // 0.9.222: the offering is taken as the talk ends, then the charm is put down (free).
+                        if (price > 0 && HeroController.instance != null) HeroController.instance.TakeGeo(price);
+                        Drop(id, scene, Finder.GetItem(charms[0]));
+                        BorrowedLightMod.Instance.Log($"Wanderers: the Fluke Hermit took {price} Geo (a quarter of {geo}), then put down {charms[0]}");
+                        break;
+                    }
             }
         }
 
@@ -271,13 +299,25 @@ namespace DeityRun.Run
         /// The gift lies at the Knight's feet, an ItemChanger pickup of its own, so if it's left
         /// behind it's still there next time the room is visited.
         /// </summary>
-        private static void Drop(string id, string scene, AbstractItem item)
+        /// <param name="awayFrom">0.9.222: put down a little past the Knight, on the side away from
+        /// this figure (Cornifer's letter, so its prompt doesn't sit on his "Listen"), when there's
+        /// floor and no wall there.</param>
+        internal static void Drop(string id, string scene, AbstractItem item, Cost cost = null, GameObject awayFrom = null)
         {
-            if (item == null) { DeityRunMod.Instance.LogError($"Wanderers: {id}'s gift isn't a known item"); return; }
+            if (item == null) { BorrowedLightMod.Instance.LogError($"Wanderers: {id}'s gift isn't a known item"); return; }
             Vector3 hero = HeroController.instance.transform.position;
+            if (awayFrom != null)
+            {
+                float side = hero.x >= awayFrom.transform.position.x ? 1f : -1f;
+                float apart = BorrowedLightMod.GS.LetterDropApart;
+                Vector2 from = new Vector2(hero.x, hero.y + 0.5f);
+                bool wall = Physics2D.Raycast(from, Vector2.right * side, apart + 0.5f, 1 << 8).collider != null;
+                float? floor = wall ? null : Hub.FigureBuilder.FloorBelow(new Vector2(hero.x + side * apart, hero.y + 0.5f), 2f);
+                if (floor.HasValue) hero = new Vector3(hero.x + side * apart, Mathf.Max(hero.y, floor.Value + 0.5f), hero.z);
+            }
             var location = new CoordinateLocation
             {
-                name = $"DeityRun_Gift_{id}_{scene}",
+                name = $"BorrowedLight_Gift_{id}_{scene}",
                 sceneName = scene,
                 x = hero.x,
                 y = hero.y,
@@ -286,12 +326,14 @@ namespace DeityRun.Run
             };
             AbstractPlacement p = location.Wrap();
             p.Add(item);
+            // A price (the Fluke Hermit's offering, 0.9.204): the pickup asks Yes/No before it gives.
+            if (cost != null && p is ISingleCostPlacement priced) priced.Cost = cost;
             ItemChangerMod.AddPlacements(new List<AbstractPlacement> { p }, PlacementConflictResolution.Replace);
-            var info = new ContainerInfo(Container.Shiny, p, p.Items, FlingType.DirectDeposit, (Cost)null);
+            var info = new ContainerInfo(Container.Shiny, p, p.Items, FlingType.DirectDeposit, cost);
             GameObject shiny = ShinyUtility.MakeNewMultiItemShiny(info);
             shiny.transform.position = new Vector3(hero.x, hero.y, shiny.transform.position.z);
             shiny.SetActive(true);
-            DeityRunMod.Instance.Log($"Wanderers: {id}'s gift ({item.name}) lies at the Knight's feet in {scene}");
+            BorrowedLightMod.Instance.Log($"Wanderers: {id}'s gift ({item.name}) lies at ({hero.x:0.0}, {hero.y:0.0}) in {scene}{(awayFrom != null ? $", away from {awayFrom.name}" : "")}");
         }
     }
 

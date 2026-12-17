@@ -3,14 +3,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using DeityRun.Generation;
-using DeityRun.Guardians;
+using BorrowedLight.Generation;
+using BorrowedLight.Guardians;
 using HutongGames.PlayMaker;
 using Wait = HutongGames.PlayMaker.Actions.Wait;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// The end of a run (0.9.65): the Pure Vessel.
@@ -34,7 +34,7 @@ namespace DeityRun.Run
         internal const string EntryGate = "door_dreamEnter";
         internal const string ReturnGate = "door_dreamReturn";   // Dirtmouth has one, by Grimm's tent
 
-        private static LocalSettings LS => DeityRunMod.LS;
+        private static LocalSettings LS => BorrowedLightMod.LS;
         private static float fightStart;
         private static bool summaryShown;
         private static bool welcomedBack;
@@ -52,28 +52,28 @@ namespace DeityRun.Run
 
         /// <summary>The Knight is in the finale's arena and it isn't settled yet.</summary>
         public static bool InFight =>
-            LS != null && LS.IsDeityRun && LS.FinaleOutcome == null && GameManager.instance != null && GameManager.instance.sceneName == Scene;
+            LS != null && LS.IsBorrowedLight && LS.FinaleOutcome == null && GameManager.instance != null && GameManager.instance.sceneName == Scene;
 
         /// <summary>The Pure Vessel has fallen in this save: its loops go on past the last (0.9.70).</summary>
-        public static bool Beaten => LS != null && LS.IsDeityRun && LS.FinaleOutcome == "won";
+        public static bool Beaten => LS != null && LS.IsBorrowedLight && LS.FinaleOutcome == "won";
 
         /// <summary>The next drop down the well goes to the finale.</summary>
         public static bool Due =>
-            LS != null && LS.IsDeityRun && !LS.LoopActive && LS.FinaleOutcome == null && !LS.RunOver
-            && (LS.LoopsCompleted >= DeityRunMod.GS.FinaleAfterLoop || DeityRunMod.GS.TestFinale);
+            LS != null && LS.IsBorrowedLight && !LS.LoopActive && LS.FinaleOutcome == null && !LS.RunOver
+            && (LS.LoopsCompleted >= BorrowedLightMod.GS.FinaleAfterLoop || BorrowedLightMod.GS.TestFinale);
 
         public static void Hook()
         {
             On.GameManager.BeginSceneTransition += (orig, self, info) =>
             {
                 try { Redirect(self.sceneName, info); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Finale: {e}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Finale: {e}"); }
                 // A lost Godhome fight keeps the Knight where the run ended (0.9.76): the dream's own way
                 // home is refused; only the trip to the menu goes ahead.
                 if (heldIn != null && self.sceneName == heldIn && info.SceneName != null
                     && !info.SceneName.StartsWith("Menu_") && !info.SceneName.StartsWith("Quit_"))
                 {
-                    DeityRunMod.Instance.Log($"Godhome: the run ended in {heldIn}; the way to {info.SceneName}[{info.EntryGateName}] is refused");
+                    BorrowedLightMod.Instance.Log($"Godhome: the run ended in {heldIn}; the way to {info.SceneName}[{info.EntryGateName}] is refused");
                     return;
                 }
                 orig(self, info);
@@ -83,7 +83,7 @@ namespace DeityRun.Run
 
         private static void Redirect(string from, GameManager.SceneLoadInfo info)
         {
-            if (LS == null || !LS.IsDeityRun) return;
+            if (LS == null || !LS.IsBorrowedLight) return;
 
             // Down the well after the last loop: into the dream.
             if (Due && from == LoopChain.HubScene && info.SceneName == LoopChain.StartScene)
@@ -97,11 +97,11 @@ namespace DeityRun.Run
                 info.Visualization = GameManager.SceneLoadVisualizations.GodsAndGlory;
                 info.PreventCameraFadeOut = true;
                 info.EntryDelay = 0f;
-                DeityRunMod.Instance.Log($"Finale: down the well after loop {LS.LoopsCompleted}, the Knight dreams of the Pure Vessel ({Scene}, level {DeityRunMod.GS.FinaleBossLevel})");
+                BorrowedLightMod.Instance.Log($"Finale: down the well after loop {LS.LoopsCompleted}, the Knight dreams of the Pure Vessel ({Scene}, level {BorrowedLightMod.GS.FinaleBossLevel})");
                 try { PlayerData.instance.SetString("dreamReturnScene", LoopChain.HubScene); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Finale: couldn't set the dream's return: {e.Message}"); }
-                try { SetUpBossScene(Tithes.BossLevel(DeityRunMod.GS.FinaleBossLevel), () => Won("the arena says its boss is dead")); }
-                catch (Exception e) { DeityRunMod.Instance.LogError($"Finale: couldn't set up the arena: {e}"); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Finale: couldn't set the dream's return: {e.Message}"); }
+                try { SetUpBossScene(Tithes.BossLevel(BorrowedLightMod.GS.FinaleBossLevel), () => Won("the arena says its boss is dead")); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Finale: couldn't set up the arena: {e}"); }
                 return;
             }
 
@@ -110,7 +110,7 @@ namespace DeityRun.Run
             {
                 if (info.SceneName.StartsWith("GG_") || info.SceneName.StartsWith("Dream_"))
                 {
-                    DeityRunMod.Instance.Log($"Finale: the dream's way back went to {info.SceneName}[{info.EntryGateName}]; now Dirtmouth[{ReturnGate}]");
+                    BorrowedLightMod.Instance.Log($"Finale: the dream's way back went to {info.SceneName}[{info.EntryGateName}]; now Dirtmouth[{ReturnGate}]");
                     info.SceneName = LoopChain.HubScene;
                     info.EntryGateName = ReturnGate;
                 }
@@ -144,14 +144,14 @@ namespace DeityRun.Run
             FieldInfo setup = typeof(BossSceneController).GetField("SetupEvent", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
             if (setup == null)
             {
-                DeityRunMod.Instance.LogWarn("Finale: no BossSceneController.SetupEvent; the arena keeps its own settings");
+                BorrowedLightMod.Instance.LogWarn("Finale: no BossSceneController.SetupEvent; the arena keeps its own settings");
                 return;
             }
             // The field is the game's own delegate type (SetupEventDelegate, found in 0.9.65), so the
             // handler is made as one of those from OnSetup, whatever its exact name.
             MethodInfo handler = typeof(Finale).GetMethod(nameof(OnSetup), BindingFlags.NonPublic | BindingFlags.Static);
             setup.SetValue(null, Delegate.CreateDelegate(setup.FieldType, handler));
-            DeityRunMod.Instance.Log($"Finale: the arena's setup is waiting ({setup.FieldType.Name})");
+            BorrowedLightMod.Instance.Log($"Finale: the arena's setup is waiting ({setup.FieldType.Name})");
         }
 
         private static void OnSetup(BossSceneController controller)
@@ -163,15 +163,15 @@ namespace DeityRun.Run
                 EventInfo dead = typeof(BossSceneController).GetEvent("OnBossesDead");
                 if (dead != null) dead.AddEventHandler(controller, Delegate.CreateDelegate(dead.EventHandlerType,
                     typeof(Finale).GetMethod(nameof(OnBossesDead), BindingFlags.NonPublic | BindingFlags.Static)));
-                DeityRunMod.Instance.Log($"Godhome: the arena is set up (level {setupLevel}{(dead == null ? "; no OnBossesDead to watch" : "")})");
+                BorrowedLightMod.Instance.Log($"Godhome: the arena is set up (level {setupLevel}{(dead == null ? "; no OnBossesDead to watch" : "")})");
             }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Finale: couldn't set up the arena: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Finale: couldn't set up the arena: {e.Message}"); }
         }
 
         private static void OnBossesDead()
         {
             try { setupOnDead?.Invoke(); }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Godhome: {e}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Godhome: {e}"); }
         }
 
         private static void Set(object target, string name, object value)
@@ -181,7 +181,7 @@ namespace DeityRun.Run
             if (f != null) { f.SetValue(target, value); return; }
             PropertyInfo p = t.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             if (p != null && p.CanWrite) { p.SetValue(target, value, null); return; }
-            DeityRunMod.Instance.LogWarn($"Finale: the arena has no {name}");
+            BorrowedLightMod.Instance.LogWarn($"Finale: the arena has no {name}");
         }
 
         /// <summary>A save was loaded: its summary (if it's finished) hasn't been shown yet.</summary>
@@ -196,14 +196,14 @@ namespace DeityRun.Run
             {
                 LS.RunOver = false;
                 LS.SummarySeen = true;
-                DeityRunMod.Instance.Log("Finale: a won save from before 0.9.70; it goes on past the last loop now");
+                BorrowedLightMod.Instance.Log("Finale: a won save from before 0.9.70; it goes on past the last loop now");
             }
         }
 
         /// <summary>Each room entered in a run (after the rest of the room's setup).</summary>
         public static void OnRoomEntered(string scene)
         {
-            if (LS == null || !LS.IsDeityRun) return;
+            if (LS == null || !LS.IsBorrowedLight) return;
 
             if (scene == Scene && LS.FinaleOutcome == null)
             {
@@ -233,7 +233,7 @@ namespace DeityRun.Run
                 if (LS.FinaleOutcome != null)
                 {
                     try { ClearWhiteSoon(); }
-                    catch (Exception e) { DeityRunMod.Instance.LogWarn($"Finale: couldn't fade the white out: {e.Message}"); }
+                    catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Finale: couldn't fade the white out: {e.Message}"); }
                 }
                 RunSummaryScreen.Show(LS.FinaleOutcome == "won", Leave);
             }
@@ -249,7 +249,7 @@ namespace DeityRun.Run
         internal static void HoldAfterLoss(string arena)
         {
             heldIn = arena;
-            GameManager.instance.StartCoroutine(FadeToBlack(DeityRunMod.GS.LossBlackDelay));
+            GameManager.instance.StartCoroutine(FadeToBlack(BorrowedLightMod.GS.LossBlackDelay));
         }
 
         private static IEnumerator FadeToBlack(float after)
@@ -259,7 +259,7 @@ namespace DeityRun.Run
             var blankers = GameCameras.instance.GetComponentsInChildren<PlayMakerFSM>(true)
                 .Where(f => f.gameObject.name == "Blanker").ToList();
             foreach (PlayMakerFSM f in blankers) f.SendEvent("FADE IN");
-            DeityRunMod.Instance.Log($"Godhome: the screen told to go black ({(blankers.Count > 0 ? string.Join(", ", blankers.Select(f => f.FsmName + " now in " + f.ActiveStateName)) : "no Blanker found")})");
+            BorrowedLightMod.Instance.Log($"Godhome: the screen told to go black ({(blankers.Count > 0 ? string.Join(", ", blankers.Select(f => f.FsmName + " now in " + f.ActiveStateName)) : "no Blanker found")})");
         }
 
         /// <summary>
@@ -276,7 +276,7 @@ namespace DeityRun.Run
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
-            DeityRunMod.Instance.Log($"Godhome: watching {arena} for the Knight's death");
+            BorrowedLightMod.Instance.Log($"Godhome: watching {arena} for the Knight's death");
             while (GameManager.instance != null && GameManager.instance.sceneName == arena && stillOn())
             {
                 HeroController hero = HeroController.instance;
@@ -304,12 +304,12 @@ namespace DeityRun.Run
                     .FirstOrDefault(m => m.Name == "SaveGame" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(Action<bool>));
                 if (save != null)
                 {
-                    save.Invoke(GameManager.instance, new object[] { new Action<bool>(ok => DeityRunMod.Instance.Log($"Steel Soul: the broken save {(ok ? "was saved" : "couldn't be saved")}")) });
+                    save.Invoke(GameManager.instance, new object[] { new Action<bool>(ok => BorrowedLightMod.Instance.Log($"Steel Soul: the broken save {(ok ? "was saved" : "couldn't be saved")}")) });
                     return;
                 }
-                DeityRunMod.Instance.LogWarn("Steel Soul: no SaveGame(Action<bool>) found; the broken save is saved on the way to the menu");
+                BorrowedLightMod.Instance.LogWarn("Steel Soul: no SaveGame(Action<bool>) found; the broken save is saved on the way to the menu");
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Steel Soul: couldn't save the broken save now ({e.Message}); it's saved on the way to the menu"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Steel Soul: couldn't save the broken save now ({e.Message}); it's saved on the way to the menu"); }
         }
 
         /// <summary>
@@ -347,7 +347,7 @@ namespace DeityRun.Run
                 if (InFight && Blessings.ShadeAlly.CallBeforeTheFight())
                 {
                     // Its entrance, then its card's time on screen (in 0.5 s, held, out over 1 s).
-                    yield return new WaitForSeconds(0.9f + 0.5f + DeityRunMod.GS.ShadeAllyTitleHold + 1f);
+                    yield return new WaitForSeconds(0.9f + 0.5f + BorrowedLightMod.GS.ShadeAllyTitleHold + 1f);
                 }
             }
             finally
@@ -367,7 +367,7 @@ namespace DeityRun.Run
                     if (Boss.BossObjects.Any(b => hm.name.StartsWith(b)))
                         foreach (PlayMakerFSM f in hm.GetComponents<PlayMakerFSM>())
                             if (f.enabled) { f.enabled = false; held.Add(f); }
-            DeityRunMod.Instance.Log(held.Count > 0
+            BorrowedLightMod.Instance.Log(held.Count > 0
                 ? $"Finale: the Pure Vessel waits ({string.Join(", ", held.Select(f => f.FsmName + " in " + f.ActiveStateName))})"
                 : "Finale: the Pure Vessel wasn't found to hold; the fight may start under the words");
             return held;
@@ -393,7 +393,7 @@ namespace DeityRun.Run
             }
             // After Dirtmouth's own title has come and gone (0.9.70 showed it at once, under that title
             // and over the Knight on the bench).
-            yield return new WaitForSeconds(DeityRunMod.GS.WonSaveCardDelay);
+            yield return new WaitForSeconds(BorrowedLightMod.GS.WonSaveCardDelay);
             if (!Beaten || LS.LoopActive || GameManager.instance.sceneName != LoopChain.HubScene) yield break;
             int next = LS.LoopsCompleted + 1;
             FinaleCard.Show(
@@ -401,18 +401,18 @@ namespace DeityRun.Run
                 "THE RUN IS WON",
                 $"The well still leads down. Descent {next} of {Generation.LoopPlans.RunLoops} is next.",
                 0.5f);
-            DeityRunMod.Instance.Log($"Finale: a won save, loaded again; the descents go on (loop {next} next)");
+            BorrowedLightMod.Instance.Log($"Finale: a won save, loaded again; the descents go on (loop {next} next)");
         }
 
         private static void LetGo(List<PlayMakerFSM> held, float after)
         {
             foreach (PlayMakerFSM f in held) if (f != null) f.enabled = true;
-            if (held.Count > 0 && DeityRunMod.GS.FinaleTitleExtraHold > 0f)
-                GameManager.instance.StartCoroutine(HoldTitle(DeityRunMod.GS.FinaleTitleExtraHold));
+            if (held.Count > 0 && BorrowedLightMod.GS.FinaleTitleExtraHold > 0f)
+                GameManager.instance.StartCoroutine(HoldTitle(BorrowedLightMod.GS.FinaleTitleExtraHold));
             Blessings.ShadeAllyBody.Held = false;
             HeroController hero = HeroController.instance;
             if (hero != null && GameManager.instance.sceneName == Scene) hero.RegainControl();
-            DeityRunMod.Instance.Log($"Finale: the fight begins ({after:0.0}s after landing)");
+            BorrowedLightMod.Instance.Log($"Finale: the fight begins ({after:0.0}s after landing)");
         }
 
         /// <summary>
@@ -438,14 +438,14 @@ namespace DeityRun.Run
             }
             if (fader == null)
             {
-                DeityRunMod.Instance.LogWarn("Finale: the Pure Vessel's title (Battle Scene/Title, color_fader) wasn't found within 12s; it keeps its own time");
+                BorrowedLightMod.Instance.LogWarn("Finale: the Pure Vessel's title (Battle Scene/Title, color_fader) wasn't found within 12s; it keeps its own time");
                 yield break;
             }
 
             var longer = new List<string>();
             try
             {
-                DeityRunMod.Instance.Log($"Finale: the title's fader ({waited:0.0}s after the fight began, in {fader.ActiveStateName}): " + string.Join("; ",
+                BorrowedLightMod.Instance.Log($"Finale: the title's fader ({waited:0.0}s after the fight began, in {fader.ActiveStateName}): " + string.Join("; ",
                     fader.FsmStates.Select(st => $"{st.Name} [{string.Join(" ", st.Actions.Select(a => a.GetType().Name))}]"
                         + (st.Transitions.Length > 0 ? " -> " + string.Join("/", st.Transitions.Select(t => $"{t.EventName}:{t.ToState}")) : ""))));
                 foreach (FsmState st in fader.FsmStates)
@@ -459,10 +459,10 @@ namespace DeityRun.Run
                     }
                 }
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Finale: couldn't read the title's fader: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Finale: couldn't read the title's fader: {e.Message}"); }
             if (longer.Count > 0)
             {
-                DeityRunMod.Instance.Log($"Finale: the Pure Vessel's title holds {extra:0.0}s longer ({string.Join(", ", longer)})");
+                BorrowedLightMod.Instance.Log($"Finale: the Pure Vessel's title holds {extra:0.0}s longer ({string.Join(", ", longer)})");
                 yield break;
             }
 
@@ -470,7 +470,7 @@ namespace DeityRun.Run
             while (InFight && fader != null && fader.ActiveStateName != "Down") yield return null;
             if (!InFight || fader == null) yield break;
             fader.enabled = false;
-            DeityRunMod.Instance.Log($"Finale: the Pure Vessel's title paused {extra:0.0}s as it began to fade (no wait before \"Down\" to lengthen)");
+            BorrowedLightMod.Instance.Log($"Finale: the Pure Vessel's title paused {extra:0.0}s as it began to fade (no wait before \"Down\" to lengthen)");
             try { yield return new WaitForSeconds(extra); }
             finally { if (fader != null) fader.enabled = true; }
         }
@@ -493,12 +493,12 @@ namespace DeityRun.Run
                 float dark = Hud.ScreenFade();
                 if (dark < 0.5f)
                 {
-                    DeityRunMod.Instance.Log($"Finale: the arena is lit ({dark:0.00} dark, {waited:0.0}s after the words)");
+                    BorrowedLightMod.Instance.Log($"Finale: the arena is lit ({dark:0.00} dark, {waited:0.0}s after the words)");
                     yield break;
                 }
                 if (waited < 2f) continue;
                 MethodInfo fadeIn = typeof(GameManager).GetMethod("FadeSceneIn", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, Type.EmptyTypes, null);
-                DeityRunMod.Instance.LogWarn($"Finale: still {dark:0.00} dark {waited:0.0}s in, with the Knight free to move; asking the game to fade the scene in{(fadeIn == null ? " (no FadeSceneIn found)" : "")}");
+                BorrowedLightMod.Instance.LogWarn($"Finale: still {dark:0.00} dark {waited:0.0}s in, with the Knight free to move; asking the game to fade the scene in{(fadeIn == null ? " (no FadeSceneIn found)" : "")}");
                 fadeIn?.Invoke(GameManager.instance, null);
                 yield break;
             }
@@ -510,14 +510,14 @@ namespace DeityRun.Run
             LS.FinaleOutcome = "won";
             LS.FinaleHow = how;
             LS.FinaleSeconds = fightStart > 0f ? Mathf.RoundToInt(Time.time - fightStart) : -1;
-            DeityRunMod.Instance.Log($"Finale: the Pure Vessel has fallen ({how}) after {LS.FinaleSeconds}s; the run is complete");
-            if (!DeityRunMod.GS.ManyUnlocked)
+            BorrowedLightMod.Instance.Log($"Finale: the Pure Vessel has fallen ({how}) after {LS.FinaleSeconds}s; the run is complete");
+            if (!BorrowedLightMod.GS.ManyUnlocked)
             {
-                DeityRunMod.GS.ManyUnlocked = true;
-                DeityRunMod.Instance.Log("Finale: The Many is unlocked");
+                BorrowedLightMod.GS.ManyUnlocked = true;
+                BorrowedLightMod.Instance.Log("Finale: The Many is unlocked");
             }
             Record(true, null);
-            GameManager.instance.StartCoroutine(WakeHome(DeityRunMod.GS.GodhomeLinger, Scene));
+            GameManager.instance.StartCoroutine(WakeHome(BorrowedLightMod.GS.GodhomeLinger, Scene));
             GameManager.instance.StartCoroutine(SummaryIfStillHere());
         }
 
@@ -534,10 +534,10 @@ namespace DeityRun.Run
             if (GameManager.instance.sceneName != arena) yield break;
             HeroController hero = HeroController.instance;
             if (hero != null && hero.cState.transitioning) yield break;   // the dream let go by itself after all
-            float fade = DeityRunMod.GS.GodhomeWhiteFade;
-            DeityRunMod.Instance.Log($"Godhome: the dream didn't let go by itself {delay:0}s on; fading to white over {fade:0.0}s, then waking the Knight in Dirtmouth[{ReturnGate}]");
+            float fade = BorrowedLightMod.GS.GodhomeWhiteFade;
+            BorrowedLightMod.Instance.Log($"Godhome: the dream didn't let go by itself {delay:0}s on; fading to white over {fade:0.0}s, then waking the Knight in Dirtmouth[{ReturnGate}]");
             try { Blank("FADE IN"); }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Godhome: couldn't fade to white: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Godhome: couldn't fade to white: {e.Message}"); }
             yield return new WaitForSeconds(fade);
             if (GameManager.instance.sceneName != arena) yield break;
             hero = HeroController.instance;
@@ -558,20 +558,20 @@ namespace DeityRun.Run
             var blankers = GameCameras.instance.GetComponentsInChildren<PlayMakerFSM>(true)
                 .Where(f => f.gameObject.name == "Blanker White").ToList();
             foreach (PlayMakerFSM f in blankers) f.SendEvent(fade);
-            DeityRunMod.Instance.Log($"Godhome: the white told to {fade} ({(blankers.Count > 0 ? string.Join(", ", blankers.Select(f => f.FsmName + " now in " + f.ActiveStateName)) : "none found")})");
+            BorrowedLightMod.Instance.Log($"Godhome: the white told to {fade} ({(blankers.Count > 0 ? string.Join(", ", blankers.Select(f => f.FsmName + " now in " + f.ActiveStateName)) : "none found")})");
         }
 
         /// <summary>At home after a Godhome fight: the white stays a moment (GodhomeWhiteHold), then fades.</summary>
         internal static void ClearWhiteSoon()
         {
-            GameManager.instance.StartCoroutine(ClearWhiteAfter(DeityRunMod.GS.GodhomeWhiteHold));
+            GameManager.instance.StartCoroutine(ClearWhiteAfter(BorrowedLightMod.GS.GodhomeWhiteHold));
         }
 
         private static IEnumerator ClearWhiteAfter(float hold)
         {
             yield return new WaitForSeconds(hold);
             try { ClearWhite(); }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Godhome: couldn't fade the white out: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Godhome: couldn't fade the white out: {e.Message}"); }
         }
 
         /// <summary>The arena's white (the screen's "Blanker White") outlasts it: faded back out at home.</summary>
@@ -581,7 +581,7 @@ namespace DeityRun.Run
             var blankers = GameCameras.instance.GetComponentsInChildren<PlayMakerFSM>(true)
                 .Where(f => f.gameObject.name == "Blanker White").ToList();
             foreach (PlayMakerFSM f in blankers) f.SendEvent("FADE OUT");
-            DeityRunMod.Instance.Log(blankers.Count > 0
+            BorrowedLightMod.Instance.Log(blankers.Count > 0
                 ? $"Finale: the white faded out ({string.Join(", ", blankers.Select(f => f.FsmName + " in " + f.ActiveStateName))})"
                 : "Finale: no white screen found to fade out");
         }
@@ -590,7 +590,7 @@ namespace DeityRun.Run
         {
             try
             {
-                if (LS == null || !LS.IsDeityRun || LS.RunRecorded || PlayerData.instance == null) return;
+                if (LS == null || !LS.IsBorrowedLight || LS.RunRecorded || PlayerData.instance == null) return;
                 string scene = GameManager.instance.sceneName;
                 if (scene == Scene)
                 {
@@ -601,11 +601,11 @@ namespace DeityRun.Run
                 if (PlayerData.instance.permadeathMode == 1)
                 {
                     string where = LS.LoopActive ? $"descent {LS.LoopsCompleted + 1}, {scene}" : scene;
-                    DeityRunMod.Instance.Log($"Run over: the Knight fell in {where}");
+                    BorrowedLightMod.Instance.Log($"Run over: the Knight fell in {where}");
                     Record(false, where);
                 }
             }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Finale: {e}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Finale: {e}"); }
         }
 
         private static void Lost(string how)
@@ -614,7 +614,7 @@ namespace DeityRun.Run
             LS.FinaleOutcome = "lost";
             LS.FinaleHow = how;
             LS.FinaleSeconds = fightStart > 0f ? Mathf.RoundToInt(Time.time - fightStart) : -1;
-            DeityRunMod.Instance.Log($"Finale: {how}, after {LS.FinaleSeconds}s against the Pure Vessel; the run is over");
+            BorrowedLightMod.Instance.Log($"Finale: {how}, after {LS.FinaleSeconds}s against the Pure Vessel; the run is over");
             Record(false, "the Pure Vessel's dream");
             BreakSave();
             // The run ends where it was lost (0.9.76): no waking in Dirtmouth; black, then the summary.
@@ -625,7 +625,7 @@ namespace DeityRun.Run
         /// <summary>A lost finale: once the screen is black, the summary ("RUN OVER"), then the menu.</summary>
         private static IEnumerator SummaryInTheDark()
         {
-            yield return new WaitForSecondsRealtime(DeityRunMod.GS.LossBlackDelay + 1.5f);
+            yield return new WaitForSecondsRealtime(BorrowedLightMod.GS.LossBlackDelay + 1.5f);
             if (summaryShown) yield break;
             summaryShown = true;
             RunSummaryScreen.Show(false, Leave);
@@ -638,7 +638,7 @@ namespace DeityRun.Run
             // summary over it at 20 s, as the white of the waking began).
             yield return new WaitForSeconds(45f);
             if (summaryShown || GameManager.instance.sceneName != Scene) yield break;
-            DeityRunMod.Instance.LogWarn("Finale: still in the arena 45s after it was settled; the summary shows here");
+            BorrowedLightMod.Instance.LogWarn("Finale: still in the arena 45s after it was settled; the summary shows here");
             summaryShown = true;
             RunSummaryScreen.Show(LS.FinaleOutcome == "won", Leave);
         }
@@ -662,15 +662,15 @@ namespace DeityRun.Run
                 Tithes = LS.Tithes == null || LS.Tithes.Count == 0 ? null : Tithes.Names(LS.Tithes),
                 TitheWeight = LS.Tithes == null ? 0 : Tithes.Weight(LS.Tithes),
             };
-            DeityRunMod.GS.RunHistory.Add(r);
-            DeityRunMod.Instance.Log($"Run recorded ({DeityRunMod.GS.RunHistory.Count} in the record): {(won ? "won" : "lost")}, {r.Deity}, {r.Loops} loops, {r.Seconds}s, grades {r.Grades}{(fellIn != null ? $", fell in {fellIn}" : "")}");
+            BorrowedLightMod.GS.RunHistory.Add(r);
+            BorrowedLightMod.Instance.Log($"Run recorded ({BorrowedLightMod.GS.RunHistory.Count} in the record): {(won ? "won" : "lost")}, {r.Deity}, {r.Loops} loops, {r.Seconds}s, grades {r.Grades}{(fellIn != null ? $", fell in {fellIn}" : "")}");
             SaveRecord();
         }
 
         internal static void SaveRecord()
         {
-            try { typeof(Mod).GetMethod("SaveGlobalSettings", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(DeityRunMod.Instance, null); }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Finale: couldn't save the record now ({e.Message}); it's saved when the game closes"); }
+            try { typeof(Mod).GetMethod("SaveGlobalSettings", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(BorrowedLightMod.Instance, null); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Finale: couldn't save the record now ({e.Message}); it's saved when the game closes"); }
         }
 
         /// <summary>The run's time: every loop's, and the finale's. -1 if none was measured.</summary>
@@ -691,7 +691,7 @@ namespace DeityRun.Run
             if (won) LS.SummarySeen = true;   // loaded again, it goes on past the last loop (0.9.70)
             else LS.RunOver = true;
             if (!won) BreakSave();   // broken, like any Steel Soul save whose Knight fell
-            DeityRunMod.Instance.Log($"Finale: the run is {(won ? "complete" : "over")}; back to the menu");
+            BorrowedLightMod.Instance.Log($"Finale: the run is {(won ? "complete" : "over")}; back to the menu");
             UIManager.instance.UIReturnToMainMenu();
         }
     }

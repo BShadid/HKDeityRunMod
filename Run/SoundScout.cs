@@ -5,7 +5,7 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Finding a sound by ear (0.9.35): for the Shade's entrance, the thunder-like crack as Soul
@@ -40,14 +40,14 @@ namespace DeityRun.Run
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Sound Scout");
+            var go = new GameObject("BorrowedLight Sound Scout");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<SoundScout>();
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) => instance.Enter(to.name);
         }
 
         private static bool Wanted(string s) =>
-            (DeityRunMod.GS.ScoutSoundsIn ?? "").Split(',').Select(x => x.Trim()).Any(x => x.Length > 0 && x == s);
+            (BorrowedLightMod.GS.ScoutSoundsIn ?? "").Split(',').Select(x => x.Trim()).Any(x => x.Length > 0 && x == s);
 
         private void Enter(string s)
         {
@@ -105,8 +105,8 @@ namespace DeityRun.Run
                     else if (v is AudioClip[] arr) foreach (AudioClip x in arr) if (x != null) lines.Add($"{Path(mb.transform)} ({mb.GetType().Name}.{f.Name}): {x.name}");
                 }
             }
-            DeityRunMod.Instance.Log($"Sound scouting in {s}: {lines.Distinct().Count()} sounds its objects can play:\n    " + string.Join("\n    ", lines.Distinct()));
-            DeityRunMod.Instance.Log($"Sound scouting in {s}: listening for {DeityRunMod.GS.ScoutSoundsFor:0} s from entering; each sound is logged as it starts");
+            BorrowedLightMod.Instance.Log($"Sound scouting in {s}: {lines.Distinct().Count()} sounds its objects can play:\n    " + string.Join("\n    ", lines.Distinct()));
+            BorrowedLightMod.Instance.Log($"Sound scouting in {s}: listening for {BorrowedLightMod.GS.ScoutSoundsFor:0} s from entering; each sound is logged as it starts");
         }
 
         /// <summary>Machines that turned up since the last look (a scene loaded on top, things spawned), in any scene.</summary>
@@ -141,7 +141,7 @@ namespace DeityRun.Run
                     string.Join("; ", states.Select(kv => $"{kv.Key}: {string.Join(", ", kv.Value)}")));
             }
             if (lines.Count > 0)
-                DeityRunMod.Instance.Log($"Sound scouting: {Since:0.00} s: machines with sounds found:\n    " + string.Join("\n    ", lines));
+                BorrowedLightMod.Instance.Log($"Sound scouting: {Since:0.00} s: machines with sounds found:\n    " + string.Join("\n    ", lines));
         }
 
         private static IEnumerable<AudioClip> ClipsIn(FsmStateAction action)
@@ -163,7 +163,7 @@ namespace DeityRun.Run
         private void Update()
         {
             if (scene == null || GameManager.instance == null || GameManager.instance.sceneName != scene) return;
-            if (Since > DeityRunMod.GS.ScoutSoundsFor || Time.unscaledTime < nextLook) return;
+            if (Since > BorrowedLightMod.GS.ScoutSoundsFor || Time.unscaledTime < nextLook) return;
             nextLook = Time.unscaledTime + 0.03f;
             if (Time.unscaledTime >= nextMachines)
             {
@@ -179,7 +179,7 @@ namespace DeityRun.Run
                 if (lastState.TryGetValue(fsm, out string was) && was == now) continue;
                 lastState[fsm] = now;
                 if (now != null && kv.Value.TryGetValue(now, out List<string> clips))
-                    DeityRunMod.Instance.Log($"Sound scouting: {Since:0.00} s: {Path(fsm.transform)} ({fsm.gameObject.scene.name}) \"{fsm.FsmName}\" entered {now}: {string.Join(", ", clips)}");
+                    BorrowedLightMod.Instance.Log($"Sound scouting: {Since:0.00} s: {Path(fsm.transform)} ({fsm.gameObject.scene.name}) \"{fsm.FsmName}\" entered {now}: {string.Join(", ", clips)}");
             }
 
             foreach (AudioSource a in FindObjectsOfType<AudioSource>())
@@ -189,7 +189,7 @@ namespace DeityRun.Run
                 bool fresh = !sources.TryGetValue(id, out var seen) || seen.clip != a.clip || a.time < seen.time;
                 sources[id] = (a.clip, a.time);
                 if (fresh)
-                    DeityRunMod.Instance.Log($"Sound scouting: {Since:0.00} s: {a.clip.name}{(a.loop ? " (looping)" : "")} from {Path(a.transform)} ({a.gameObject.scene.name})");
+                    BorrowedLightMod.Instance.Log($"Sound scouting: {Since:0.00} s: {a.clip.name}{(a.loop ? " (looping)" : "")} from {Path(a.transform)} ({a.gameObject.scene.name})");
             }
         }
 

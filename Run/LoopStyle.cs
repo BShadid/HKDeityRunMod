@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Each loop wears one area's look and sound: every room of the loop takes that area's colour
@@ -65,7 +65,7 @@ namespace DeityRun.Run
         private static bool loggedFields, infectedLogged;
 
         public static List<(string, string)> PreloadNames() =>
-            DeityRunMod.GS.LoopStyles ? Styles.Select(s => (s.Donor, ManagerObject)).ToList() : new List<(string, string)>();
+            BorrowedLightMod.GS.LoopStyles ? Styles.Select(s => (s.Donor, ManagerObject)).ToList() : new List<(string, string)>();
 
         public static void Save(Dictionary<string, Dictionary<string, GameObject>> preloaded)
         {
@@ -73,17 +73,17 @@ namespace DeityRun.Run
             {
                 if (!preloaded.TryGetValue(s.Donor, out var objects) || !objects.TryGetValue(ManagerObject, out GameObject go) || go == null)
                 {
-                    if (DeityRunMod.GS.LoopStyles) DeityRunMod.Instance.LogWarn($"Loop style: {s.Name}'s room {s.Donor} wasn't preloaded");
+                    if (BorrowedLightMod.GS.LoopStyles) BorrowedLightMod.Instance.LogWarn($"Loop style: {s.Name}'s room {s.Donor} wasn't preloaded");
                     continue;
                 }
                 Component sm = go.GetComponents<Component>().FirstOrDefault(c => c != null && c.GetType().Name == "SceneManager");
-                if (sm == null) { DeityRunMod.Instance.LogWarn($"Loop style: {s.Donor}/{ManagerObject} has no SceneManager"); continue; }
+                if (sm == null) { BorrowedLightMod.Instance.LogWarn($"Loop style: {s.Donor}/{ManagerObject} has no SceneManager"); continue; }
                 donors[s.Name] = sm;
             }
-            if (donors.Count > 0) DeityRunMod.Instance.Log($"Loop styles ready: {string.Join(", ", donors.Keys)}");
+            if (donors.Count > 0) BorrowedLightMod.Instance.Log($"Loop styles ready: {string.Join(", ", donors.Keys)}");
             // What each style plays, so another silent one can be spotted from the log (0.9.22).
             if (donors.Count > 0)
-                DeityRunMod.Instance.Log("Loop style music: " + string.Join("; ", donors.Select(d =>
+                BorrowedLightMod.Instance.Log("Loop style music: " + string.Join("; ", donors.Select(d =>
                     $"{d.Key}: {CueName(d.Value, "musicCue")} / {CueName(d.Value, "atmosCue")}")));
         }
 
@@ -98,9 +98,9 @@ namespace DeityRun.Run
         /// </summary>
         public static Style For(int loop)
         {
-            if (!DeityRunMod.GS.LoopStyles || donors.Count == 0) return null;
-            if (!string.IsNullOrEmpty(DeityRunMod.GS.ForceLoopStyle))
-                return Styles.FirstOrDefault(s => s.Name.Equals(DeityRunMod.GS.ForceLoopStyle, StringComparison.OrdinalIgnoreCase) && donors.ContainsKey(s.Name));
+            if (!BorrowedLightMod.GS.LoopStyles || donors.Count == 0) return null;
+            if (!string.IsNullOrEmpty(BorrowedLightMod.GS.ForceLoopStyle))
+                return Styles.FirstOrDefault(s => s.Name.Equals(BorrowedLightMod.GS.ForceLoopStyle, StringComparison.OrdinalIgnoreCase) && donors.ContainsKey(s.Name));
             // Blessed runs wear the lively styles, Go Alone runs the empty ones (0.9.93).
             bool alone = IsAlone();
             List<Style> ready = Styles.Where(s => donors.ContainsKey(s.Name) && s.Empty == alone).ToList();
@@ -108,7 +108,7 @@ namespace DeityRun.Run
             Style previous = null;
             for (int l = 1; l <= loop; l++)
             {
-                var rng = new System.Random(unchecked(DeityRunMod.LS.RunSeed * 7919 + l * 104729));
+                var rng = new System.Random(unchecked(BorrowedLightMod.LS.RunSeed * 7919 + l * 104729));
                 List<Style> options = ready.Where(s => s != previous).ToList();
                 if (options.Count == 0) options = ready;
                 Style pick = options[rng.Next(options.Count)];
@@ -125,7 +125,7 @@ namespace DeityRun.Run
         /// </summary>
         internal static bool IsAlone()
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             return ls != null && (string.IsNullOrEmpty(ls.Deity) || ls.Deity == "Alone");
         }
 
@@ -135,27 +135,27 @@ namespace DeityRun.Run
         /// </summary>
         private static void HushTown(UnityEngine.SceneManagement.Scene scene)
         {
-            if (!donors.TryGetValue("Ancient Basin", out Component basin)) { DeityRunMod.Instance.LogWarn("Loop style: no Ancient Basin to hush Dirtmouth with"); return; }
+            if (!donors.TryGetValue("Ancient Basin", out Component basin)) { BorrowedLightMod.Instance.LogWarn("Loop style: no Ancient Basin to hush Dirtmouth with"); return; }
             Component target = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Component>(true))
                 .FirstOrDefault(c => c != null && c.GetType().Name == "SceneManager");
             FieldInfo cue = target?.GetType().GetField("musicCue", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (cue == null) { DeityRunMod.Instance.LogWarn("Loop style: Dirtmouth's scene manager has no music cue to hush"); return; }
+            if (cue == null) { BorrowedLightMod.Instance.LogWarn("Loop style: Dirtmouth's scene manager has no music cue to hush"); return; }
             cue.SetValue(target, cue.GetValue(basin));
-            DeityRunMod.Instance.Log("Loop style: Dirtmouth hushed for a Knight who goes alone (only the wind)");
+            BorrowedLightMod.Instance.Log("Loop style: Dirtmouth hushed for a Knight who goes alone (only the wind)");
         }
 
         private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
             try
             {
-                LocalSettings ls = DeityRunMod.LS;
-                if (ls == null || !ls.IsDeityRun || !DeityRunMod.GS.LoopStyles) return;
+                LocalSettings ls = BorrowedLightMod.LS;
+                if (ls == null || !ls.IsBorrowedLight || !BorrowedLightMod.GS.LoopStyles) return;
                 if (scene.name == LoopChain.HubScene && IsAlone()) { HushTown(scene); return; }
                 bool inLoop = ls.LoopActive && LoopChain.IsChainScene(scene.name);
-                bool startingLoop = !ls.LoopActive && scene.name == LoopChain.StartScene && DeityRunMod.LastRoom == LoopChain.HubScene;
+                bool startingLoop = !ls.LoopActive && scene.name == LoopChain.StartScene && BorrowedLightMod.LastRoom == LoopChain.HubScene;
                 if (!inLoop && !startingLoop) return;
 
-                DeityRunMod.EnsureRunSeed();
+                BorrowedLightMod.EnsureRunSeed();
                 Style style = For(ls.LoopsCompleted + 1);
                 if (style == null || !donors.TryGetValue(style.Name, out Component donor)) return;
 
@@ -169,17 +169,17 @@ namespace DeityRun.Run
                     if (target == null)
                     {
                         // An additive boss scene has none: the room's own manager already has the style.
-                        if (!scene.name.Contains("_boss")) DeityRunMod.Instance.Log($"Loop style: {scene.name} has no scene manager; it keeps its own look");
+                        if (!scene.name.Contains("_boss")) BorrowedLightMod.Instance.Log($"Loop style: {scene.name} has no scene manager; it keeps its own look");
                         return;
                     }
-                    DeityRunMod.Instance.Log($"Loop style: {scene.name}'s scene manager is at {PathOf(target.transform)}, not at the top");
+                    BorrowedLightMod.Instance.Log($"Loop style: {scene.name}'s scene manager is at {PathOf(target.transform)}, not at the top");
                 }
                 Apply(style, donor, target, scene.name);
                 QuietRegions(scene);
             }
             catch (Exception e)
             {
-                DeityRunMod.Instance.LogError($"Loop style: {e.Message}");
+                BorrowedLightMod.Instance.LogError($"Loop style: {e.Message}");
             }
         }
 
@@ -214,7 +214,15 @@ namespace DeityRun.Run
                         if (mb == null || mb is PlayMakerFSM || mb.GetType().Name == "SceneManager") continue;
                         string type = mb.GetType().Name.ToLower();
                         if (!RegionWords.Any(w => type.Contains(w))) continue;
-                        if (trigger) { mb.enabled = false; off.Add($"{PathOf(t)} ({mb.GetType().Name})"); }
+                        if (trigger)
+                        {
+                            mb.enabled = false;
+                            // 0.9.221: Unity still sends trigger messages to a switched-off script, so
+                            // Ruins1_17's and Mines_25's MusicRegion put the City's and the Peak's own
+                            // music and colours back mid-descent. Its trigger is switched off too.
+                            foreach (Collider2D c in go.GetComponents<Collider2D>()) if (c.isTrigger) c.enabled = false;
+                            off.Add($"{PathOf(t)} ({mb.GetType().Name})");
+                        }
                         else other.Add($"{PathOf(t)} ({mb.GetType().Name})");
                     }
                     foreach (PlayMakerFSM fsm in go.GetComponents<PlayMakerFSM>())
@@ -228,8 +236,8 @@ namespace DeityRun.Run
                         else other.Add($"{PathOf(t)} (state machine {fsm.FsmName}: {action})");
                     }
                 }
-            if (off.Count > 0) DeityRunMod.Instance.Log($"Loop style: switched off {scene.name}'s own sound and colour regions: {string.Join("; ", off)}");
-            if (other.Count > 0) DeityRunMod.Instance.Log($"Loop style: also in {scene.name}, left on: {string.Join("; ", other.Take(12))}");
+            if (off.Count > 0) BorrowedLightMod.Instance.Log($"Loop style: switched off {scene.name}'s own sound and colour regions: {string.Join("; ", off)}");
+            if (other.Count > 0) BorrowedLightMod.Instance.Log($"Loop style: also in {scene.name}, left on: {string.Join("; ", other.Take(12))}");
         }
 
         private static string SoundActionIn(PlayMakerFSM fsm)
@@ -303,10 +311,10 @@ namespace DeityRun.Run
             if (!loggedFields)
             {
                 loggedFields = true;
-                DeityRunMod.Instance.Log($"Loop style: copies {string.Join(", ", copied)}" +
+                BorrowedLightMod.Instance.Log($"Loop style: copies {string.Join(", ", copied)}" +
                     (missing.Count > 0 ? $"; the game has no {string.Join(", ", missing)}" : ""));
             }
-            DeityRunMod.Instance.Log($"Loop style: {room} wears {style.Name}");
+            BorrowedLightMod.Instance.Log($"Loop style: {room} wears {style.Name}");
             if (RoomFoes.Infected && room.StartsWith("Crossroads") && !infectedRoomLogged)
             {
                 infectedRoomLogged = true;
@@ -315,7 +323,7 @@ namespace DeityRun.Run
                     .Where(x => x.name.IndexOf("infect", StringComparison.OrdinalIgnoreCase) >= 0)
                     .Select(x => $"{PathOf(x)}{(x.gameObject.activeInHierarchy ? "" : " (off)")} [{string.Join(", ", x.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c => c.GetType().Name).ToArray())}]")
                     .Take(20).ToList();
-                DeityRunMod.Instance.Log($"Loop style: {room} is infected; its infection objects: {(seen.Count > 0 ? string.Join("; ", seen) : "none named so")}");
+                BorrowedLightMod.Instance.Log($"Loop style: {room} is infected; its infection objects: {(seen.Count > 0 ? string.Join("; ", seen) : "none named so")}");
             }
         }
         private static bool infectedRoomLogged;

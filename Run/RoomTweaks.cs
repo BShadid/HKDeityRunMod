@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
-    /// <summary>Small changes to rooms and saved room state for a Deity Run.</summary>
+    /// <summary>Small changes to rooms and saved room state for a Borrowed Light run.</summary>
     internal static class RoomTweaks
     {
         /// <summary>
@@ -18,14 +18,14 @@ namespace DeityRun.Run
             try
             {
                 SceneData data = SceneData.instance;
-                if (data == null) { DeityRunMod.Instance.LogWarn("Geo rocks: no scene data"); return; }
+                if (data == null) { BorrowedLightMod.Instance.LogWarn("Geo rocks: no scene data"); return; }
                 int before = data.geoRocks.Count;
                 data.geoRocks = data.geoRocks.Where(r => r.sceneName == LoopChain.HubScene).ToList();
-                DeityRunMod.Instance.Log($"Geo rocks: {before - data.geoRocks.Count} broken or chipped rocks made whole for the next loop");
+                BorrowedLightMod.Instance.Log($"Geo rocks: {before - data.geoRocks.Count} broken or chipped rocks made whole for the next loop");
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogError($"Geo rocks: couldn't reset them: {e.Message}");
+                BorrowedLightMod.Instance.LogError($"Geo rocks: couldn't reset them: {e.Message}");
             }
         }
 
@@ -40,7 +40,7 @@ namespace DeityRun.Run
             PlayerData pd = PlayerData.instance;
             if (pd == null || !pd.GetBool("defeatedMantisLords")) return;
             pd.SetBool("defeatedMantisLords", false);
-            DeityRunMod.Instance.Log("Mantis respect forgotten: mantises fight again from the next loop");
+            BorrowedLightMod.Instance.Log("Mantis respect forgotten: mantises fight again from the next loop");
         }
 
         // ---- Voices from rooms nobody's in ----
@@ -88,8 +88,8 @@ namespace DeityRun.Run
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) =>
             {
-                try { if (DeityRunMod.LS != null && DeityRunMod.LS.IsDeityRun) { MarkFountainSeen(); SendHornetAhead(scene); } }
-                catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Hornet in {scene.name}: {e.Message}"); }
+                try { if (BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight) { MarkFountainSeen(); SendHornetAhead(scene); } }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Hornet in {scene.name}: {e.Message}"); }
             };
         }
 
@@ -98,7 +98,7 @@ namespace DeityRun.Run
             PlayerData pd = PlayerData.instance;
             if (pd == null || !fountainFlagExists || pd.GetBool(FountainSeen)) return;
             pd.SetBool(FountainSeen, true);
-            DeityRunMod.Instance.Log("Hornet's fountain cutscene marked as seen (City of Tears, Ruins1_27)");
+            BorrowedLightMod.Instance.Log("Hornet's fountain cutscene marked as seen (City of Tears, Ruins1_27)");
         }
 
         private static void SendHornetAhead(UnityEngine.SceneManagement.Scene scene)
@@ -124,12 +124,12 @@ namespace DeityRun.Run
                     go.SetActive(false);
                     gone.Add(PathOf(t));
                 }
-            if (gone.Count > 0) DeityRunMod.Instance.Log($"Hornet has already gone from {name}: {string.Join(", ", gone)}");
+            if (gone.Count > 0) BorrowedLightMod.Instance.Log($"Hornet has already gone from {name}: {string.Join(", ", gone)}");
         }
 
         public static void OnRoomEntered(string scene)
         {
-            if (scene == NailsmithOutside)   // 0.9.195: he's never at his forge in a Deity Run, so no hammering
+            if (scene == NailsmithOutside)   // 0.9.195: he's never at his forge in a Borrowed Light run, so no hammering
                 GameManager.instance.StartCoroutine(SilenceSoon(scene, "The Nailsmith isn't home", new[] { "tink" }, true));
             if (scene == SalubraOutside)
                 GameManager.instance.StartCoroutine(SilenceSoon(scene, "Salubra isn't home", new[] { "laugh", "salubra", "charm_slug" }, true));
@@ -153,7 +153,7 @@ namespace DeityRun.Run
             yield return null;
             if (GameManager.instance.sceneName != scene) yield break;
             GameObject him = GameObject.Find("Leg Eater");
-            if (him == null) { DeityRunMod.Instance.LogWarn("Scout: Leg Eater isn't in his room"); yield break; }
+            if (him == null) { BorrowedLightMod.Instance.LogWarn("Scout: Leg Eater isn't in his room"); yield break; }
             scoutedLegEater = true;
             Vector3 at = him.transform.position;
             Bounds own = him.GetComponentInChildren<Renderer>()?.bounds ?? new Bounds(at, Vector3.one);
@@ -171,7 +171,7 @@ namespace DeityRun.Run
                     $"size ({b.size.x:0.00}, {b.size.y:0.00}), z {r.transform.position.z:0.00}, layer {r.sortingLayerName}/{r.sortingOrder}, " +
                     $"{(r.gameObject.activeInHierarchy && r.enabled ? "shown" : "hidden")}"));
             }
-            DeityRunMod.Instance.Log($"Scout: Leg Eater at ({at.x:0.00}, {at.y:0.00}), his picture {own.size.x:0.00} x {own.size.y:0.00}, feet at {own.min.y - at.y:0.00}; " +
+            BorrowedLightMod.Instance.Log($"Scout: Leg Eater at ({at.x:0.00}, {at.y:0.00}), his picture {own.size.x:0.00} x {own.size.y:0.00}, feet at {own.min.y - at.y:0.00}; " +
                 $"pictures about him, nearest his seat first ({near.Count}):\n" + string.Join("\n", near.OrderBy(n => n.d).Take(25).Select(n => n.line)));
         }
 
@@ -222,7 +222,7 @@ namespace DeityRun.Run
 
             if (silenced.Count > 0)
             {
-                DeityRunMod.Instance.Log($"{why}: silenced {string.Join("; ", silenced)}");
+                BorrowedLightMod.Instance.Log($"{why}: silenced {string.Join("; ", silenced)}");
                 yield break;
             }
             if (!loggedRooms.Add(scene)) yield break;
@@ -237,7 +237,7 @@ namespace DeityRun.Run
                     }
                     foreach (AudioSource a in t.GetComponents<AudioSource>()) found.Add($"{PathOf(t)} [audio {(a.clip != null ? a.clip.name : "no clip")}]");
                 }
-            DeityRunMod.Instance.Log($"{why}, but nothing to silence was found in {scene}; its state machines and audio:\n    " + string.Join("\n    ", found.Take(100)));
+            BorrowedLightMod.Instance.Log($"{why}, but nothing to silence was found in {scene}; its state machines and audio:\n    " + string.Join("\n    ", found.Take(100)));
         }
 
         /// <summary>The names of the audio clips a state machine's actions hold.</summary>
@@ -289,7 +289,7 @@ namespace DeityRun.Run
         private static IEnumerator PriceEggsSoon(string scene)
         {
             yield return null;
-            int price = DeityRunMod.GS.JinnEggGeo;
+            int price = BorrowedLightMod.GS.JinnEggGeo;
             if (GameManager.instance.sceneName != scene || price <= 0 || price == VanillaEggGeo) yield break;
 
             var changed = new List<string>();
@@ -333,7 +333,7 @@ namespace DeityRun.Run
                         }
                     }
                 }
-            DeityRunMod.Instance.Log(changed.Count > 0
+            BorrowedLightMod.Instance.Log(changed.Count > 0
                 ? $"Jinn: eggs now sell for {price} Geo ({string.Join("; ", changed)})"
                 : $"Jinn: no price of {VanillaEggGeo} found to change to {price}; her numbers:\n    {string.Join("\n    ", numbers.Take(80))}");
         }

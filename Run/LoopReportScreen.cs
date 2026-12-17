@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// The screen shown back in Dirtmouth after a loop is cleared: "LOOP N CLEARED", the grade, and
@@ -48,7 +48,7 @@ namespace DeityRun.Run
             if (stamp != null)
             {
                 // A beat to read the Japanese, then the stamp comes down hard.
-                yield return new WaitForSeconds(DeityRunMod.GS.BladeVerdictDelay);
+                yield return new WaitForSeconds(BorrowedLightMod.GS.BladeVerdictDelay);
                 stamp.gameObject.SetActive(true);
                 CanvasGroup ink = stamp.GetComponent<CanvasGroup>();
                 for (float t = 0f; t < 1f; t += Time.deltaTime / 0.12f)
@@ -61,7 +61,7 @@ namespace DeityRun.Run
                 ink.alpha = 1f;
                 AudioClip thud = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == "hero_land_hard");
                 if (thud != null) Sfx.PlayPitched(thud, 0.8f, 1.1f);   // the Knight's hard landing: a heavy stamp
-                DeityRunMod.Instance.Log($"Loop report: stamped \"{DeityRunMod.GS.BladeFinisherWords}\"");
+                BorrowedLightMod.Instance.Log($"Loop report: stamped \"{BorrowedLightMod.GS.BladeFinisherWords}\"");
                 stamp = null;
             }
 
@@ -140,12 +140,12 @@ namespace DeityRun.Run
             Font heading = Find("TrajanPro-Bold", Find("Trajan", arial));
             Font body = Find("Perpetua", Find("Trajan", arial));
             // 0.9.192: a guardian felled by the finisher: this one report in Japanese.
-            bool ja = DeityRunMod.LS != null && DeityRunMod.LS.JapaneseReportLoop == r.Loop && Hud.JapaneseFont != null;
+            bool ja = BorrowedLightMod.LS != null && BorrowedLightMod.LS.JapaneseReportLoop == r.Loop && Hud.JapaneseFont != null;
             Font english = heading;   // the verdict stays in English: the one line that does
             if (ja) { heading = Hud.JapaneseFont; body = Hud.JapaneseFont; }
             string T(string en, string jp) => ja ? jp : en;
 
-            var root = new GameObject("DeityRun Loop Report");
+            var root = new GameObject("BorrowedLight Loop Report");
             Object.DontDestroyOnLoad(root);
             var canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -227,8 +227,8 @@ namespace DeityRun.Run
 
             // 0.9.194: a guardian felled by the finisher: the verdict, as an official red stamp by the grade.
             stamp = null;
-            string words = DeityRunMod.GS.BladeFinisherWords;
-            if (DeityRunMod.LS != null && DeityRunMod.LS.JapaneseReportLoop == r.Loop && !string.IsNullOrEmpty(words))
+            string words = BorrowedLightMod.GS.BladeFinisherWords;
+            if (BorrowedLightMod.LS != null && BorrowedLightMod.LS.JapaneseReportLoop == r.Loop && !string.IsNullOrEmpty(words))
                 stamp = Stamp(root.transform, words, english, ja ? Hud.JapaneseFont : null);
             return root;
         }

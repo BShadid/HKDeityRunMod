@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>Which copy of a room an object belongs to, when a room loads over itself.</summary>
     internal static class SceneObjects
@@ -73,7 +73,7 @@ namespace DeityRun
             if (string.IsNullOrEmpty(state) || state == "Closed" || state == "Init") return false;
             // Which states count as open, logged once each, so a stray idle state would show up.
             if (openStatesSeen.Count < 40 && openStatesSeen.Add(state))
-                DeityRunMod.Instance.Log($"HUD: overlays hide while the inventory is in \"{state}\"" +
+                BorrowedLightMod.Instance.Log($"HUD: overlays hide while the inventory is in \"{state}\"" +
                     (inventoryOpen != null && PlayerData.instance != null && !(bool)inventoryOpen.GetValue(PlayerData.instance) ? " (isInventoryOpen is false here)" : ""));
             return true;
         }
@@ -94,7 +94,7 @@ namespace DeityRun
                 faders = gc.GetComponentsInChildren<Renderer>(true)
                     .Where(r => { string n = r.name.ToLower(); return n.Contains("fader") || n.Contains("blanker"); })
                     .ToList();
-                DeityRunMod.Instance.Log($"HUD: screen faders under GameCameras: {(faders.Count > 0 ? string.Join(", ", faders.Select(r => r.name)) : "none")}");
+                BorrowedLightMod.Instance.Log($"HUD: screen faders under GameCameras: {(faders.Count > 0 ? string.Join(", ", faders.Select(r => r.name)) : "none")}");
             }
             // While the Knight is free to move the screen isn't black: anything that reads fully dark
             // then isn't a screen fade (or is hidden some other way), so it's left out from then on.
@@ -114,7 +114,7 @@ namespace DeityRun
                 }
                 if (clearNow && a >= 0.99f)
                 {
-                    DeityRunMod.Instance.Log($"HUD: {r.name} reads dark while the Knight can move; not a screen fade, left out");
+                    BorrowedLightMod.Instance.Log($"HUD: {r.name} reads dark while the Knight can move; not a screen fade, left out");
                     faders.RemoveAt(i);
                     continue;
                 }
@@ -153,7 +153,7 @@ namespace DeityRun
                     }
                     catch (System.Exception) { }
                 }
-                DeityRunMod.Instance.Log($"Japanese text: {how ?? "no font found"}; the game's fonts: {string.Join(", ", all.Where(f => f != null).Select(f => f.name).Distinct().ToArray())}");
+                BorrowedLightMod.Instance.Log($"Japanese text: {how ?? "no font found"}; the game's fonts: {string.Join(", ", all.Where(f => f != null).Select(f => f.name).Distinct().ToArray())}");
                 return japanese;
             }
         }
@@ -253,7 +253,7 @@ namespace DeityRun
         public static void Show(string line)
         {
             Ensure();
-            if (instance.wanted != line) DeityRunMod.Instance.Log($"Screen note: {line}");
+            if (instance.wanted != line) BorrowedLightMod.Instance.Log($"Screen note: {line}");
             instance.wanted = line;
         }
 
@@ -265,7 +265,7 @@ namespace DeityRun
         private static void Ensure()
         {
             if (instance != null) return;
-            GameObject go = Hud.Canvas("DeityRun Screen Note", 60, out CanvasGroup group);
+            GameObject go = Hud.Canvas("BorrowedLight Screen Note", 60, out CanvasGroup group);
             instance = go.AddComponent<ScreenNote>();
             instance.group = group;
             instance.text = Hud.Label(go.transform, "Note", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-70f, -70f), 34, TextAnchor.UpperRight);

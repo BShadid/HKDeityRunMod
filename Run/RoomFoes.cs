@@ -2,11 +2,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Generation;
-using DeityRun.Logic;
+using BorrowedLight.Generation;
+using BorrowedLight.Logic;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// How many foes each room holds (0.9.114), so a loop never has two rooms in a row without
@@ -99,7 +99,7 @@ namespace DeityRun.Run
         public static int? Count(string scene, bool infected)
         {
             string key = Key(scene, infected);
-            Dictionary<string, int> learned = DeityRunMod.GS.RoomFoes;
+            Dictionary<string, int> learned = BorrowedLightMod.GS.RoomFoes;
             int? seen = learned != null && learned.TryGetValue(key, out int n) ? n : (int?)null;
             int? baked = Known.TryGetValue(key, out int k) ? k : (int?)null;
             if (seen == null) return baked;
@@ -151,13 +151,13 @@ namespace DeityRun.Run
         /// <summary>Keeps the most foes seen in a room; says so when that's new.</summary>
         public static void Record(string scene, bool infected, int n, string how)
         {
-            GlobalSettings gs = DeityRunMod.GS;
+            GlobalSettings gs = BorrowedLightMod.GS;
             if (gs.RoomFoes == null) gs.RoomFoes = new Dictionary<string, int>();
             string key = Key(scene, infected);
             bool had = gs.RoomFoes.TryGetValue(key, out int old);
             if (had && old >= n) return;
             gs.RoomFoes[key] = n;
-            DeityRunMod.Instance.Log($"Foes: {key} holds {n}{(had ? $" (was {old})" : "")}, {how}");
+            BorrowedLightMod.Instance.Log($"Foes: {key} holds {n}{(had ? $" (was {old})" : "")}, {how}");
         }
 
         /// <summary>A loop room entered: counted as the Knight passes through.</summary>
@@ -195,8 +195,8 @@ namespace DeityRun.Run
 
         public static void StartScan()
         {
-            if (scan != null) { DeityRunMod.Instance.Log("Foes: a count is already under way"); return; }
-            if (GameManager.instance == null || HeroController.instance == null) { DeityRunMod.Instance.LogWarn("Foes: load a save first"); return; }
+            if (scan != null) { BorrowedLightMod.Instance.Log("Foes: a count is already under way"); return; }
+            if (GameManager.instance == null || HeroController.instance == null) { BorrowedLightMod.Instance.LogWarn("Foes: load a save first"); return; }
             stop = false;
             scan = GameManager.instance.StartCoroutine(Scan());
         }
@@ -205,7 +205,7 @@ namespace DeityRun.Run
         {
             if (scan == null) return;
             stop = true;
-            DeityRunMod.Instance.Log("Foes: stopping after this room");
+            BorrowedLightMod.Instance.Log("Foes: stopping after this room");
         }
 
         /// <summary>Every room a loop can use: in a loop's areas, with a way through, not set aside for something else.</summary>
@@ -231,7 +231,7 @@ namespace DeityRun.Run
             PlayerData pd = PlayerData.instance;
             bool wasInfected = pd.GetBool(nameof(PlayerData.crossroadsInfected));
             string home = GameManager.instance.sceneName;
-            DeityRunMod.Instance.Log($"Foes: counting {scenes.Count} rooms, then {crossroads.Count} Crossroads rooms infected; about {(scenes.Count + crossroads.Count) * 4 / 60 + 1} minutes");
+            BorrowedLightMod.Instance.Log($"Foes: counting {scenes.Count} rooms, then {crossroads.Count} Crossroads rooms infected; about {(scenes.Count + crossroads.Count) * 4 / 60 + 1} minutes");
 
             int done = 0, skipped = 0;
             for (int pass = 0; pass < 2 && !stop; pass++)
@@ -244,7 +244,7 @@ namespace DeityRun.Run
                     // Started from the pause menu, the game is still paused: nothing loads until it isn't (0.9.118).
                     if (Paused())
                     {
-                        DeityRunMod.Instance.Log("Foes: waiting for the game to be unpaused (close the menu)");
+                        BorrowedLightMod.Instance.Log("Foes: waiting for the game to be unpaused (close the menu)");
                         while (Paused() && !stop) yield return null;
                         if (stop) break;
                     }
@@ -262,19 +262,19 @@ namespace DeityRun.Run
                     });
                     float waited = 0f;
                     while (waited < 15f && !Arrived(scene)) { if (!Paused()) waited += Time.unscaledDeltaTime; yield return null; }
-                    if (!Arrived(scene)) { skipped++; DeityRunMod.Instance.LogWarn($"Foes: couldn't get into {scene}[{gate.Gate}]; skipped"); continue; }
+                    if (!Arrived(scene)) { skipped++; BorrowedLightMod.Instance.LogWarn($"Foes: couldn't get into {scene}[{gate.Gate}]; skipped"); continue; }
                     yield return new WaitForSeconds(1.5f);
                     int n = CountNow(scene);
                     Record(scene, infected, n, "counted by the dev scan");
-                    DeityRunMod.Instance.Log($"Foes scan: {Key(scene, infected)} = {n}");
+                    BorrowedLightMod.Instance.Log($"Foes scan: {Key(scene, infected)} = {n}");
                     done++;
                 }
             }
             pd.SetBool(nameof(PlayerData.crossroadsInfected), wasInfected);
-            DeityRunMod.Instance.Log($"Foes: {(stop ? "stopped" : "done")}: {done} rooms counted, {skipped} skipped. Empty rooms: " +
-                string.Join(", ", DeityRunMod.GS.RoomFoes.Where(kv => kv.Value == 0).Select(kv => kv.Key).OrderBy(k => k)));
-            DeityRunMod.Instance.Log($"Foes: all counts: {string.Join("; ", DeityRunMod.GS.RoomFoes.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"))}");
-            if (home != null && data.GatesByScene.ContainsKey(home)) DeityRunMod.Instance.Log($"Foes: started in {home}; Save and Quit and load again to get back");
+            BorrowedLightMod.Instance.Log($"Foes: {(stop ? "stopped" : "done")}: {done} rooms counted, {skipped} skipped. Empty rooms: " +
+                string.Join(", ", BorrowedLightMod.GS.RoomFoes.Where(kv => kv.Value == 0).Select(kv => kv.Key).OrderBy(k => k)));
+            BorrowedLightMod.Instance.Log($"Foes: all counts: {string.Join("; ", BorrowedLightMod.GS.RoomFoes.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"))}");
+            if (home != null && data.GatesByScene.ContainsKey(home)) BorrowedLightMod.Instance.Log($"Foes: started in {home}; Save and Quit and load again to get back");
             scan = null;
         }
 

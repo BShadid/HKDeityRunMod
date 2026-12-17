@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using DeityRun.Generation;
+using BorrowedLight.Generation;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>One side of a room exit: a scene and the name of its gate object.</summary>
     public readonly struct Gate
@@ -119,7 +119,7 @@ namespace DeityRun
         {
             // Once the guardian falls, every exit of its room leads home: the way you came in may be
             // a drop you can't climb back up (Gruz Mother's, without the right claw).
-            if (scene == GuardianScene && DeityRunMod.LS.GuardianDefeated) { target = Home; return true; }
+            if (scene == GuardianScene && BorrowedLightMod.LS.GuardianDefeated) { target = Home; return true; }
             if (scene == GuardianScene && gate == GuardianExit)
             {
                 // An arena's way in is also its way out: back the way you came, until it falls.

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
-using DeityRun.Safety;
+using BorrowedLight.Safety;
 using UnityEngine;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>
     /// Points each chain room's exits at the next room in the loop, and turns every other exit
@@ -50,7 +50,7 @@ namespace DeityRun
             if (!doorLogged)
             {
                 doorLogged = true;
-                DeityRunMod.Instance.Log($"Doors: by the Knight's place at {scene}[{best.gameObject.name}] ({bestDistance:0.0} away; its TransitionPoint now says {best.targetScene}[{best.entryPoint}]; recorded doors: {string.Join(", ", doorWays.Keys.ToArray())})");
+                BorrowedLightMod.Instance.Log($"Doors: by the Knight's place at {scene}[{best.gameObject.name}] ({bestDistance:0.0} away; its TransitionPoint now says {best.targetScene}[{best.entryPoint}]; recorded doors: {string.Join(", ", doorWays.Keys.ToArray())})");
             }
             return true;
         }
@@ -90,10 +90,10 @@ namespace DeityRun
             }
             catch (System.Exception e)
             {
-                DeityRunMod.Instance.LogWarn($"Doors: couldn't quiet {scene}[{tp.gameObject.name}]: {e.Message}");
+                BorrowedLightMod.Instance.LogWarn($"Doors: couldn't quiet {scene}[{tp.gameObject.name}]: {e.Message}");
                 return;
             }
-            DeityRunMod.Instance.Log($"Doors: {scene}[{tp.gameObject.name}]'s sound changes switched off: {(quiet.Count > 0 ? string.Join(", ", quiet.ToArray()) : "none found")}");
+            BorrowedLightMod.Instance.Log($"Doors: {scene}[{tp.gameObject.name}]'s sound changes switched off: {(quiet.Count > 0 ? string.Join(", ", quiet.ToArray()) : "none found")}");
         }
 
         public static void Apply(string scene)
@@ -119,7 +119,7 @@ namespace DeityRun
                     {
                         // 0.9.194: logged whatever it says (0.9.193's test showed nothing here: its destination was
                         // empty when the room was set up, the door's machine holds the real one).
-                        DeityRunMod.Instance.Log($"Doors: {scene}[{gate}] went to {(string.IsNullOrEmpty(tp.targetScene) ? "(its machine's destination)" : $"{tp.targetScene}[{tp.entryPoint}]")}; now {target}");
+                        BorrowedLightMod.Instance.Log($"Doors: {scene}[{gate}] went to {(string.IsNullOrEmpty(tp.targetScene) ? "(its machine's destination)" : $"{tp.targetScene}[{tp.entryPoint}]")}; now {target}");
                         if (!string.IsNullOrEmpty(tp.targetScene))
                         {
                             doorWays[$"{scene}|{tp.targetScene}|{tp.entryPoint}"] = target;
@@ -145,7 +145,7 @@ namespace DeityRun
                 Reopen(scene, tp, target);
                 return;
             }
-            DeityRunMod.Instance.LogWarn($"Couldn't find {scene}[{gate}] to point at {target}");
+            BorrowedLightMod.Instance.LogWarn($"Couldn't find {scene}[{gate}] to point at {target}");
         }
 
         /// <summary>
@@ -170,13 +170,13 @@ namespace DeityRun
             {
                 trigger.enabled = true;
                 foreach (Transform t in tp.gameObject.scene.GetRootGameObjects().Select(g => g.transform))
-                    if (t.name == $"DeityRun Sealed {gate}")
+                    if (t.name == $"BorrowedLight Sealed {gate}")
                     {
                         SafeGround.RemoveSealedExit(t.position);
                         Object.Destroy(t.gameObject);
                     }
             }
-            DeityRunMod.Instance.Log($"{scene}[{gate}] now leads to {target}");
+            BorrowedLightMod.Instance.Log($"{scene}[{gate}] now leads to {target}");
         }
 
         /// <summary>
@@ -224,7 +224,7 @@ namespace DeityRun
             trigger.enabled = false;
             if (tp.isADoor) return;
 
-            var sealedExit = new GameObject($"DeityRun Sealed {tp.gameObject.name}") { layer = tp.gameObject.layer };
+            var sealedExit = new GameObject($"BorrowedLight Sealed {tp.gameObject.name}") { layer = tp.gameObject.layer };
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(sealedExit, tp.gameObject.scene);
             sealedExit.transform.position = b.center;
             var box = sealedExit.AddComponent<BoxCollider2D>();
@@ -233,7 +233,7 @@ namespace DeityRun
             sealedExit.AddComponent<SealedExit>();
             SafeGround.AddSealedExit(b);
 
-            DeityRunMod.Instance.Log($"Sealed {scene}[{tp.gameObject.name}]: hazard respawn");
+            BorrowedLightMod.Instance.Log($"Sealed {scene}[{tp.gameObject.name}]: hazard respawn");
         }
 
         /// <summary>
@@ -258,7 +258,7 @@ namespace DeityRun
                 if (Time.time - lastRespawn < 0.2f) return;
                 lastRespawn = Time.time;
                 StopSuperdash(hero);   // 0.9.168: Crystal Heart kept carrying the Knight on through, out of the room
-                SafeGround.RespawnFromSealedExit(what.Replace("DeityRun Sealed ", ""));
+                SafeGround.RespawnFromSealedExit(what.Replace("BorrowedLight Sealed ", ""));
             }
         }
 
@@ -290,7 +290,7 @@ namespace DeityRun
             if (!superdashLogged)
             {
                 superdashLogged = true;
-                DeityRunMod.Instance.Log($"Sealed exit: Crystal Heart stopped from \"{from}\" ({how}); its states: {string.Join(", ", sd.FsmStates.Select(x => x.Name).ToArray())}");
+                BorrowedLightMod.Instance.Log($"Sealed exit: Crystal Heart stopped from \"{from}\" ({how}); its states: {string.Join(", ", sd.FsmStates.Select(x => x.Name).ToArray())}");
             }
         }
 
@@ -298,7 +298,7 @@ namespace DeityRun
         public static void LogExits(string scene)
         {
             foreach (TransitionPoint tp in ExitsIn(scene))
-                DeityRunMod.Instance.Log($"{scene}[{tp.gameObject.name}] -> {tp.targetScene}[{tp.entryPoint}]");
+                BorrowedLightMod.Instance.Log($"{scene}[{tp.gameObject.name}] -> {tp.targetScene}[{tp.entryPoint}]");
         }
     }
 }

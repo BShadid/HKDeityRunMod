@@ -5,10 +5,10 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
-    /// Scouting for the blessings' own tithes still to build (0.9.116), logged in a Deity Run:
+    /// Scouting for the blessings' own tithes still to build (0.9.116), logged in a Borrowed Light run:
     ///
     /// - Heavy Carapace (the Shell): every loaded sound with "step" in its name, as new ones load
     ///   room by room, and the Knight's own sound sources (footsteps, landings, wall-sliding).
@@ -27,12 +27,12 @@ namespace DeityRun.Run
 
         public static void OnRoomEntered(string scene)
         {
-            if (DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) return;
+            if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return;
             Steps(scene);
             if (heroDone || HeroController.instance == null) return;
             heroDone = true;
             try { Hero(); }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Tithe scouting: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Tithe scouting: {e.Message}"); }
         }
 
         private static void Steps(string scene)
@@ -40,7 +40,7 @@ namespace DeityRun.Run
             var fresh = Resources.FindObjectsOfTypeAll<AudioClip>()
                 .Where(c => c != null && c.name.IndexOf("step", StringComparison.OrdinalIgnoreCase) >= 0 && stepsSeen.Add(c.name))
                 .Select(c => $"{c.name} ({c.length:0.00}s)").OrderBy(n => n).ToList();
-            if (fresh.Count > 0) DeityRunMod.Instance.Log($"Carapace scouting: \"step\" sounds new in {scene}: {string.Join(", ", fresh)}");
+            if (fresh.Count > 0) BorrowedLightMod.Instance.Log($"Carapace scouting: \"step\" sounds new in {scene}: {string.Join(", ", fresh)}");
         }
 
         private static void Hero()
@@ -85,7 +85,7 @@ namespace DeityRun.Run
                         if (state.Actions[i] != null) lines.Add($"      #{i} {Blessings.CharmScreenScout.Describe(state.Actions[i])}");
                 }
             }
-            DeityRunMod.Instance.Log(string.Join("\n", lines));
+            BorrowedLightMod.Instance.Log(string.Join("\n", lines));
         }
     }
 }

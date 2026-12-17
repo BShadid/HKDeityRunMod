@@ -5,7 +5,7 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Heavy Carapace (0.9.132), the Shell's own tithe: each lifeblood mask on the HUD weighs the
@@ -55,7 +55,7 @@ namespace DeityRun.Run
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Heavy Carapace");
+            var go = new GameObject("BorrowedLight Heavy Carapace");
             DontDestroyOnLoad(go);
             go.AddComponent<HeavyCarapace>();
         }
@@ -70,8 +70,8 @@ namespace DeityRun.Run
             }
         }
 
-        public static float RunFactor(int masks) => 1f - Mathf.Min(DeityRunMod.GS.CarapaceRunMax, DeityRunMod.GS.CarapaceRunPerMask * masks);
-        public static float JumpFactor(int masks) => 1f - Mathf.Min(DeityRunMod.GS.CarapaceJumpMax, DeityRunMod.GS.CarapaceJumpPerMask * masks);
+        public static float RunFactor(int masks) => 1f - Mathf.Min(BorrowedLightMod.GS.CarapaceRunMax, BorrowedLightMod.GS.CarapaceRunPerMask * masks);
+        public static float JumpFactor(int masks) => 1f - Mathf.Min(BorrowedLightMod.GS.CarapaceJumpMax, BorrowedLightMod.GS.CarapaceJumpPerMask * masks);
 
         /// <summary>
         /// The heavy sounds' pitch: exactly the run's own pace, so the footsteps' loop keeps time with
@@ -81,7 +81,7 @@ namespace DeityRun.Run
         public static float Pitch(int masks) => masks <= 0 ? 1f : RunFactor(masks);
 
         private static float StepLouder(int n) =>
-            n <= 0 ? 0f : Mathf.Min(DeityRunMod.GS.CarapaceStepLouderMax, DeityRunMod.GS.CarapaceStepLouderPerMask * n);
+            n <= 0 ? 0f : Mathf.Min(BorrowedLightMod.GS.CarapaceStepLouderMax, BorrowedLightMod.GS.CarapaceStepLouderPerMask * n);
 
         /// <summary>For the Blessing page: the load now.</summary>
         public static string Summary()
@@ -122,7 +122,7 @@ namespace DeityRun.Run
             if (n != logged && Tithes.IsOn(Tithes.HeavyCarapace))
             {
                 logged = n;
-                DeityRunMod.Instance.Log($"Heavy Carapace: {n} lifeblood mask{(n == 1 ? "" : "s")} carried: running {run:0.00}x " +
+                BorrowedLightMod.Instance.Log($"Heavy Carapace: {n} lifeblood mask{(n == 1 ? "" : "s")} carried: running {run:0.00}x " +
                     $"({baseRun * run:0.0} from {baseRun:0.0}), jumping {jump:0.00}x, Crystal Heart {(sdSpeed != null ? $"{sdBase * run:0.0} from {sdBase:0.0}" : "not found")}, " +
                     $"sounds pitch {pitch:0.00}, footsteps louder by {StepLouder(n):0.00}");
             }
@@ -143,7 +143,7 @@ namespace DeityRun.Run
             {
                 foreach (tk2dSpriteAnimationClip c in heroAnim.Library.clips)
                     if (c != null && !string.IsNullOrEmpty(c.name) && IsMoveClip(c.name)) legClips[c] = c.fps;
-                DeityRunMod.Instance.Log($"Heavy Carapace: the legs' clips: {string.Join(", ", legClips.Select(kv => $"{kv.Key.name} ({kv.Value:0.#} fps)").ToArray())}");
+                BorrowedLightMod.Instance.Log($"Heavy Carapace: the legs' clips: {string.Join(", ", legClips.Select(kv => $"{kv.Key.name} ({kv.Value:0.#} fps)").ToArray())}");
             }
             float f = n > 0 ? RunFactor(n) : 1f;
             if (!Mathf.Approximately(f, legFactor))
@@ -216,9 +216,9 @@ namespace DeityRun.Run
                     .Where(f => f.FieldType == typeof(AudioClip)).Select(f => $"{f.Name}={(f.GetValue(h) as AudioClip)?.name ?? "none"}").ToArray());
                 string floats = superdash == null ? "no \"Superdash\" machine" :
                     string.Join(", ", superdash.FsmVariables.FloatVariables.Select(v => $"{v.Name}={v.Value:0.##}").ToArray());
-                DeityRunMod.Instance.Log($"Heavy Carapace: sounds pitched with the load: {string.Join(", ", heavySources.Select(a => $"{a.gameObject.name} ({a.clip?.name ?? "no clip"})").ToArray())}; " +
+                BorrowedLightMod.Instance.Log($"Heavy Carapace: sounds pitched with the load: {string.Join(", ", heavySources.Select(a => $"{a.gameObject.name} ({a.clip?.name ?? "no clip"})").ToArray())}; " +
                     $"Monarch Wings' clip field: {wingsField?.Name ?? "not found"}; the Knight's own clips: {clips}");
-                DeityRunMod.Instance.Log($"Heavy Carapace: Crystal Heart's machine: {floats}; its speed {(sdSpeed != null && sdSpeedNeg != null ? "found" : "NOT found: it keeps its pace")}");
+                BorrowedLightMod.Instance.Log($"Heavy Carapace: Crystal Heart's machine: {floats}; its speed {(sdSpeed != null && sdSpeedNeg != null ? "found" : "NOT found: it keeps its pace")}");
             }
         }
 
@@ -341,7 +341,7 @@ namespace DeityRun.Run
             }
             if (layer == null)
             {
-                var go = new GameObject("DeityRun Carapace Steps");
+                var go = new GameObject("BorrowedLight Carapace Steps");
                 go.transform.SetParent(hero.transform, false);
                 layer = go.AddComponent<AudioSource>();
                 layer.playOnAwake = false;

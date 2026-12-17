@@ -1,12 +1,12 @@
 using System.Collections.Generic;
-using DeityRun.Generation;
+using BorrowedLight.Generation;
 
-namespace DeityRun
+namespace BorrowedLight
 {
     /// <summary>Settings shared by every save. Survives a shattered Steel Soul file.</summary>
     public class GlobalSettings
     {
-        /// <summary>Deity Runs start as Steel Soul saves (death is permanent). Turn off for testing.</summary>
+        /// <summary>Borrowed Light runs start as Steel Soul saves (death is permanent). Turn off for testing.</summary>
         public bool SteelSoul = true;
 
         /// <summary>Log every exit in each room the Knight enters. Useful for checking gate names.</summary>
@@ -369,7 +369,7 @@ namespace DeityRun
         public float ExchangeMachineSteps = 6f;
         public float ExchangeDivineSteps = 4f;
 
-        /// <summary>Which defaults this file has been brought up to (see DeityRunMod.OnLoadGlobal).</summary>
+        /// <summary>Which defaults this file has been brought up to (see BorrowedLightMod.OnLoadGlobal).</summary>
         public int SettingsVersion = 0;
 
         /// <summary>The Blade's right favor: blood per nail hit on a bleeding enemy at full soul, and drain per second (meter of 100).</summary>
@@ -400,7 +400,7 @@ namespace DeityRun
         public bool ChallengesIgnoreAbilities = false;
 
         /// <summary>
-        /// Dev mode (Options > Mods > Deity Run): the challenge courses open any time between descents,
+        /// Dev mode (Options > Mods > Borrowed Light): the challenge courses open any time between descents,
         /// as often as you like, cleared or not, with or without their abilities; a cleared course's
         /// token comes back for the next try.
         /// </summary>
@@ -447,7 +447,6 @@ namespace DeityRun
         public float HuntFlyVolume = 0.7f;    // its hollow_shade_fly loop as it comes at the Knight (0.9.92)
         public bool FreeWomb = true;          // Glowing Womb's hatchlings cost no soul (0.9.95)
         public int BladeTotemSoulPerMask = 33;   // the Blade: a soul totem's soul mends a mask per this much, none given (0.9.222)
-        public float BladeTotemWindow = 1.5f;    // the Blade: seconds after striking a soul totem its soul counts as the totem's (0.9.222)
         public float LetterDropApart = 2.5f;   // Cornifer's letter put down this far past the Knight, away from him (0.9.222)
         public float StuckWatchSeconds = 8f;  // the Knight held this long with nothing to show: what holds them is logged (0.9.220)
         public bool PlazaSign = true;         // a sign right of the well toward the plaza (0.9.95)
@@ -511,8 +510,8 @@ namespace DeityRun
     /// <summary>Settings stored in the save file: the state of the current run.</summary>
     public class LocalSettings
     {
-        /// <summary>This save was started with the Deity Run button. The mod acts in no other save.</summary>
-        public bool IsDeityRun = false;
+        /// <summary>This save was started with the Borrowed Light button. The mod acts in no other save.</summary>
+        public bool IsBorrowedLight = false;
 
         /// <summary>True between dropping down the well and arriving back in Dirtmouth.</summary>
         public bool LoopActive = false;

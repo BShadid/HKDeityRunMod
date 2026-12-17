@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
-    /// Stutter, written down (0.9.131): in a Deity Run, each room's frames that took longer than
+    /// Stutter, written down (0.9.131): in a Borrowed Light run, each room's frames that took longer than
     /// <see cref="GlobalSettings.HitchMs"/> while playing (not loading, not paused) are counted, and
     /// on leaving the room one line says how many, the worst, and how many garbage collections ran
     /// there. Collections that line up with the hitches point at memory churn; hitches without them
@@ -19,13 +19,13 @@ namespace DeityRun.Run
 
         // Arriving (0.9.142): the first second of play in a room is the room settling in, and is
         // told apart from stutter in play: 0.9.140's 3.3 s frame on loading the save was counted
-        // as a hitch. Deity Run's own work on arrival is timed (Cost) and named beside it.
+        // as a hitch. Borrowed Light's own work on arrival is timed (Cost) and named beside it.
         private float arrivedAt = -1f, arrivalWorst;
         private int arrivalFrames;
         private static readonly List<string> costs = new List<string>();
         private static double costTotal;
 
-        /// <summary>Deity Run's own work as a room arrives; anything over 5 ms is named in the arrival line.</summary>
+        /// <summary>Borrowed Light's own work as a room arrives; anything over 5 ms is named in the arrival line.</summary>
         public static void Cost(string what, double ms)
         {
             costTotal += ms;
@@ -34,7 +34,7 @@ namespace DeityRun.Run
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Hitches");
+            var go = new GameObject("BorrowedLight Hitches");
             DontDestroyOnLoad(go);
             go.AddComponent<Hitches>();
         }
@@ -56,30 +56,30 @@ namespace DeityRun.Run
                 since = Time.unscaledTime;
                 gcAtStart = GC.CollectionCount(0);
             }
-            if (!DeityRunMod.GS.LogHitches || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun || gm == null) return;
+            if (!BorrowedLightMod.GS.LogHitches || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || gm == null) return;
             HeroController hero = HeroController.instance;
             if (gm.gameState != GlobalEnums.GameState.PLAYING || hero == null || hero.cState.transitioning || Time.timeScale <= 0f) return;
             float ms = Time.unscaledDeltaTime * 1000f;
             if (arrivedAt < 0f) arrivedAt = Time.unscaledTime;
             if (Time.unscaledTime - arrivedAt <= 1f)
             {
-                if (ms >= DeityRunMod.GS.HitchMs) { arrivalFrames++; arrivalWorst = Mathf.Max(arrivalWorst, ms); }
+                if (ms >= BorrowedLightMod.GS.HitchMs) { arrivalFrames++; arrivalWorst = Mathf.Max(arrivalWorst, ms); }
                 return;
             }
             if (costs.Count > 0 || costTotal > 0) Arrival();
-            if (ms < DeityRunMod.GS.HitchMs) return;
+            if (ms < BorrowedLightMod.GS.HitchMs) return;
             count++;
             worst = Mathf.Max(worst, ms);
         }
 
-        /// <summary>One line on how the room arrived: its slow frames in the first second of play, and Deity Run's share.</summary>
+        /// <summary>One line on how the room arrived: its slow frames in the first second of play, and Borrowed Light's share.</summary>
         private void Arrival()
         {
-            if (arrivalFrames > 0 && DeityRunMod.Instance != null)
+            if (arrivalFrames > 0 && BorrowedLightMod.Instance != null)
             {
                 string from = string.IsNullOrEmpty(cameFrom) || cameFrom == "Menu_Title" || cameFrom == "Quit_To_Menu" ? "from the menu (loading the save)" : $"from {cameFrom}";
-                DeityRunMod.Instance.Log($"Arriving in {scene} {from}: {arrivalFrames} slow frame{(arrivalFrames == 1 ? "" : "s")} in the first second (worst {arrivalWorst:0} ms); " +
-                    $"Deity Run's own room setup took {costTotal:0} ms{(costs.Count > 0 ? $" ({string.Join(", ", costs.ToArray())})" : "")}, the rest is the game and other mods");
+                BorrowedLightMod.Instance.Log($"Arriving in {scene} {from}: {arrivalFrames} slow frame{(arrivalFrames == 1 ? "" : "s")} in the first second (worst {arrivalWorst:0} ms); " +
+                    $"Borrowed Light's own room setup took {costTotal:0} ms{(costs.Count > 0 ? $" ({string.Join(", ", costs.ToArray())})" : "")}, the rest is the game and other mods");
             }
             costs.Clear();
             costTotal = 0;
@@ -88,9 +88,9 @@ namespace DeityRun.Run
 
         private void Report()
         {
-            if (count == 0 || scene == null || DeityRunMod.Instance == null) return;
+            if (count == 0 || scene == null || BorrowedLightMod.Instance == null) return;
             int gcs = GC.CollectionCount(0) - gcAtStart;
-            DeityRunMod.Instance.Log($"Hitches in {scene}: {count} frame{(count == 1 ? "" : "s")} over {DeityRunMod.GS.HitchMs} ms " +
+            BorrowedLightMod.Instance.Log($"Hitches in {scene}: {count} frame{(count == 1 ? "" : "s")} over {BorrowedLightMod.GS.HitchMs} ms " +
                 $"(worst {worst:0} ms) in {Time.unscaledTime - since:0} s; {gcs} garbage collection{(gcs == 1 ? "" : "s")} there");
         }
     }

@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// Writes a tk2d animation library's frames out as PNG files (0.9.116), so the sprites can be
@@ -18,7 +18,7 @@ namespace DeityRun.Run
         private static readonly HashSet<string> done = new HashSet<string>();
         private static readonly Dictionary<Texture, Texture2D> readable = new Dictionary<Texture, Texture2D>();
 
-        public static string Folder => Path.Combine(Path.GetDirectoryName(typeof(DeityRunMod).Assembly.Location) ?? ".", "Scouting");
+        public static string Folder => Path.Combine(Path.GetDirectoryName(typeof(BorrowedLightMod).Assembly.Location) ?? ".", "Scouting");
 
         public static void Export(tk2dSpriteAnimation library, string why)
         {
@@ -45,9 +45,9 @@ namespace DeityRun.Run
                     for (int i = 0; i < names.Count; i++) index.Add($"  {i}: {names[i]}");
                 }
                 File.WriteAllLines(Path.Combine(dir, "index.txt"), index.ToArray());
-                DeityRunMod.Instance.Log($"Sprites: {library.name}'s {written.Count} frames written to {dir} ({why})");
+                BorrowedLightMod.Instance.Log($"Sprites: {library.name}'s {written.Count} frames written to {dir} ({why})");
             }
-            catch (Exception e) { DeityRunMod.Instance.LogWarn($"Sprites: couldn't write out {library.name}: {e.Message}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Sprites: couldn't write out {library.name}: {e.Message}"); }
         }
 
         /// <summary>One frame: its rectangle cut from a readable copy of its atlas.</summary>

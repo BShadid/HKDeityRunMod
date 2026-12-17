@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DeityRun.Safety
+namespace BorrowedLight.Safety
 {
     /// <summary>
     /// 0.9.220: a watch for the Knight held still with nothing to show for it. 0.9.219 froze as an
@@ -26,7 +26,7 @@ namespace DeityRun.Safety
 
         public static void Hook()
         {
-            var go = new GameObject("DeityRun Stuck Watch");
+            var go = new GameObject("BorrowedLight Stuck Watch");
             DontDestroyOnLoad(go);
             go.AddComponent<StuckWatch>();
         }
@@ -39,8 +39,8 @@ namespace DeityRun.Safety
 
             GameManager gm = GameManager.instance;
             HeroController hero = HeroController.instance;
-            LocalSettings ls = DeityRunMod.LS;
-            if (gm == null || hero == null || ls == null || !ls.IsDeityRun || gm.isPaused || gm.gameState == GlobalEnums.GameState.PAUSED)
+            LocalSettings ls = BorrowedLightMod.LS;
+            if (gm == null || hero == null || ls == null || !ls.IsBorrowedLight || gm.isPaused || gm.gameState == GlobalEnums.GameState.PAUSED)
             {
                 Reset();
                 return;
@@ -53,7 +53,7 @@ namespace DeityRun.Safety
                 if (frozenFor >= 3f)
                 {
                     Time.timeScale = 1f;
-                    DeityRunMod.Instance.LogWarn($"Stuck watch: the game's clock sat at 0 for {frozenFor:0.0} s unpaused in {gm.sceneName}; set running again ({ControlRestore.StateLine(hero)})");
+                    BorrowedLightMod.Instance.LogWarn($"Stuck watch: the game's clock sat at 0 for {frozenFor:0.0} s unpaused in {gm.sceneName}; set running again ({ControlRestore.StateLine(hero)})");
                     frozenFor = 0f;
                 }
             }
@@ -66,7 +66,7 @@ namespace DeityRun.Safety
             if (free || excused) { Reset(); return; }
 
             held += step;
-            float first = Mathf.Max(3f, DeityRunMod.GS.StuckWatchSeconds);
+            float first = Mathf.Max(3f, BorrowedLightMod.GS.StuckWatchSeconds);
             Track(hero);
             if (dumps == 0 && held >= first) Dump(hero, gm);
             else if (dumps == 1 && held >= first * 2f)
@@ -94,7 +94,7 @@ namespace DeityRun.Safety
                 string n = f.gameObject.name;
                 bool near = Vector2.Distance(f.transform.position, at) < 6f && f.gameObject != hero.gameObject;
                 bool box = n.Contains("Dialogue") || n.Contains("YN") || n.Contains("Text") && f.FsmName.Contains("Dialogue") || f.FsmName.Contains("YN");
-                bool pickup = n.StartsWith("Shiny") || n.Contains("DeityRun_Choice_") || n.Contains("DeityRun_");
+                bool pickup = n.StartsWith("Shiny") || n.Contains("BorrowedLight_Choice_") || n.Contains("BorrowedLight_");
                 if (near || box || pickup) yield return f;
             }
         }
@@ -113,7 +113,7 @@ namespace DeityRun.Safety
         {
             dumps++;
             var lines = Watched(hero).Select(f => $"{Path(f.transform)} [{f.FsmName}] {f.ActiveStateName ?? "none"}{(moved.Contains(f) ? "" : " (unchanged)")}").Take(40).ToList();
-            DeityRunMod.Instance.LogWarn($"Stuck watch: the Knight has been held {held:0.0} s in {gm.sceneName} at ({hero.transform.position.x:0.0}, {hero.transform.position.y:0.0}): " +
+            BorrowedLightMod.Instance.LogWarn($"Stuck watch: the Knight has been held {held:0.0} s in {gm.sceneName} at ({hero.transform.position.x:0.0}, {hero.transform.position.y:0.0}): " +
                 $"{ControlRestore.StateLine(hero)}; game state {gm.gameState}, clock {Time.timeScale:0.00}; machines: {(lines.Count == 0 ? "none" : string.Join("; ", lines.ToArray()))}");
         }
 
@@ -121,14 +121,14 @@ namespace DeityRun.Safety
         private void LetGoOfferPickup(HeroController hero, GameManager gm)
         {
             if (gm.sceneName != LoopChain.HubScene) return;
-            PlayMakerFSM stuck = seen.Keys.FirstOrDefault(f => f != null && !moved.Contains(f) && f.gameObject.name.Contains("DeityRun_Choice_")
+            PlayMakerFSM stuck = seen.Keys.FirstOrDefault(f => f != null && !moved.Contains(f) && f.gameObject.name.Contains("BorrowedLight_Choice_")
                 && Vector2.Distance(f.transform.position, hero.transform.position) < 4f);
             if (stuck == null) return;
             PlayMakerFSM.BroadcastEvent("BOX DOWN YN");
             PlayMakerFSM.BroadcastEvent("BOX DOWN");
             hero.StartAnimationControl();
             hero.RegainControl();
-            DeityRunMod.Instance.LogWarn($"Stuck watch: {stuck.gameObject.name} [{stuck.FsmName}] sat in {stuck.ActiveStateName} for {held:0.0} s; its box closed and the Knight let go (the offer stays to be taken)");
+            BorrowedLightMod.Instance.LogWarn($"Stuck watch: {stuck.gameObject.name} [{stuck.FsmName}] sat in {stuck.ActiveStateName} for {held:0.0} s; its box closed and the Knight let go (the offer stays to be taken)");
         }
 
         private static string Path(Transform t)

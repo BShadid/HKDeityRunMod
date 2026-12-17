@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace DeityRun.Run
+namespace BorrowedLight.Run
 {
     /// <summary>
     /// The end of a run (0.9.65): "THE PURE VESSEL FALLS" or "RUN OVER", the blessing, the loops and
@@ -51,7 +51,7 @@ namespace DeityRun.Run
 
             prompt.enabled = false;
             try { then?.Invoke(); }
-            catch (Exception e) { DeityRunMod.Instance.LogError($"Run summary: {e}"); }
+            catch (Exception e) { BorrowedLightMod.Instance.LogError($"Run summary: {e}"); }
             // The screen goes by itself once the game is back at the menu (GoneAtMenu): going to the
             // menu stops this coroutine, so 0.9.66's wait here never ended and the screen stayed.
         }
@@ -68,12 +68,12 @@ namespace DeityRun.Run
 
         private static GameObject Build(bool won, out CanvasGroup group, out Text prompt)
         {
-            LocalSettings ls = DeityRunMod.LS;
+            LocalSettings ls = BorrowedLightMod.LS;
             Font arial = Resources.GetBuiltinResource<Font>("Arial.ttf");
             Font heading = Find("TrajanPro-Bold", Find("Trajan", arial));
             Font body = Find("Perpetua", Find("Trajan", arial));
 
-            var root = new GameObject("DeityRun Run Summary");
+            var root = new GameObject("BorrowedLight Run Summary");
             UnityEngine.Object.DontDestroyOnLoad(root);
             var canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -126,7 +126,7 @@ namespace DeityRun.Run
             var rows = new (string, string, Color)[]
             {
                 ("Blessing", deityName, white),
-                ("Descents cleared", $"{ls.LoopsCompleted} of {DeityRunMod.GS.FinaleAfterLoop}", white),
+                ("Descents cleared", $"{ls.LoopsCompleted} of {BorrowedLightMod.GS.FinaleAfterLoop}", white),
                 ("Pure Vessel", ls.FinaleOutcome == "won" ? "defeated" : ls.FinaleOutcome == "lost" ? "fell to it" : "not reached", ls.FinaleOutcome == "won" ? gold : ls.FinaleOutcome == "lost" ? red : grey),
                 ("Grades", grades, white),
                 ("Run time", time, white),
@@ -144,7 +144,7 @@ namespace DeityRun.Run
                 y -= 58f;
             }
 
-            if (won && DeityRunMod.GS.RunHistory.Count(r => r.Won) == 1)
+            if (won && BorrowedLightMod.GS.RunHistory.Count(r => r.Won) == 1)
                 Label("The Many will answer the next Knight who calls.", body, 32, new Vector2(0, -330), TextAnchor.MiddleCenter, gold, 1600f);
             Label($"Seed {ls.RunSeed}", body, 24, new Vector2(0, -380), TextAnchor.MiddleCenter, grey, 600f);
 
@@ -186,7 +186,7 @@ namespace DeityRun.Run
         {
             if (instance == null)
             {
-                GameObject go = Hud.Canvas("DeityRun Finale Card", 70, out CanvasGroup group);
+                GameObject go = Hud.Canvas("BorrowedLight Finale Card", 70, out CanvasGroup group);
                 instance = go.AddComponent<FinaleCard>();
                 instance.group = group;
                 // In the lower third (0.9.68): higher up, it ran into the Pure Vessel's title and the Shade's card.
@@ -196,6 +196,21 @@ namespace DeityRun.Run
                 instance.main = Hud.Label(go.transform, "Main", at, mid, Vector2.zero, 48, TextAnchor.MiddleCenter);
                 instance.sub = Hud.Label(go.transform, "Sub", at, mid, new Vector2(0f, -66f), 30, TextAnchor.MiddleCenter);
                 instance.super.color = instance.sub.color = new Color(0.82f, 0.82f, 0.88f, 1f);
+                // 0.9.221: long lines wrap instead of running off screen (Brittle's trial card ran
+                // past both edges). The big line shrinks to fit one line; the small one wraps
+                // downward from where its first line always was.
+                instance.main.rectTransform.sizeDelta = new Vector2(1600f, 48f * 1.6f);
+                instance.main.horizontalOverflow = HorizontalWrapMode.Wrap;
+                instance.main.resizeTextForBestFit = true;
+                instance.main.resizeTextMinSize = 24;
+                instance.main.resizeTextMaxSize = 48;
+                foreach (Text small in new[] { instance.super, instance.sub })
+                {
+                    small.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    small.rectTransform.sizeDelta = new Vector2(1300f, 30f * 1.6f);
+                }
+                instance.sub.rectTransform.pivot = new Vector2(0.5f, 1f);
+                instance.sub.rectTransform.anchoredPosition = new Vector2(0f, -66f + 24f);
             }
             foreach (Text t in new[] { instance.super, instance.main, instance.sub })
             {

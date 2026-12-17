@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Modding;
 using UnityEngine;
 
-namespace DeityRun.Safety
+namespace BorrowedLight.Safety
 {
     /// <summary>
     /// Remembers the last solid ground the Knight stood on, away from any sealed exit, and uses it
@@ -73,7 +73,7 @@ namespace DeityRun.Safety
         private static void OnHeroUpdate()
         {
             // Loops, and the market between them: both have sealed exits to be put back from.
-            if (!DeityRunMod.LoopIsRunning() && !Hub.Market.InMarket() && !Challenges.ChallengeRun.Active) return;
+            if (!BorrowedLightMod.LoopIsRunning() && !Hub.Market.InMarket() && !Challenges.ChallengeRun.Active) return;
             HeroController hero = HeroController.instance;
             if (hero == null) return;
             HeroControllerStates s = hero.cState;
@@ -135,7 +135,7 @@ namespace DeityRun.Safety
 
             if (looping && ReturnToEntrance.CanReturn())
             {
-                DeityRunMod.Instance.LogWarn($"Sealed-exit respawn didn't hold in {Rewiring.CurrentScene} " +
+                BorrowedLightMod.Instance.LogWarn($"Sealed-exit respawn didn't hold in {Rewiring.CurrentScene} " +
                     $"(spot {(spot.HasValue ? spot.Value.ToString() : "none")}); re-entering by {Rewiring.CurrentReturnGate}");
                 lastRespawn = -100f;
                 ReturnToEntrance.Return();
@@ -156,11 +156,11 @@ namespace DeityRun.Safety
             if (spot.HasValue && TerrainBelow(spot.Value))
             {
                 hero.SetHazardRespawn(spot.Value, facingRight);
-                DeityRunMod.Instance.Log($"Sealed exit {gate}: respawn at {spot.Value}");
+                BorrowedLightMod.Instance.Log($"Sealed exit {gate}: respawn at {spot.Value}");
             }
             else
             {
-                DeityRunMod.Instance.Log($"Sealed exit {gate}: respawn at the room's own respawn point");
+                BorrowedLightMod.Instance.Log($"Sealed exit {gate}: respawn at the room's own respawn point");
             }
 
             waitingForRespawn = true;
@@ -200,7 +200,7 @@ namespace DeityRun.Safety
             var hac = hero.GetComponent<HeroAnimationController>();
             float rise = 1f;
             try { rise = Mathf.Max(0.1f, hac.GetClipDuration("Wake Up Ground") - RiseFrom); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Couldn't find the wake-up animation: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Couldn't find the wake-up animation: {e.Message}"); }
 
             float elapsed = 0f;
             bool warned = false;
@@ -214,7 +214,7 @@ namespace DeityRun.Safety
                 }
                 catch (System.Exception e)
                 {
-                    if (!warned) DeityRunMod.Instance.LogWarn($"Couldn't play the wake-up animation: {e.Message}");
+                    if (!warned) BorrowedLightMod.Instance.LogWarn($"Couldn't play the wake-up animation: {e.Message}");
                     warned = true;
                 }
 
@@ -231,7 +231,7 @@ namespace DeityRun.Safety
             yield return new WaitForSeconds(WatchdogSeconds);
             if (mine == sequence && Busy)
             {
-                DeityRunMod.Instance.LogWarn("Sealed-exit respawn never finished; handing control back");
+                BorrowedLightMod.Instance.LogWarn("Sealed-exit respawn never finished; handing control back");
                 Release();
             }
         }
@@ -258,7 +258,7 @@ namespace DeityRun.Safety
             var s = hero.cState;
             string was = $"dashing {s.dashing}, shadow {s.shadowDashing}, back {s.backDashing}, jumping {s.jumping}, double {s.doubleJumping}, wall jump {s.wallJumping}, recoiling {s.recoiling}";
             try { typeof(HeroController).GetMethod("ResetMotion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, System.Type.EmptyTypes, null)?.Invoke(hero, null); }
-            catch (System.Exception e) { DeityRunMod.Instance.LogWarn($"Sealed exit: couldn't reset the Knight's motion: {e.Message}"); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Sealed exit: couldn't reset the Knight's motion: {e.Message}"); }
             s.dashing = false; s.shadowDashing = false; s.backDashing = false;
             s.jumping = false; s.doubleJumping = false; s.wallJumping = false;
             foreach (string timer in new[] { "dash_timer", "back_dash_timer", "shadow_dash_timer" })
@@ -271,7 +271,7 @@ namespace DeityRun.Safety
             if (why != null && !motionLogged)
             {
                 motionLogged = true;
-                DeityRunMod.Instance.Log($"Sealed exit: the Knight's motion stopped {why} (was: {was})");
+                BorrowedLightMod.Instance.Log($"Sealed exit: the Knight's motion stopped {why} (was: {was})");
             }
         }
 

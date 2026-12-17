@@ -3,10 +3,10 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace DeityRun.Safety
+namespace BorrowedLight.Safety
 {
     /// <summary>
-    /// The Knight left floating (0.9.185): in a Deity Run, if the Knight is in the air with no gravity
+    /// The Knight left floating (0.9.185): in a Borrowed Light run, if the Knight is in the air with no gravity
     /// for <see cref="GlobalSettings.GravityGuardDelay"/> (0.35 s) while nothing that holds them up is
     /// under way (a dash, Crystal Heart, a wall, a spell, a nail art, the Dream Nail, a fall into a new
     /// room, control taken away), their gravity is put back. Each time it's needed, what the Knight was
@@ -20,7 +20,7 @@ namespace DeityRun.Safety
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("DeityRun Gravity Guard");
+            var go = new GameObject("BorrowedLight Gravity Guard");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<GravityGuard>();
         }
@@ -33,18 +33,18 @@ namespace DeityRun.Safety
         private void LateUpdate()
         {
             HeroController h = HeroController.instance;
-            if (h == null || DeityRunMod.LS == null || !DeityRunMod.LS.IsDeityRun) { lowFor = 0f; return; }
+            if (h == null || BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) { lowFor = 0f; return; }
             GameManager gm = GameManager.instance;
             if (gm == null || gm.gameState != GlobalEnums.GameState.PLAYING || !gm.IsGameplayScene()) { lowFor = 0f; return; }
             WatchNailArts(h);
-            if (!DeityRunMod.GS.GravityGuard) { lowFor = 0f; return; }
+            if (!BorrowedLightMod.GS.GravityGuard) { lowFor = 0f; return; }
             Rigidbody2D rb = h.GetComponent<Rigidbody2D>();
             if (rb == null || rb.isKinematic || rb.gravityScale >= 0.1f || HeldUp(h)) { lowFor = 0f; return; }
             lowFor += Time.deltaTime;
-            if (lowFor < Mathf.Max(0.1f, DeityRunMod.GS.GravityGuardDelay)) return;
+            if (lowFor < Mathf.Max(0.1f, BorrowedLightMod.GS.GravityGuardDelay)) return;
             fixes++;
             if (fixes <= 4 || fixes % 10 == 0)
-                DeityRunMod.Instance.Log($"Gravity guard (#{fixes}): the Knight was floating for {lowFor:0.00} s (gravity {rb.gravityScale:0.00}, " +
+                BorrowedLightMod.Instance.Log($"Gravity guard (#{fixes}): the Knight was floating for {lowFor:0.00} s (gravity {rb.gravityScale:0.00}, " +
                     $"the controller's saved gravity {Field(h, "prevGravityScale") ?? "?"}, speed {rb.velocity.x:0.0},{rb.velocity.y:0.0}); put back to {Gravity(h):0.00}. {Describe(h)}");
             rb.gravityScale = Gravity(h);
             lowFor = 0f;
@@ -112,18 +112,18 @@ namespace DeityRun.Safety
             string now = nailArts.ActiveStateName;
             if (now != artState) { artState = now; artStateAt = Time.time; return; }
             if (string.IsNullOrEmpty(now) || now == "Inactive") return;
-            float limit = Time.time < Blessings.BladeEviscerate.RecentUntil ? 0.6f : Mathf.Max(0.5f, DeityRunMod.GS.NailArtStuck);
+            float limit = Time.time < Blessings.BladeEviscerate.RecentUntil ? 0.6f : Mathf.Max(0.5f, BorrowedLightMod.GS.NailArtStuck);
             if (Time.time - artStateAt < limit) return;
             HutongGames.PlayMaker.FsmState st = nailArts.FsmStates.FirstOrDefault(s => s.Name == now);
             if (st == null || st.Transitions.Length == 0) { artStateAt = Time.time; return; }
             var way = st.Transitions.FirstOrDefault(t => t.EventName == "FINISHED") ?? st.Transitions[0];
             artNudges++;
             if (artNudges <= 4 || artNudges % 10 == 0)
-                DeityRunMod.Instance.Log($"Nail arts (#{artNudges}): the Knight's \"Nail Arts\" machine waited {Time.time - artStateAt:0.00} s in \"{now}\"; sent {way.EventName} (to \"{way.ToState}\"). {Describe(h)}");
+                BorrowedLightMod.Instance.Log($"Nail arts (#{artNudges}): the Knight's \"Nail Arts\" machine waited {Time.time - artStateAt:0.00} s in \"{now}\"; sent {way.EventName} (to \"{way.ToState}\"). {Describe(h)}");
             if (!artMachineLogged)
             {
                 artMachineLogged = true;
-                DeityRunMod.Instance.Log("Nail arts: the machine's states:\n" + string.Join("\n", nailArts.FsmStates.Select(s =>
+                BorrowedLightMod.Instance.Log("Nail arts: the machine's states:\n" + string.Join("\n", nailArts.FsmStates.Select(s =>
                     $"  {s.Name}: " + string.Join(" | ", s.Actions.Select(Blessings.CharmScreenScout.Describe).ToArray())
                     + " -> " + string.Join(", ", s.Transitions.Select(t => $"{t.EventName}:{t.ToState}").ToArray())).ToArray()));
             }
