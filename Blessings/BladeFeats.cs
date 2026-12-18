@@ -683,7 +683,7 @@ namespace BorrowedLight.Blessings
             BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s yell from {where}: {clip.name} (of {string.Join(", ", clips.Select(c => c.name).Distinct().ToArray())})");
         }
 
-        private static void Clips(FsmStateAction a, System.Collections.Generic.List<AudioClip> into)
+        internal static void Clips(FsmStateAction a, System.Collections.Generic.List<AudioClip> into)
         {
             foreach (FieldInfo f in a.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -727,6 +727,8 @@ namespace BorrowedLight.Blessings
         // ---- The teaching's last message, in the trained art's words (0.9.182) ----
 
         private static string wordsFor;
+        /// <summary>A Nailmaster's teaching under way (0.9.229: the stuck watch excuses it).</summary>
+        internal static bool Teaching => wordsFor != null;
         private static readonly System.Collections.Generic.HashSet<string> wordsLogged = new System.Collections.Generic.HashSet<string>();
 
         /// <summary>

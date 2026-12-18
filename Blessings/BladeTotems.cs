@@ -18,6 +18,10 @@ namespace BorrowedLight.Blessings
     /// 0.9.223: with every mask full, the nail passes through a totem and its charge is kept for later.
     /// Its collider is switched off, as the game does with a spent totem's own, and back on when a mask
     /// is lost.
+    ///
+    /// 0.9.229, against a softlock: a Blade short of soul for one spell (33, 24 with Spell Twister: a
+    /// Desolate Dive through a floor, say) can always strike a totem. Once the masks are full its orbs
+    /// fill the soul up to that one spell, and no further; then the totem holds its charge as above.
     /// </summary>
     internal static class BladeTotems
     {
@@ -46,7 +50,8 @@ namespace BorrowedLight.Blessings
             On.HeroController.AddMPCharge += (orig, self, amount) =>
             {
                 if (!orbArrives || here.Count == 0 || amount <= 0 || !IsBlade) { orig(self, amount); return; }
-                Mend(self, amount);
+                int left = Mend(self, amount);
+                if (left > 0) orig(self, left);
             };
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) =>
             {
@@ -54,6 +59,7 @@ namespace BorrowedLight.Blessings
                 held.Clear();
                 stored = 0;
                 holdLogged = false;
+                soulLogged = false;
                 looksLeft = 2;   // once as the room is set up, once more for a totem that comes late
                 lookAt = Time.time + 0.1f;
             };
@@ -74,15 +80,30 @@ namespace BorrowedLight.Blessings
             }
         }
 
-        private static void Mend(HeroController hero, int amount)
+        /// <summary>One spell's soul: 33, or 24 with Spell Twister.</summary>
+        private static int SpellCost(PlayerData pd) => pd.GetBool("equippedCharm_33") ? 24 : 33;
+
+        /// <summary>Soul short of one spell, so a totem mustn't be out of reach (0.9.229).</summary>
+        private static bool ShortOfSoul(PlayerData pd) => pd.MPCharge < SpellCost(pd);
+
+        private static bool soulLogged;
+
+        /// <summary>Masks mended from the orb's soul; what's given back as soul (masks full, short of a spell).</summary>
+        private static int Mend(HeroController hero, int amount)
         {
             PlayerData pd = PlayerData.instance;
             int per = Mathf.Max(1, BorrowedLightMod.GS.BladeTotemSoulPerMask);
+            if (MasksFull(pd)) return SoulUpToASpell(pd, amount);
             stored += amount;
             while (stored >= per)
             {
                 stored -= per;
-                if (MasksFull(pd)) { stored = 0; break; }
+                if (MasksFull(pd))
+                {
+                    int rest = stored;
+                    stored = 0;
+                    return SoulUpToASpell(pd, rest);
+                }
                 hero.AddHealth(1);
                 int loop = BorrowedLightMod.LS.LoopsCompleted + 1;
                 if (loggedLoop != loop)
@@ -91,6 +112,18 @@ namespace BorrowedLight.Blessings
                     BorrowedLightMod.Instance.Log($"Blade: a soul totem mended a mask ({pd.health}/{pd.maxHealth}); its soul isn't given (every {per} soul a mask)");
                 }
             }
+            return 0;
+        }
+
+        private static int SoulUpToASpell(PlayerData pd, int amount)
+        {
+            int give = Mathf.Clamp(SpellCost(pd) - pd.MPCharge, 0, amount);
+            if (give > 0 && !soulLogged)
+            {
+                soulLogged = true;
+                BorrowedLightMod.Instance.Log($"Blade: masks full and short of a spell ({pd.MPCharge} soul); the totem gives {give}, up to {SpellCost(pd)}");
+            }
+            return give;
         }
 
         private static void OnHeroUpdate()
@@ -109,7 +142,7 @@ namespace BorrowedLight.Blessings
             if (here.Count == 0) return;
             PlayerData pd = PlayerData.instance;
             if (pd == null) return;
-            if (!MasksFull(pd)) { if (held.Count > 0) Release(); return; }
+            if (!MasksFull(pd) || ShortOfSoul(pd)) { if (held.Count > 0) Release(); return; }
             foreach (Totem t in here)
             {
                 if (t.Body == null || !t.Body.enabled) continue;   // held already, or spent
@@ -117,7 +150,7 @@ namespace BorrowedLight.Blessings
                 if (!held.Contains(t)) held.Add(t);
                 if (holdLogged) continue;
                 holdLogged = true;
-                BorrowedLightMod.Instance.Log($"Blade: masks full ({pd.health}/{pd.maxHealth}); {t.Body.gameObject.name} keeps its charge, out of the nail's reach until a mask is lost");
+                BorrowedLightMod.Instance.Log($"Blade: masks full ({pd.health}/{pd.maxHealth}); {t.Body.gameObject.name} keeps its charge, out of the nail's reach until a mask is lost or soul runs short of a spell");
             }
         }
 

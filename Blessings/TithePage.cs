@@ -19,7 +19,7 @@ namespace BorrowedLight.Blessings
     /// </summary>
     internal sealed class TithePage
     {
-        private const float RowTop = 230f, RowStep = 72f;
+        private const float RowTop = 240f, RowStep = 64f;   // 0.9.233: seven rows (Uncontrolled) clear the description at -250
 
         public readonly MenuPage Page;
         private readonly Func<string> deity;   // the blessing in focus on the blessing menu

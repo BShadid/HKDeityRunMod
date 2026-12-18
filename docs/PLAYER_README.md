@@ -71,7 +71,7 @@ Each deity makes some charms cheaper and others dearer, and offers two favors yo
 | The Sage | Power drawn from soul | Spell and soul charms, 1 less; spells arrive fully upgraded | Nail charms, 1 more | **Quickened:** spells cast 30% faster | **Stormblade:** with 33 soul, nail arts call down lightning; and **Storm Cloak:** for 99 soul, turn back the next 3 blows |
 | The Shell | Endure, and endure | Defense charms, 1 less | Nail charms, 1 more; nail upgrades cost 50% more | **Lifeseed Grenade:** pull a lifeseed from a lifeblood mask and throw it | **Bulwark:** brace behind a shield that stuns what strikes it |
 | The Brood | Never fight alone | Brood charms, 1 less | Mobility charms, 1 more | **Broodmother:** 1-notch brood charms are free | **Mitosis:** hatchlings, weaverlings and Grimmchild come in twos |
-| The Excess | More than you can bear | None | Guardians give 4 notches in a run, not 7 | **Unbearable:** overcharm a second time | **Excess Pays:** 10% more damage for every notch over the limit |
+| The Excess | More than you can bear | The 3 guardians without a notch give a Charm Token: copy a charm at the exchange machine; worn together, the pair doubles its effect | Guardians give 4 notches in a run, not 7 | **Unbearable:** overcharm a second time | **Excess Pays:** 10% more damage for every notch over the limit |
 | Go Alone | The purist's path | Wayward Compass is free | None | None | None |
 
 **The Many**, a seventh deity, is coming in version 1.1.

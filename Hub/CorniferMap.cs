@@ -67,6 +67,9 @@ namespace BorrowedLight.Hub
         private State state = State.Closed;
         private Coroutine anim;
 
+        /// <summary>The map is held out (Quick Map held down): the Knight is the map's, not stuck.</summary>
+        internal static bool InHand => instance != null && instance.state == State.Open;
+
         private void Update()
         {
             HeroController hero = HeroController.instance;
@@ -401,8 +404,9 @@ namespace BorrowedLight.Hub
     /// </summary>
     internal sealed class MapLayout
     {
-        private const float Gap = 0.12f;      // between joined rooms, in map units
-        private const float Margin = 0.06f;   // rooms closer than this count as overlapping
+        // 0.9.229: rooms are measured by their drawn lines, not their pictures' clear borders, so these are small.
+        private const float Gap = 0.05f;      // between joined rooms, in map units (more than Margin, or no join could touch)
+        private const float Margin = 0.03f;   // rooms closer than this count as overlapping
         private const float Step = 0.4f;      // how far a crowded room is moved each try
 
         internal sealed class Part { public Sprite Sprite; public Rect At; public Color Color = Color.white; public bool FlipX, FlipY; public string Kind; }
@@ -559,6 +563,7 @@ namespace BorrowedLight.Hub
             // Every drawing under the room's object, not another room's.
             var scenes = RandoDataLoader.Load().GatesByScene;
             var found = new List<(Sprite s, Rect r, Color c, bool fx, bool fy)>();
+            var drawn = new List<Rect>();   // 0.9.229: each piece's lines, without its picture's clear border
             var pins = new List<(string kind, Sprite s, Rect r, Color c)>();
             foreach (SpriteRenderer sr in t.GetComponentsInChildren<SpriteRenderer>(true))
             {
@@ -574,18 +579,19 @@ namespace BorrowedLight.Hub
                     }
                     continue;
                 }
-                Sprite sprite = sr.sprite;
-                Component rough = sr.GetComponent("RoughMapRoom");
-                if (rough != null && rough.GetType().GetField("fullSprite")?.GetValue(rough) is Sprite full && full != null) sprite = full;
+                Sprite sprite = FullDrawing(sr, scene);
                 if (sprite == null) continue;
                 Vector3 lo = root.InverseTransformPoint(sr.transform.TransformPoint(sprite.bounds.min));
                 Vector3 hi = root.InverseTransformPoint(sr.transform.TransformPoint(sprite.bounds.max));
-                found.Add((sprite, Rect.MinMaxRect(Mathf.Min(lo.x, hi.x), Mathf.Min(lo.y, hi.y), Mathf.Max(lo.x, hi.x), Mathf.Max(lo.y, hi.y)), sr.color, hi.x < lo.x, hi.y < lo.y));
+                Rect whole = Rect.MinMaxRect(Mathf.Min(lo.x, hi.x), Mathf.Min(lo.y, hi.y), Mathf.Max(lo.x, hi.x), Mathf.Max(lo.y, hi.y));
+                found.Add((sprite, whole, sr.color, hi.x < lo.x, hi.y < lo.y));
+                drawn.Add(LinesOf(sprite, sr.transform, root) ?? whole);
             }
             // 0.9.215: only the room's own drawings. Its object also holds the map's pins (benches, stags,
             // dream trees), the arrows at an area's edge and pop-up boards, which aren't the room.
             if (found.Count == 0) return p;
-            Rect all = found.Select(f => f.r).Aggregate((x, y) => Rect.MinMaxRect(Mathf.Min(x.xMin, y.xMin), Mathf.Min(x.yMin, y.yMin), Mathf.Max(x.xMax, y.xMax), Mathf.Max(x.yMax, y.yMax)));
+            // The room's size is its lines' (0.9.229): the pictures' clear borders left gaps between joined rooms.
+            Rect all = drawn.Aggregate((x, y) => Rect.MinMaxRect(Mathf.Min(x.xMin, y.xMin), Mathf.Min(x.yMin, y.yMin), Mathf.Max(x.xMax, y.xMax), Mathf.Max(x.yMax, y.yMax)));
             p.Real = all;
             p.Size = all.size;
             foreach (var f in found)
@@ -595,6 +601,47 @@ namespace BorrowedLight.Hub
             if (found.Count > 1 && partsLogged.Add(scene))
                 BorrowedLightMod.Instance.Log($"Cornifer's map: {scene} is drawn in {found.Count} pieces: {string.Join(", ", found.Select(f => f.s.name).ToArray())}");
             return p;
+        }
+
+        private static Dictionary<string, Sprite> plainByName;
+        private static readonly HashSet<string> sketchLogged = new HashSet<string>();
+
+        /// <summary>
+        /// A piece's fully drawn picture, never Cornifer's sketch (0.9.229): a RoughMapRoom's fullSprite,
+        /// or for a "…_Cornifer" sketch the picture of the same name without it. Logged once a room.
+        /// </summary>
+        private static Sprite FullDrawing(SpriteRenderer sr, string scene)
+        {
+            Sprite sprite = sr.sprite;
+            Component rough = sr.GetComponent("RoughMapRoom");
+            if (rough != null && rough.GetType().GetField("fullSprite")?.GetValue(rough) is Sprite full && full != null) return full;
+            if (sprite == null || !sprite.name.EndsWith("_Cornifer")) return sprite;
+            if (plainByName == null)
+            {
+                plainByName = new Dictionary<string, Sprite>();
+                foreach (Sprite x in Resources.FindObjectsOfTypeAll<Sprite>())
+                    if (x != null && !plainByName.ContainsKey(x.name)) plainByName[x.name] = x;
+            }
+            string plain = sprite.name.Substring(0, sprite.name.Length - "_Cornifer".Length);
+            bool got = plainByName.TryGetValue(plain, out Sprite p) || plainByName.TryGetValue(plain.Replace("__", "_"), out p);
+            if (sketchLogged.Add(scene))
+                BorrowedLightMod.Instance.Log($"Cornifer's map: {scene}'s piece {sr.name} is a sketch ({sprite.name}) with no RoughMapRoom; {(got ? "drawn as " + p.name : "no full picture found, the sketch it is")}");
+            return got ? p : sprite;
+        }
+
+        /// <summary>Where a picture's lines are (its mesh's corners: the clear border is cut away), in the map's units.</summary>
+        private static Rect? LinesOf(Sprite sprite, Transform t, Transform root)
+        {
+            Vector2[] v;
+            try { v = sprite.vertices; } catch { return null; }
+            if (v == null || v.Length < 3) return null;
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+            foreach (Vector2 c in v)
+            {
+                Vector3 w = root.InverseTransformPoint(t.TransformPoint(c));
+                x0 = Mathf.Min(x0, w.x); y0 = Mathf.Min(y0, w.y); x1 = Mathf.Max(x1, w.x); y1 = Mathf.Max(y1, w.y);
+            }
+            return x1 > x0 && y1 > y0 ? Rect.MinMaxRect(x0, y0, x1, y1) : (Rect?)null;
         }
 
         /// <summary>The Collector's Map is owned (0.9.221): grubs are pinned on Cornifer's map too.</summary>

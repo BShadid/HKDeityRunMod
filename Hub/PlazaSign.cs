@@ -23,6 +23,42 @@ namespace BorrowedLight.Hub
             GameManager.instance.StartCoroutine(Place());
         }
 
+        /// <summary>
+        /// (0.9.229) After the first descent the sign twinkles like a lore tablet (a City of Tears
+        /// tablet's sparkles, copied onto it, 0.9.230) and can be read: an Inspect prompt, and a
+        /// box saying where the plaza is.
+        /// </summary>
+        private static void Readable(GameObject sign, float dir)
+        {
+            Renderer r = sign.GetComponent<Renderer>() ?? sign.GetComponentInChildren<Renderer>();
+            Bounds b = r != null ? r.bounds : new Bounds(sign.transform.position, Vector3.one * 2f);
+            string twinkle = "none (0.9.232: the twinkle's source is still to be chosen)";
+            if (PromptArrow.Twinkle != null)
+            {
+                // 0.9.230: a City of Tears tablet's sparkles, always on (the tablet itself lights them as the Knight nears).
+                GameObject g = UnityEngine.Object.Instantiate(PromptArrow.Twinkle);
+                g.name = "BorrowedLight Plaza Sign Twinkle";
+                g.transform.position = new Vector3(b.center.x, b.center.y, sign.transform.position.z - 0.2f);
+                g.transform.SetParent(sign.transform, true);
+                g.SetActive(true);
+                foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var main = ps.main;
+                    main.loop = true;
+                    ps.Clear();
+                    ps.Play();
+                }
+                twinkle = PromptArrow.Twinkle.name;
+            }
+            var read = sign.AddComponent<Inspectable>();
+            read.Name = "the plaza sign";
+            read.Range = Mathf.Max(1.2f, b.extents.x + 0.6f);
+            read.ArrowAt = new Vector3(b.center.x, b.max.y + 0.9f, -2.5f);
+            string side = dir > 0 ? "right" : "left";
+            read.Text = () => $"MARKET PLAZA<page>The plaza lies to the {side}, through the door ahead.";
+            BorrowedLightMod.Instance.Log($"Plaza sign: readable now; twinkle {twinkle}; the Inspect arrow {(PromptArrow.Prefab != null ? "ready" : "missing")}");
+        }
+
         private static Color ParseTint(string s)
         {
             try
@@ -99,6 +135,7 @@ namespace BorrowedLight.Hub
                 foreach (SpriteRenderer sr in copy.GetComponentsInChildren<SpriteRenderer>(true)) sr.color = sr.color * tint;
                 foreach (tk2dSprite ts in copy.GetComponentsInChildren<tk2dSprite>(true)) ts.color = ts.color * tint;
                 BorrowedLightMod.Instance.Log($"Plaza sign: {source.gameObject.name} copied, {BorrowedLightMod.GS.PlazaSignFromWell:0} {(dir > 0 ? "right" : "left")} of the well at ({copy.transform.position.x:0.0}, {copy.transform.position.y:0.0}), toward door_jiji");
+                if (BorrowedLightMod.LS.LoopsCompleted >= 1) Readable(copy, dir);
             }
             catch (Exception e) { BorrowedLightMod.Instance.LogError($"Plaza sign: {e.Message}"); }
         }

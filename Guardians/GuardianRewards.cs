@@ -41,9 +41,16 @@ namespace BorrowedLight.Guardians
         public static bool GivesGrowth(int loop) => !NormallyGivesNotch(loop) && loop <= 4
             && PlayerData.instance != null && PlayerData.instance.GetBool(nameof(PlayerData.gotCharm_40));
 
+        /// <summary>
+        /// 0.9.231: the Excess's guardians that would have given a notch (loops 3, 7, 11) give a Charm
+        /// Token instead of Pale Ore (GS.ExcessCharmTokens).
+        /// </summary>
+        public static bool GivesToken(int loop) => BorrowedLightMod.GS.ExcessCharmTokens && Blessings.BlessingRules.Current?.Id == "Excess"
+            && loop <= Generation.LoopPlans.RunLoops && NormallyGivesNotch(loop) && !GivesNotch(loop);
+
         /// <summary>The headline reward, as the log names it.</summary>
         public static string RewardName(int loop) =>
-            (GivesNotch(loop) ? "+1 notch" : GivesGrowth(loop) ? "Grimmchild grows" : "Pale Ore") + (DreamerSeal.Due(loop) ? ", a Dreamer's seal" : "");
+            (GivesNotch(loop) ? "+1 notch" : GivesGrowth(loop) ? "Grimmchild grows" : GivesToken(loop) ? "a Charm Token" : "Pale Ore") + (DreamerSeal.Due(loop) ? ", a Dreamer's seal" : "");
 
         public static void SpawnInArena(int loop)
         {
@@ -118,6 +125,7 @@ namespace BorrowedLight.Guardians
             var items = new List<AbstractItem>();
             if (GivesNotch(loop)) items.Add(Finder.GetItem(ItemNames.Charm_Notch));
             else if (GivesGrowth(loop)) items.Add(GrimmchildGrowthItem.Make());
+            else if (GivesToken(loop)) items.Add(Blessings.CharmTokenItem.Make());
             else items.Add(Finder.GetItem(ItemNames.Pale_Ore));
             if (DreamerSeal.Due(loop)) items.Add(DreamerSeal.Make(ls.RunSeed));
             if (ls.GuardianOfferByLoop.TryGetValue(loop, out List<string> offer) && offer.Count > 0)

@@ -264,13 +264,65 @@ namespace BorrowedLight.Blessings
             iconRect.pivot = new Vector2(0.5f, 0.5f);
             iconRect.anchoredPosition = new Vector2(BorrowedLightMod.GS.ShellShieldHudLeft + Size / 2f, BorrowedLightMod.GS.ShellShieldHudTop - Size / 2f);
             iconRect.sizeDelta = new Vector2(Size, Size);
+            // 0.9.230: lightning behind the cloak (a Charged Lumafly's frame, still), and over it,
+            // flickering, while the cloak is worn. Made first so the icon draws over the one behind.
+            back = Lightning(canvas.transform, "Storm Cloak Lightning Behind", false);
+            go.transform.SetAsLastSibling();
             icon = go.GetComponent<Image>();
             icon.preserveAspect = true;
             icon.useSpriteMesh = true;
             icon.sprite = CloakIcon();
+            front = Lightning(canvas.transform, "Storm Cloak Lightning Over", true);
             count = Hud.Label(iconRect, "Count", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, 40, TextAnchor.MiddleCenter);
             count.rectTransform.sizeDelta = new Vector2(Size, Size);
+            // The charges and countdown stay readable over the lightning (0.9.230).
+            if (front != null) { count.transform.SetParent(canvas.transform, true); count.transform.SetAsLastSibling(); }
         }
+
+        private Image back, front;
+        private TkUiAnim frontAnim;
+        private static readonly Color BackTint = new Color(0.55f, 0.8f, 1f, 0.55f);
+        private static readonly Color FrontTint = new Color(0.8f, 0.95f, 1f, 0.8f);
+
+        /// <summary>
+        /// A lightning picture at the icon's place, a little larger than it: the Charged Lumafly's
+        /// "Zap" clip (GS.SageArtHitClip), its frames turned into UI pictures. The one behind holds a
+        /// single frame; the one over plays the clip on a loop. Null if the lumafly wasn't kept.
+        /// </summary>
+        private Image Lightning(Transform canvas, string name, bool animated)
+        {
+            tk2dSpriteAnimation lib = SageLightningArts.ZapLibrary;
+            tk2dSpriteAnimationClip clip = lib?.GetClipByName(BorrowedLightMod.GS.SageArtHitClip) ?? lib?.clips?.FirstOrDefault(c => c != null && c.frames != null && c.frames.Length > 0);
+            var frames = TkUi.Frames(clip);
+            if (!loggedLightning)
+            {
+                loggedLightning = true;
+                BorrowedLightMod.Instance.Log($"Storm Cloak HUD: lightning from {(lib != null ? lib.name : "nothing (no Charged Lumafly kept)")}, clip {clip?.name ?? "none"}: {frames.Count} frame(s)" +
+                    (frames.Count > 0 ? $", turned {string.Join("/", frames.Select(f => f.Turn.ToString("0")).Distinct().ToArray())}" : "") +
+                    (lib != null ? $"; its clips: {string.Join(", ", lib.clips.Where(c => c != null).Select(c => c.name).ToArray())}" : ""));
+            }
+            if (frames.Count == 0) return null;
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(canvas, false);
+            var r = go.GetComponent<RectTransform>();
+            r.anchorMin = r.anchorMax = iconRect.anchorMin;
+            r.pivot = new Vector2(0.5f, 0.5f);
+            r.anchoredPosition = iconRect.anchoredPosition;
+            float scale = Mathf.Max(0.5f, animated ? BorrowedLightMod.GS.StormCloakHudFrontScale : BorrowedLightMod.GS.StormCloakHudBackScale);
+            r.sizeDelta = new Vector2(Size, Size) * scale;
+            var img = go.GetComponent<Image>();
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            img.color = animated ? FrontTint : BackTint;
+            var anim = go.AddComponent<TkUiAnim>();
+            anim.Frames = frames;
+            anim.Fps = clip.fps > 0 ? clip.fps : 12f;
+            anim.Playing = animated;
+            anim.ShowFrame(animated ? 0 : Mathf.Clamp(BorrowedLightMod.GS.StormCloakHudBackFrame, 0, frames.Count - 1));
+            if (animated) { frontAnim = anim; go.SetActive(false); }
+            return img;
+        }
+        private static bool loggedLightning;
 
         /// <summary>
         /// 0.9.222: the Mothwing Cloak's picture from the inventory (Inv_Items/Dash Cloak), not the
@@ -308,6 +360,8 @@ namespace BorrowedLight.Blessings
             if (icon.sprite == null) icon.sprite = CloakIcon();
 
             float left = SageLightningArts.CloakCooldownLeft;
+            if (front != null && front.gameObject.activeSelf != SageLightningArts.CloakWorn) front.gameObject.SetActive(SageLightningArts.CloakWorn);
+            if (back != null) back.color = new Color(BackTint.r, BackTint.g, BackTint.b, BackTint.a * (SageLightningArts.CloakWorn ? 1f : left > 0f ? 0.35f : 0.8f));
             if (SageLightningArts.CloakWorn)
             {
                 icon.color = Worn;

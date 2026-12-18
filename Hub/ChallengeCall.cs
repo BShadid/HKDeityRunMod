@@ -61,7 +61,7 @@ namespace BorrowedLight.Hub
             bool free = gm != null && hero != null && gm.sceneName == LoopChain.HubScene && !gm.isPaused
                 && hero.acceptingInput && !hero.controlReqlinquished && hero.cState.onGround && !hero.cState.transitioning
                 && PlayerData.instance != null && !PlayerData.instance.atBench
-                && !Run.LoopReportScreen.Showing && !Run.FinaleCard.Showing;
+                && !Safety.Popups.PostLoop;   // 0.9.229: the voucher's prompt too; the settle starts once all are closed
             if (!free) { settled = 0f; return; }
             settled += Time.deltaTime;
             if (settled < Mathf.Max(0.2f, BorrowedLightMod.GS.ChallengeCallSettle)) return;
@@ -98,11 +98,24 @@ namespace BorrowedLight.Hub
                 yield return new WaitForSeconds(0.25f);
                 string look = LookClip(anim);
                 if (look != null) anim.Play(look);
-                AudioClip sound = Sound();
-                if (sound != null) Sfx.Play(sound, Mathf.Clamp01(BorrowedLightMod.GS.ChallengeCallVolume));
+                // 0.9.229: the course opening is a gate's sound (switch_gate_gate, kept from Crossroads_03's
+                // toll gate); then the beckon, a clip still to be chosen (ChallengeCallSound).
+                AudioClip open = OpenSound();
+                if (open != null) Sfx.Play(open, Mathf.Clamp01(BorrowedLightMod.GS.ChallengeOpenVolume));
                 BorrowedLightMod.Instance.Log($"Challenge call: the {c.Side.ToLower()} course is open (needs {string.Join(", ", c.Needs)}); the Knight looks up {c.Side.ToLower()}" +
-                    $" (clip {look ?? "none found"}; sound {(sound != null ? sound.name : $"none (\"{BorrowedLightMod.GS.ChallengeCallSound}\" not loaded)")})");
-                yield return new WaitForSeconds(Mathf.Max(0.5f, BorrowedLightMod.GS.ChallengeCallHold));
+                    $" (clip {look ?? "none found"}; open sound {(open != null ? open.name : $"none (\"{BorrowedLightMod.GS.ChallengeOpenSound}\" not loaded)")})");
+                float hold = Mathf.Max(0.5f, BorrowedLightMod.GS.ChallengeCallHold);
+                float beckonAt = Mathf.Clamp(BorrowedLightMod.GS.ChallengeBeckonDelay, 0f, hold);
+                yield return new WaitForSeconds(beckonAt);
+                AudioClip beckon = Sound();
+                if (beckon != null)
+                {
+                    Sfx.Play(beckon, Mathf.Clamp01(BorrowedLightMod.GS.ChallengeCallVolume));
+                    BorrowedLightMod.Instance.Log($"Challenge call: the beckon, {beckon.name}");
+                }
+                else if (!string.IsNullOrEmpty(BorrowedLightMod.GS.ChallengeCallSound))
+                    BorrowedLightMod.Instance.Log($"Challenge call: no beckon (\"{BorrowedLightMod.GS.ChallengeCallSound}\" not loaded)");
+                yield return new WaitForSeconds(hold - beckonAt);
                 if (anim != null && look != null && anim.GetClipByName(look + "End") != null)
                 {
                     anim.Play(look + "End");
@@ -138,10 +151,52 @@ namespace BorrowedLight.Hub
                 ?? names.FirstOrDefault(n => n.Replace(" ", "").Equals("LookUp", System.StringComparison.OrdinalIgnoreCase));
         }
 
+        // ---- 0.9.229: the gate's sound, from Crossroads_03's toll gate ----
+
+        private const string GateScene = "Crossroads_03", GatePath = "_Props/Toll Gate";
+        public static List<(string, string)> PreloadNames() => new List<(string, string)> { (GateScene, GatePath) };
+
+        private static readonly List<AudioClip> kept = new List<AudioClip>();
+        private static GameObject gate;
+
+        /// <summary>The toll gate kept (inactive), and every clip its machines hold, so they stay loaded.</summary>
+        public static void Save(Dictionary<string, Dictionary<string, GameObject>> preloaded)
+        {
+            if (!preloaded.TryGetValue(GateScene, out var objs) || !objs.TryGetValue(GatePath, out gate) || gate == null)
+            {
+                BorrowedLightMod.Instance.LogWarn($"Challenge call: {GateScene}'s {GatePath} wasn't preloaded; no gate sound");
+                return;
+            }
+            DontDestroyOnLoad(gate);
+            gate.SetActive(false);
+            foreach (PlayMakerFSM f in gate.GetComponentsInChildren<PlayMakerFSM>(true))
+                foreach (HutongGames.PlayMaker.FsmState st in f.FsmStates)
+                    foreach (HutongGames.PlayMaker.FsmStateAction a in st.Actions)
+                        Blessings.BladeFeats.Clips(a, kept);
+            foreach (AudioSource src in gate.GetComponentsInChildren<AudioSource>(true))
+                if (src.clip != null) kept.Add(src.clip);
+            BorrowedLightMod.Instance.Log($"Challenge call: the toll gate's sounds kept: {string.Join(", ", kept.Where(k => k != null).Select(k => k.name).Distinct().ToArray())}");
+        }
+
+        private static AudioClip open;
+        private static string openFor;
+
+        /// <summary>The course opening's sound (<see cref="GlobalSettings.ChallengeOpenSound"/>): the gate's, else any loaded clip by that name.</summary>
+        private static AudioClip OpenSound()
+        {
+            string want = BorrowedLightMod.GS.ChallengeOpenSound ?? "";
+            if (want.Length == 0) return null;
+            if (open != null && openFor == want) return open;
+            openFor = want;
+            open = kept.FirstOrDefault(c => c != null && c.name == want)
+                ?? Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == want);
+            return open;
+        }
+
         private static AudioClip sound;
         private static string soundFor;
 
-        /// <summary>The call's sound, by name (<see cref="GlobalSettings.ChallengeCallSound"/>), from whatever is loaded.</summary>
+        /// <summary>The beckon after the gate (<see cref="GlobalSettings.ChallengeCallSound"/>), by name, from whatever is loaded.</summary>
         private static AudioClip Sound()
         {
             string want = BorrowedLightMod.GS.ChallengeCallSound ?? "";

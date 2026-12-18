@@ -134,7 +134,7 @@ namespace BorrowedLight.Hub
             if (!iselda.GetComponents<PlayMakerFSM>().Any(f => f.FsmName == "npc_control"))
                 foreach (PlayMakerFSM f in Object.FindObjectsOfType<PlayMakerFSM>().Where(f => f.gameObject.scene.name == IseldaRoom && f.FsmName == "npc_control"))
                     BorrowedLightMod.Instance.LogWarn($"Letters: Iselda has no npc_control; one is on {f.gameObject.name}");
-            Talk.Make(iselda, "Iselda", RepeatLine, null, once: false, replace: true);
+            Talk.Make(iselda, "Iselda", RepeatLine, null, once: false, replace: true, arrow: true);   // 0.9.229: her Listen arrow
             BorrowedLightMod.Instance.Log("Letters: Iselda's shop closed; she talks about Cornifer's letters instead");
         }
 

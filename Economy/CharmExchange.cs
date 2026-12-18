@@ -26,12 +26,12 @@ namespace BorrowedLight.Economy
     /// </summary>
     internal static class CharmExchange
     {
-        public enum Kind { Machine, Divine }
+        public enum Kind { Machine, Divine, Copy }   // Copy (0.9.231): a Charm Token at the machine
 
         private static readonly int[] NeverTaken = { 2, 36, 40 };
 
         public static int Inputs(Kind k) => k == Kind.Machine ? 2 : 1;
-        public static int Fee(Kind k) => Math.Max(0, k == Kind.Machine ? BorrowedLightMod.GS.ExchangeMachineFee : BorrowedLightMod.GS.ExchangeDivineFee);
+        public static int Fee(Kind k) => k == Kind.Copy ? 0 : Math.Max(0, k == Kind.Machine ? BorrowedLightMod.GS.ExchangeMachineFee : BorrowedLightMod.GS.ExchangeDivineFee);
         private static float Value(Kind k) => k == Kind.Machine ? BorrowedLightMod.GS.ExchangeMachineValue : BorrowedLightMod.GS.ExchangeDivineValue;
 
         /// <summary>Charms the Knight owns that can be given, by charm number.</summary>
@@ -40,7 +40,7 @@ namespace BorrowedLight.Economy
             PlayerData pd = PlayerData.instance;
             var list = new List<int>();
             for (int n = 1; n <= 40; n++)
-                if (!NeverTaken.Contains(n) && pd.GetBool($"gotCharm_{n}")) list.Add(n);
+                if (!NeverTaken.Contains(n) && pd.GetBool($"gotCharm_{n}") && !CharmCopies.Owns(n)) list.Add(n);   // 0.9.231: not one with a copy
             return list;
         }
 

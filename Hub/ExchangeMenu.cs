@@ -45,7 +45,7 @@ namespace BorrowedLight.Hub
             open = canvas.AddComponent<ExchangeMenu>();
             open.kind = kind;
             open.group = group;
-            open.charms = CharmExchange.Depositable();
+            open.charms = kind == CharmExchange.Kind.Copy ? Blessings.CharmCopies.CanCopy() : CharmExchange.Depositable();
             open.openedAt = Time.unscaledTime;
             open.Build(canvas.transform);
             open.Refresh();
@@ -59,7 +59,7 @@ namespace BorrowedLight.Hub
             panel = Hud.Rect(canvas, "Panel", new Vector2((1920f - width) / 2f, -(1080f - height) / 2f), new Vector2(width, height), new Color(0.02f, 0.02f, 0.04f, 0.92f));
 
             title = Hud.Label(panel, "Title", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), 40, TextAnchor.UpperCenter);
-            title.text = kind == CharmExchange.Kind.Machine ? "Charm Exchange" : "Divine's Exchange";
+            title.text = kind == CharmExchange.Kind.Copy ? "Copy a Charm" : kind == CharmExchange.Kind.Machine ? "Charm Exchange" : "Divine's Exchange";
             info = Hud.Label(panel, "Info", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), 24, TextAnchor.UpperCenter);
             info.supportRichText = true;
 
@@ -91,17 +91,23 @@ namespace BorrowedLight.Hub
             exchangeFrame = button.GetComponent<Image>();
             exchangeLabel = Hud.Label(button, "Label", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, 30, TextAnchor.MiddleCenter);
             footer = Hud.Label(panel, "Footer", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), 20, TextAnchor.LowerCenter);
-            footer.text = "Arrows: move    Jump: choose    Attack: leave";
+            footer.text = "Arrows: move    Jump: choose    Attack: leave" + (Switchable ? (kind == CharmExchange.Kind.Copy ? "    Dream Nail: trade instead" : "    Dream Nail: copy a charm") : "");
             cursor = charms.Count > 0 ? 0 : charms.Count;
         }
+
+        /// <summary>The machine with a Charm Token held: trading and copying, switched by Dream Nail (0.9.231).</summary>
+        private bool Switchable => kind != CharmExchange.Kind.Divine && Blessings.CharmCopies.Tokens > 0 && !done;
 
         private void Refresh()
         {
             int need = CharmExchange.Inputs(kind);
             int fee = CharmExchange.Fee(kind);
             int geo = PlayerData.instance.GetInt(nameof(PlayerData.geo));
+            bool copy = kind == CharmExchange.Kind.Copy;
             if (!done)
-                info.text = $"Give {need} charm{(need > 1 ? "s" : "")} for one you don't have.   Fee: " +
+                info.text = copy
+                    ? $"Spend a Charm Token to copy a charm you own. Worn together, the two double its effect.   Tokens: <color=#f0e6b4>{Blessings.CharmCopies.Tokens}</color>"
+                    : $"Give {need} charm{(need > 1 ? "s" : "")} for one you don't have.   Fee: " +
                     $"<color={(geo >= fee ? "#f0e6b4" : "#ff7a6a")}>{fee} Geo</color> (you have {geo})";
 
             for (int i = 0; i < frames.Count; i++)
@@ -113,10 +119,18 @@ namespace BorrowedLight.Hub
             }
             bool ready = chosen.Count == need;
             exchangeFrame.color = cursor == charms.Count && !done ? new Color(1f, 1f, 1f, ready ? 0.45f : 0.2f) : new Color(1f, 1f, 1f, ready ? 0.18f : 0.06f);
-            exchangeLabel.text = done ? "Done" : "Exchange";
+            exchangeLabel.text = done ? "Done" : copy ? "Copy" : "Exchange";
             exchangeLabel.color = ready || done ? Color.white : new Color(1f, 1f, 1f, 0.4f);
 
             if (done) return;
+            if (copy)
+            {
+                if (cursor < charms.Count) detail.text = $"{CharmExchange.Name(charms[cursor])}: <color=#aaaaaa>{Blessings.CharmCopies.Effect(charms[cursor])}</color>";
+                else if (charms.Count == 0) detail.text = "You own none of the charms a token can copy.";
+                else if (!ready) detail.text = "Choose a charm to copy.";
+                else detail.text = $"Copy {CharmExchange.Name(chosen[0])}: <color=#aaaaaa>{Blessings.CharmCopies.Effect(chosen[0])}</color>";
+                return;
+            }
             if (cursor < charms.Count)
             {
                 int n = charms[cursor];
@@ -149,6 +163,14 @@ namespace BorrowedLight.Hub
                 return;
             }
             if (a.attack.WasPressed) { Close(); return; }
+            if (Switchable && a.dreamNail.WasPressed)
+            {
+                // 0.9.231: the machine's two uses, trading and copying, one button apart.
+                CharmExchange.Kind other = kind == CharmExchange.Kind.Copy ? CharmExchange.Kind.Machine : CharmExchange.Kind.Copy;
+                Close();
+                Open(other);
+                return;
+            }
 
             int last = charms.Count;   // the Exchange button
             int before = cursor;
@@ -171,7 +193,19 @@ namespace BorrowedLight.Hub
                 }
                 else if (chosen.Count == CharmExchange.Inputs(kind))
                 {
-                    if (CharmExchange.Trade(kind, new List<int>(chosen), out int got, out string why))
+                    if (kind == CharmExchange.Kind.Copy)
+                    {
+                        int pick = chosen[0];
+                        if (Blessings.CharmCopies.Redeem(pick, out string whyNot))
+                        {
+                            done = true;
+                            info.text = "Copied:";
+                            detail.text = $"<size=34>{CharmExchange.Name(pick)} (Copy)</size>   <color=#aaaaaa>{Blessings.CharmCopies.Effect(pick)} Equip it at a bench.</color>";
+                            ShowReceived(pick);
+                        }
+                        else detail.text = $"<color=#ff7a6a>{whyNot}</color>";
+                    }
+                    else if (CharmExchange.Trade(kind, new List<int>(chosen), out int got, out string why))
                     {
                         done = true;
                         info.text = "In exchange:";
@@ -235,7 +269,8 @@ namespace BorrowedLight.Hub
             if (close && hero.CanInput() && InputHandler.Instance != null && InputHandler.Instance.inputActions.up.WasPressed)
             {
                 SetNear(false);
-                ExchangeMenu.Open(Kind);
+                // 0.9.231: with a Charm Token held, the machine opens on copying (Dream Nail trades instead).
+                ExchangeMenu.Open(Kind == CharmExchange.Kind.Machine && Blessings.CharmCopies.Tokens > 0 ? CharmExchange.Kind.Copy : Kind);
             }
         }
 

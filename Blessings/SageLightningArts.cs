@@ -51,6 +51,7 @@ namespace BorrowedLight.Blessings
         private const string ZapScene = "Fungus3_archive_02";
         private const string ZapPath = "Zap Cloud";
         private static tk2dSpriteAnimation zapLibrary;      // a Charged Lumafly's animations
+        internal static tk2dSpriteAnimation ZapLibrary => zapLibrary;   // 0.9.230: Storm Cloak's HUD too
         private static GameObject zapParticles;             // its electric particles (Particle_elec)
         private static readonly List<AudioClip> zapSounds = new List<AudioClip>();
         private tk2dSpriteAnimation crackLibrary;           // the Baldur Shell's, on the Knight

@@ -23,6 +23,9 @@ namespace BorrowedLight.Blessings
     /// </summary>
     internal static class BlessingPane
     {
+        /// <summary>The Blessing page is the one the inventory shows (0.9.230: the stuck watch excuses it).</summary>
+        internal static bool PageShowing => View.Showing;
+
         private const string PaneBool = "borrowedLightBlessingPane";
         private const string ConvKey = "PANE_BORROWEDLIGHT_BLESSING";
         private const string EventName = "BORROWEDLIGHT BLESSING";
@@ -510,6 +513,7 @@ namespace BorrowedLight.Blessings
             private SpriteRenderer voucherIcon;
             private GameText voucherText;
             private float voucherMiddleY;
+            private bool voucherIconTokens;
             private string revealSide;     // a perk unlocking on screen right now
             private float revealT;
             private float cardHeight;
@@ -684,12 +688,15 @@ namespace BorrowedLight.Blessings
             private void RefreshVouchers()
             {
                 string line = BladeFeats.VoucherLine();
+                bool tokens = false;
+                if (line == null) { line = CharmCopies.TokenLine(); tokens = line != null; }   // 0.9.231: the Excess's Charm Tokens, same row
                 bool shown = line != null;
                 voucherIcon.gameObject.SetActive(shown);
                 if (!shown) { voucherText.Text = ""; return; }
-                if (voucherIcon.sprite == null)
+                if (voucherIcon.sprite == null || voucherIconTokens != tokens)
                 {
-                    Sprite s = BladeFeats.VoucherSprite();
+                    voucherIconTokens = tokens;
+                    Sprite s = tokens ? CharmCopies.TokenSprite : BladeFeats.VoucherSprite();
                     voucherIcon.sprite = s;
                     if (s != null) voucherIcon.transform.localScale = Vector3.one * IconScale(s);
                 }

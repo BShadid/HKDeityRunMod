@@ -115,7 +115,10 @@ namespace BorrowedLight.Hub
 
         /// <param name="replace">Take out what the figure's own Convo Start does first (it starts the
         /// figure's own conversation, which for a shopkeeper opens the shop).</param>
-        public static void Make(GameObject fig, string name, Func<string> text, Action afterwards, bool once = false, bool replace = false)
+        /// <param name="arrow">0.9.229: the "Listen" prompt is the game's floating arrow, put up by the
+        /// watcher, not the figure's own Prompt machine (Iselda: a shopkeeper's prompt came from her
+        /// shop region, switched off).</param>
+        public static void Make(GameObject fig, string name, Func<string> text, Action afterwards, bool once = false, bool replace = false, bool arrow = false)
         {
             PlayMakerFSM control = fig.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "npc_control");
             FsmState convoStart = control != null ? control.GetState("Convo Start") : null;
@@ -127,6 +130,7 @@ namespace BorrowedLight.Hub
             watcher.Afterwards = afterwards;
             watcher.Control = convoStart != null ? control : null;
             watcher.Once = once;
+            watcher.Arrow = arrow;
 
             if (convoStart != null)
             {
@@ -166,14 +170,64 @@ namespace BorrowedLight.Hub
 
         private bool waiting;
         private bool reported;
+        private float nearFor;
+        private bool raised;       // the prompt put up by this watcher, npc_control not doing it
+        private PlayMakerFSM prompt;
+
+        /// <summary>
+        /// 0.9.226: when npc_control doesn't answer (lost Salubra), it doesn't raise the figure's
+        /// Listen prompt either, so this does: a moment after the Knight comes close, if npc_control
+        /// hasn't left Idle (or there is none), the Prompt machine is sent up; down again as the
+        /// Knight walks off or the talk starts.
+        /// </summary>
+        public bool Arrow;
+        private PromptMarker arrowShown;
+
+        private void Prompt(bool up)
+        {
+            if (up == raised) return;
+            if (prompt == null) prompt = GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Prompt");
+            // 0.9.229: no Prompt machine (or asked for): the game's floating arrow, over the head.
+            if (Arrow || prompt == null)
+            {
+                if (up)
+                {
+                    if (prompt != null && (prompt.ActiveStateName == "Up" || prompt.ActiveStateName == "Go Up") && prompt.FsmStates.Any(s => s.Name == "Down")) prompt.SetState("Down");
+                    arrowShown = PromptArrow.Show(gameObject, PromptArrow.OverHead(gameObject), "Listen");
+                    if (!arrowLogged)
+                    {
+                        arrowLogged = true;
+                        BorrowedLightMod.Instance.Log($"Talk: {Name}'s Listen arrow {(arrowShown != null ? "raised" : "missing (no prompt prefab)")} ({(prompt == null ? "no Prompt machine" : "in place of its Prompt machine")})");
+                    }
+                }
+                else PromptArrow.Hide(ref arrowShown);
+                raised = up;
+                return;
+            }
+            prompt.enabled = true;
+            string target = up ? "Go Up" : "Down";
+            if (!prompt.FsmStates.Any(s => s.Name == target)) return;
+            string was = prompt.ActiveStateName;
+            if (up || was == "Up" || was == "Go Up") prompt.SetState(target);
+            if (up && !raised) BorrowedLightMod.Instance.Log($"Talk: {Name}'s Listen prompt raised by hand (npc_control {(Control == null ? "missing" : Control.ActiveStateName)}; the prompt was in {was})");
+            raised = up;
+        }
+
+        private bool arrowLogged;
+
+        private bool ControlAnswering() => Control != null && Control.ActiveStateName != "Idle" && Control.ActiveStateName != "Init";
+
+        private void OnDisable() => Prompt(false);
 
         private void Update()
         {
-            if (Talking || waiting || spent) return;
+            if (Talking || waiting || spent) { nearFor = 0f; Prompt(false); return; }
             HeroController hero = HeroController.instance;
             if (hero == null || InputHandler.Instance == null) return;
             Vector3 d = hero.transform.position - transform.position;
-            if (Mathf.Abs(d.x) > 2.5f || Mathf.Abs(d.y) > 3f) return;
+            if (Mathf.Abs(d.x) > 2.5f || Mathf.Abs(d.y) > 3f) { nearFor = 0f; Prompt(false); return; }
+            nearFor += Time.deltaTime;
+            if (nearFor > 0.3f) Prompt((Arrow || !ControlAnswering()) && hero.CanInput());
 
             if (!reported)
             {

@@ -4,7 +4,7 @@ Dec 16, 2026 · @TCM
 
 *Brought in on Dec 17, 2026 (0.9.223) from the Dec 16 doc, with what has changed in the source since set right.*
 
-Borrowed Light is at 0.9.225 with a full run playable end to end; 1.0 needs the deities' challenge courses, the last guardian, a Director, the Zealot tithes, tithe passes 2 and 3, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
+Borrowed Light is at 0.9.232 with a full run playable end to end; 1.0 needs the deities' challenge courses, the last guardian, a Director, the Zealot tithes, tithe passes 2 and 3, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
 
 ## Content to finish
 

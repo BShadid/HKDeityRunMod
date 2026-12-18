@@ -77,7 +77,7 @@ namespace BorrowedLight.Hub
             }
             if (placed.Count > 0) GameManager.instance.StartCoroutine(KeepElderbugClear(origin));
             if (placed.Count > 0)
-                BorrowedLightMod.Instance.Log($"Hub: in Dirtmouth: {string.Join(", ", placed.Where(f => !f.name.EndsWith(" prop")).Select(f => f.name.Substring(9)))}");
+                BorrowedLightMod.Instance.Log($"Hub: in Dirtmouth: {string.Join(", ", placed.Where(f => !f.name.EndsWith(" prop")).Select(f => f.name.Substring(f.name.IndexOf(' ') + 1)))}");
         }
 
         private static readonly HashSet<string> loggedGround = new HashSet<string>();
