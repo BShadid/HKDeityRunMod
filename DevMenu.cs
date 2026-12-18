@@ -39,6 +39,20 @@ namespace BorrowedLight
                 loader: () => Hub.ChallengeCall.Replay ? 1 : 0),
 
             new IMenuMod.MenuEntry(
+                name: "Give a Charm Token",
+                values: new[] { "-", "Give one" },
+                description: "Testing (0.9.231): one Charm Token for the loaded save, to copy a charm at the exchange machine",
+                saver: v => { if (v == 1 && BorrowedLightMod.LS != null) { BorrowedLightMod.LS.CharmTokens++; BorrowedLightMod.LS.CharmTokensEarned++; BorrowedLightMod.Instance.Log($"Dev: a Charm Token given ({BorrowedLightMod.LS.CharmTokens} held)"); } },
+                loader: () => 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Uncontrolled: swap now",
+                values: new[] { "-", "Swap two" },
+                description: "Testing (0.9.233): two more buttons trade in this descent (needs Uncontrolled in force)",
+                saver: v => { if (v == 1 && BorrowedLightMod.LS != null) Run.Uncontrolled.DevSwap(); },
+                loader: () => 0),
+
+            new IMenuMod.MenuEntry(
                 name: "Force rescue all vendors",
                 values: new[] { "Off", "On" },
                 description: "Testing: everyone who can be lost counts as rescued (vendors, Nailmasters, Bretta); from the next room",

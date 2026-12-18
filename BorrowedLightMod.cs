@@ -43,6 +43,9 @@ namespace BorrowedLight
             // Initialize runs, so the Blessing page is registered here, while mods are still loading.
             try { BlessingPane.Hook(); }
             catch (Exception e) { LogError($"Couldn't register the Blessing page: {e}"); }
+            // 0.9.231: the Excess's charm copies are SFCore charms, which must exist before the charm screen is built.
+            try { Blessings.CharmCopies.Register(); }
+            catch (Exception e) { LogError($"Couldn't register the charm copies: {e}"); }
         }
 
         /// <summary>From the project's Version (BorrowedLight.csproj), so the menu can't fall behind the build.</summary>
@@ -56,7 +59,7 @@ namespace BorrowedLight
         }
 
         /// <summary>The rescuable NPCs, loaded from their home rooms so they can stand in Dirtmouth.</summary>
-        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).ToList();
+        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).ToList();
 
         public override void Initialize(Dictionary<string, Dictionary<string, UnityEngine.GameObject>> preloadedObjects)
         {
@@ -79,14 +82,43 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Blade: the webbed Knight: {e.Message}"); }
             try { Hub.CorniferVisit.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Cornifer: couldn't keep him: {e.Message}"); }
+            try { Hub.PromptArrow.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Prompt arrow: couldn't keep the lore tablet: {e.Message}"); }
+            try { Hub.ChallengeCall.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Challenge call: couldn't keep the toll gate: {e.Message}"); }
             try { CarapaceBench.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Heavy Carapace: couldn't keep the broken bench: {e.Message}"); }
             // Fully qualified: the game has its own global SceneManager class that would win otherwise.
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnSceneChanged;
+            try { Blessings.CharmCopies.Hook(); }
+            catch (Exception e) { LogError($"Charm copies: couldn't hook their effects: {e}"); }
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) =>
+            {
+                if (!copiesDue || GameManager.instance == null || !GameManager.instance.IsGameplayScene()) return;
+                copiesDue = false;
+                Blessings.CharmCopies.Sync("first room");
+                Blessings.CharmCopies.RefreshSprites();
+            };
             // Mid-loop, only a bench can be where the Knight wakes (0.9.17): the game sets its own
             // respawn spot after some fights (Soul Master's arena, the Knight lying on the floor).
             ModHooks.BeforeSavegameSaveHook += _ => KeepRespawnOnBench();
             ModHooks.HeroUpdateHook += KeepRespawnOnBench;
+            // 0.9.229: a drop down the well brings the foes back, as resting on a bench does (the game's
+            // semi-persistent items), before the first room loads so it comes back full too.
+            ModHooks.BeforeSceneLoadHook += next =>
+            {
+                try
+                {
+                    if (LS != null && LS.IsBorrowedLight && !LS.LoopActive && next == LoopChain.StartScene
+                        && GameManager.instance != null && GameManager.instance.sceneName == LoopChain.HubScene)
+                    {
+                        GameManager.instance.ResetSemiPersistentItems();
+                        Log($"Down the well: foes refreshed, as at a bench");
+                    }
+                }
+                catch (Exception e) { LogWarn($"Down the well: couldn't refresh the foes: {e.Message}"); }
+                return next;
+            };
             // A new save must not inherit the loop state of the last one loaded.
             ModHooks.NewGameHook += () =>
             {
@@ -110,6 +142,7 @@ namespace BorrowedLight
                     try { BlessingRules.GiveBroodGrimmchild(); }
                     catch (Exception e) { LogWarn($"Blessing: Grimmchild at new game failed ({e.Message}); the first room will give it"); }
                 }
+                Blessings.CharmCopies.Sync("new game");   // 0.9.231: no copies from the last save
             };
             MenuChanger.ModeMenu.AddMode(new BorrowedLightModeConstructor());
             ItemChangerSetup.Hook();
@@ -129,6 +162,7 @@ namespace BorrowedLight
             BlessingRules.Hook();
             BladeFavors.Hook();
             BladeTotems.Hook();
+            BladeBenches.Hook();
             SageSpells.Hook();
             SageLightningArts.Hook();
             BroodMitosis.Hook();
@@ -267,9 +301,13 @@ namespace BorrowedLight
                 SlyShop.FitPreviews();
             }
             Endless.OnLoad();
+            Blessings.CharmCopies.Sync("save loaded");   // 0.9.231
+            copiesDue = true;
         }
 
         public LocalSettings OnSaveLocal() => LS;
+
+        private static bool copiesDue;
 
         /// <summary>True while the Knight is inside a loop of an active run.</summary>
         internal static bool LoopIsRunning() => LS.LoopActive && RunIsActive();
@@ -437,6 +475,16 @@ namespace BorrowedLight
                 else Log($"Loop {loop}: abilities changed since it was generated early; generating it again");
             }
             LS.PendingLayout = null;
+            // 0.9.229: replaying an abandoned loop, the layout it had (its items were placed for it),
+            // ahead of any drawn since for Cornifer's letter.
+            LoopLayout replay = ReplayLayout(loop);
+            if (replay != null)
+            {
+                layout = replay;
+                Log($"Loop {loop}: replayed as it was laid out before it was abandoned (its shrine and caches where they were left)");
+            }
+            LS.AbandonedLayout = null;
+            LS.AbandonedLoop = 0;
             layout = layout ?? GenerateLayout(loop);
             LS.Layout = layout;
             LS.Links = layout.AllLinks();
@@ -502,6 +550,8 @@ namespace BorrowedLight
         {
             int loop = LS.LoopsCompleted + 1;
             if (loop > LoopPlans.RunLoops && !Run.Finale.Beaten) return null;
+            LoopLayout replay = ReplayLayout(loop);
+            if (replay != null) return replay;
             if (LS.PendingLayout != null && LS.PendingLoop == loop && LS.PendingAbilities == AbilitySignature()
                 && LS.PendingLayout.Dream == Endless.IsDreamLoop(loop)) return LS.PendingLayout;
             if (LS.RunSeed == 0)
@@ -516,6 +566,11 @@ namespace BorrowedLight
             LostNpcs.Schedule(loop, layout, LS.RunSeed);
             return layout;
         }
+
+        /// <summary>An abandoned loop's own layout, for its replay (0.9.229), or null.</summary>
+        private LoopLayout ReplayLayout(int loop) =>
+            LS.AbandonedLayout != null && LS.AbandonedLoop == loop && LS.LocationsByLoop.ContainsKey(loop)
+            && LS.AbandonedLayout.Dream == Endless.IsDreamLoop(loop) ? LS.AbandonedLayout : null;
 
         private LoopLayout GenerateLayout(int loop)
         {
@@ -757,6 +812,8 @@ namespace BorrowedLight
             LS.LoopActive = false;
             LS.PaidEnemies.Clear();
             LS.Links.Clear();
+            LS.AbandonedLayout = LS.Layout;   // 0.9.229: the replay goes the same way, to the same spots
+            LS.AbandonedLoop = LS.Layout != null ? LS.LoopsCompleted + 1 : 0;
             LS.Layout = null;
             LS.GuardianDefeated = false;
             LoopChain.SetLayout(null);

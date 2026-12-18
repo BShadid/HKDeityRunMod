@@ -30,7 +30,7 @@ namespace BorrowedLight.Run
     /// menu beside the blessing cards for every run after. A death, as ever, ends the run.
     ///
     /// Built so far: Cracked Shell, Brittle, Infected, Ascended Dreams, Tithe, The Hunt, (0.9.103)
-    /// Devouring Swarm, (0.9.132) Heavy Carapace, (0.9.144) Hesitation and (0.9.197) Copper Nail. The others are planned (README, Tithes) and show nowhere yet.
+    /// Devouring Swarm, (0.9.132) Heavy Carapace, (0.9.144) Hesitation, (0.9.197) Copper Nail and (0.9.233) Uncontrolled. The others are planned (README, Tithes) and show nowhere yet.
     /// </summary>
     internal static class Tithes
     {
@@ -44,6 +44,7 @@ namespace BorrowedLight.Run
         public const string HeavyCarapace = "HeavyCarapace";
         public const string Hesitation = "Hesitation";
         public const string CopperNail = "CopperNail";
+        public const string Uncontrolled = "Uncontrolled";
 
         public static readonly List<TitheDef> All = new List<TitheDef>
         {
@@ -65,9 +66,12 @@ namespace BorrowedLight.Run
             new TitheDef { Id = Hunt, Prompt = "A Shade hunts", Name = "The Hunt", Weight = 3, MinLoop = 5, Built = true,
                 Text = "Past four minutes in a descent, a Shade hunts the Knight.",
                 Hint = "Its tablet lies deep in a descent, from the fifth." },
+            new TitheDef { Id = Uncontrolled, Prompt = "Buttons trade", Name = "Uncontrolled", Weight = 3, MinLoop = 3, Built = true,
+                Text = "Each descent, two buttons trade actions, on top of the last. Dirtmouth is safe.",
+                Hint = "Its tablet lies deep in a descent, from the third." },
             // The blessings' own (pass 3): not on the Tithes menu; the Devout switch brings them.
             new TitheDef { Id = Hesitation, Prompt = "Focus costs more", Name = "Hesitation", Weight = 2, Deity = "Blade", MinLoop = 3, Built = true,
-                Text = "Each focus in a descent costs more soul than the last.",
+                Text = "Each focus in a descent costs more soul than the last, and benches there don't mend.",
                 Hint = "Its tablet lies deep in a descent with the Blade, from the third." },
             new TitheDef { Id = CopperNail, Prompt = "A slow copper nail", Name = "Copper Nail", Weight = 2, Deity = "Sage", MinLoop = 3, Built = true,
                 Text = "The nail is recast in copper: it swings 20% slower.",
@@ -144,6 +148,7 @@ namespace BorrowedLight.Run
             BorrowedLight.Run.HeavyCarapace.Hook();   // the class, not the tithe's id of the same name
             BorrowedLight.Run.Hesitation.Hook();      // likewise
             BorrowedLight.Run.CopperNail.Hook();      // likewise
+            BorrowedLight.Run.Uncontrolled.Hook();    // likewise
             CarapaceBench.Hook();
         }
 
@@ -253,6 +258,7 @@ namespace BorrowedLight.Run
             // Brittle cracks a charm now (its card follows this one); Infected starts with the next room.
             if (id == Brittle) TitheEffects.Crack(ls.TrialLoop, FinaleCard.Duration + 0.5f);
             if (id == Hunt) TheHunt.StartSoon(BorrowedLightMod.GS.HuntTrialDelay);   // 0.9.191: the Shade comes now
+            if (id == Uncontrolled) BorrowedLight.Run.Uncontrolled.OnTrial(ls.TrialLoop, FinaleCard.Duration + 0.5f);   // 0.9.233: one swap, now
         }
 
         /// <summary>

@@ -133,6 +133,7 @@ namespace BorrowedLight.Run
         {
             if (Tithes.IsOn(Tithes.Brittle)) Crack(loop, 0f);
             Hesitation.OnLoopStart(loop);
+            if (Tithes.IsOn(Tithes.Uncontrolled)) Uncontrolled.OnLoopStart(loop);   // 0.9.233: two more buttons trade
         }
 
         /// <summary>

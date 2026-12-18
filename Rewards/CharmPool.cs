@@ -103,6 +103,28 @@ namespace BorrowedLight.Rewards
             return picks.Select(c => c.Item).ToList();
         }
 
+        /// <summary>
+        /// 0.9.226: an offer is drawn when its descent is made, so a charm bought in Dirtmouth after
+        /// that could still be in it. As the offer opens, each charm the Knight already has is swapped
+        /// for one not owned, of its rarity if one is left (else any up to it), not already offered.
+        /// Returns what was swapped, "old -> new" (empty: nothing was).
+        /// </summary>
+        public static List<string> SwapOwned(List<string> options, Random rng)
+        {
+            var swapped = new List<string>();
+            for (int i = 0; i < options.Count; i++)
+            {
+                Charm had = All.FirstOrDefault(c => c.Item == options[i]);
+                if (had == null || CanOffer(had)) continue;   // not a charm, or still wanted
+                List<Charm> free = All.Where(c => !options.Contains(c.Item) && c.Rarity <= had.Rarity && CanOffer(c)).OrderBy(_ => rng.Next()).ToList();
+                Charm swap = free.FirstOrDefault(c => c.Rarity == had.Rarity) ?? free.FirstOrDefault();
+                if (swap == null) continue;
+                swapped.Add($"{options[i]} -> {swap.Item}");
+                options[i] = swap.Item;
+            }
+            return swapped;
+        }
+
         internal static bool CanOffer(Charm c)
         {
             // Sharp Shadow does nothing until you have Shade Cloak.

@@ -16,6 +16,10 @@ namespace BorrowedLight.Safety
     /// Two holds are let go (and logged), as nothing in the game means them to last:
     /// the game's clock left at 0 with the game not paused, and an offer's pickup in Dirtmouth
     /// whose machine has sat in one state the whole time. Anything else is only logged.
+    ///
+    /// 0.9.225: Cornifer's map held out, the charm exchange and a shop's menu aren't holds (looking
+    /// at the map, or over Sly's stock, for 8 s was written down as one). A shop's menu is open when
+    /// its machine has left the state it was in while the Knight last walked free.
     /// </summary>
     internal sealed class StuckWatch : MonoBehaviour
     {
@@ -23,12 +27,21 @@ namespace BorrowedLight.Safety
         private int dumps;
         private readonly Dictionary<PlayMakerFSM, string> seen = new Dictionary<PlayMakerFSM, string>();
         private readonly HashSet<PlayMakerFSM> moved = new HashSet<PlayMakerFSM>();
+        private readonly Dictionary<PlayMakerFSM, string> shops = new Dictionary<PlayMakerFSM, string>();   // each shop's menu and its state at rest
+        private float shopsAt = -1f;
+        private int shopLooks;
 
         public static void Hook()
         {
             var go = new GameObject("BorrowedLight Stuck Watch");
             DontDestroyOnLoad(go);
-            go.AddComponent<StuckWatch>();
+            StuckWatch watch = go.AddComponent<StuckWatch>();
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) =>
+            {
+                watch.shops.Clear();
+                watch.shopLooks = 2;   // once as the room is set up, once more for a shop that comes late
+                watch.shopsAt = Time.unscaledTime + 0.5f;
+            };
         }
 
         private void Update()
@@ -60,9 +73,12 @@ namespace BorrowedLight.Safety
             else frozenFor = 0f;
 
             bool free = hero.acceptingInput && !hero.controlReqlinquished;
+            WatchShops(free);
             bool excused = hero.cState.transitioning || hero.cState.dead || hero.cState.hazardRespawning
                 || (PlayerData.instance != null && PlayerData.instance.atBench)
-                || Run.LoopReportScreen.Showing || Run.FinaleCard.Showing;
+                || Run.LoopReportScreen.Showing || Run.FinaleCard.Showing
+                || Hub.CorniferMap.InHand || Hub.ExchangeMenu.IsOpen || ShopOpen()
+                || Popups.PostLoop || Popups.Teaching || Blessings.BlessingPane.PageShowing || Talking();
             if (free || excused) { Reset(); return; }
 
             held += step;
@@ -75,6 +91,39 @@ namespace BorrowedLight.Safety
                 LetGoOfferPickup(hero, gm);
             }
         }
+
+        private void WatchShops(bool free)
+        {
+            if (shopLooks > 0 && Time.unscaledTime >= shopsAt)
+            {
+                shopLooks--;
+                shopsAt = Time.unscaledTime + 2f;
+                foreach (PlayMakerFSM f in FindObjectsOfType<PlayMakerFSM>())
+                    if (f.FsmName == "shop_control" && !shops.ContainsKey(f)) shops[f] = null;
+            }
+            if (!free || shops.Count == 0) return;
+            foreach (PlayMakerFSM f in shops.Keys.ToList())
+                if (f != null) shops[f] = f.ActiveStateName;
+        }
+
+        /// <summary>
+        /// 0.9.229: words on screen (a dialogue box showing text) are someone talking, not the Knight
+        /// stuck; logged the first time in a hold, so a box left showing by mistake can be seen.
+        /// </summary>
+        private bool Talking()
+        {
+            if (!Popups.DialogueOpen()) return false;
+            string scene = GameManager.instance?.sceneName;
+            if (talkLoggedIn != scene)   // 0.9.230: once a room, not once a conversation
+            {
+                talkLoggedIn = scene;
+                BorrowedLightMod.Instance.Log($"Stuck watch: a dialogue box is open in {GameManager.instance?.sceneName}; the Knight held by it isn't stuck");
+            }
+            return true;
+        }
+        private string talkLoggedIn;
+
+        private bool ShopOpen() => shops.Any(s => s.Key != null && s.Value != null && s.Key.ActiveStateName != s.Value);
 
         private void Reset()
         {

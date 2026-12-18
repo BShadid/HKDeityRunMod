@@ -84,8 +84,11 @@ namespace BorrowedLight
         public bool CopperNailOverSkins = false;      // (0.9.198) the copper wins over a Custom Knight skin's own slash colours (options page)
         public float ChallengeCallSettle = 1.5f;      // (0.9.203) the challenges' call: seconds the Knight must be free in Dirtmouth first
         public float ChallengeCallHold = 2f;          // how long they look up at the sky, a side
-        public string ChallengeCallSound = "";        // the call's sound, a loaded clip's name ("" for none, still to be chosen)
+        public string ChallengeCallSound = "";        // the beckon after the gate's sound, a loaded clip's name ("" for none, still to be chosen)
         public float ChallengeCallVolume = 0.9f;
+        public string ChallengeOpenSound = "switch_gate_gate";   // (0.9.229) a course opening: the lever gate's sound, kept from Crossroads_03
+        public float ChallengeOpenVolume = 0.9f;
+        public float ChallengeBeckonDelay = 0.8f;     // seconds after the gate's sound that the beckon plays (within the look's hold)
         public float CopperSkinColouredPart = 0.1f;   // (0.9.201; was CopperSkinColouredShare) slash effects with more than this share of clearly coloured pixels are a skin's own colours, left untinted
         // Charm pickups shine in their rarity's colour (0.9.198); anything else stays white.
         public bool RarityShine = true;
@@ -302,6 +305,9 @@ namespace BorrowedLight
         public float SageArtShamanBoost = 0.33f;      // (0.9.197) the lightning is a spell: Shaman Stone adds this share to its damage
         public string SageArtBoltClip = "Crack";      // the Baldur Shell's clip each bolt is drawn with
         public string SageArtHitClip = "Zap";         // the Charged Lumafly's clip where a bolt strikes ("… End" follows)
+        public float StormCloakHudBackScale = 1.35f;   // (0.9.230) the lightning behind the Storm Cloak icon, times the icon's size
+        public float StormCloakHudFrontScale = 1.2f;   // the flickering lightning over it while the cloak is worn
+        public int StormCloakHudBackFrame = 2;         // which frame of the zap clip stands still behind the icon
         public float SageArtBoltThickness = 1f;       // the stretched crack's height, times its own
         public float SageArtZapScale = 1f;
         public bool SageArtDrawnBolts = false;        // also draw the mod's own jagged line under each bolt
@@ -316,6 +322,10 @@ namespace BorrowedLight
 
         /// <summary>The Excess's right favor: extra damage for each notch over the limit (0.10 = +10%).</summary>
         public float ExcessDamagePerNotch = 0.10f;
+        public bool ExcessCharmTokens = true;         // (0.9.231) the Excess's Pale Ore guardians (loops 3, 7, 11) give a Charm Token instead
+        public float CopyQuickFocusFactor = 0.66f;    // a doubled Quick Focus: the focus drain's time, times this again
+        public float CopyShamanExtra = 1.33f;         // a doubled Shaman Stone: spell damage, times this again
+        public float CopyHeavyBlowExtra = 1.5f;       // a doubled Heavy Blow: the nail's knockback, times this again
         /// <summary>The most that favor can add (1 = +100%); 0 for no limit.</summary>
         public float ExcessDamageMax = 0f;
 
@@ -508,6 +518,14 @@ namespace BorrowedLight
     }
 
     /// <summary>Settings stored in the save file: the state of the current run.</summary>
+    /// <summary>One descent's swap for Uncontrolled (0.9.233): actions A and B (Run.Uncontrolled.Pool) trade buttons.</summary>
+    public class UncontrolledSwap
+    {
+        public int Loop;
+        public int A;
+        public int B;
+    }
+
     public class LocalSettings
     {
         /// <summary>This save was started with the Borrowed Light button. The mod acts in no other save.</summary>
@@ -580,6 +598,9 @@ namespace BorrowedLight
         /// <summary>The build as it was when the charm cracked (0.9.83): the charms worn, in order, and whether overcharmed.</summary>
         public List<int> CrackedBuild = new List<int>();
         public bool CrackedOvercharmed;
+
+        /// <summary>Uncontrolled (0.9.233): each descent's swap of two actions' buttons, in order. A replayed descent keeps its own.</summary>
+        public List<UncontrolledSwap> UncontrolledSwaps = new List<UncontrolledSwap>();
 
         public HashSet<string> ChallengesCalled = new HashSet<string>();   // (0.9.203) sides whose opening the Knight has been called to ("Left", "Right")
 
@@ -657,6 +678,12 @@ namespace BorrowedLight
         public bool SwarmGrimmStarved = false;      // Devouring Swarm: the Grimmchild by the Knight starved, not yet woken (0.9.111)
         public bool SwarmGrimmTwinStarved = false;  // ...and its Mitosis twin (0.9.111); SwarmGrimmLost is how many
         public int BladeUnhitGuardians = 0;         // the Blade's feats (0.9.147): guardians beaten without a blow taken in their arena, this run
+        // 0.9.231: the Excess's Charm Tokens, and the charms copied with them (Blessings/CharmCopies.cs), by the original's number.
+        public int CharmTokens = 0;                 // held, not yet spent at the exchange machine
+        public int CharmTokensEarned = 0;
+        public HashSet<int> CharmCopies = new HashSet<int>();
+        public HashSet<int> CharmCopiesWorn = new HashSet<int>();
+        public HashSet<int> CharmCopiesNew = new HashSet<int>();
         public int BladeVouchers = 0;               // ...training vouchers held (one per descent cleared without a blow), for a Nailmaster's dojo
         public HashSet<string> BladeArtsTrained = new HashSet<string>();   // ...arts a voucher has been spent on: Cyclone, Great, Dash
         public int BladeArenaHits = -1;             // ...the loop's blows when the Knight entered the guardian's arena (-1: not in one)
@@ -723,6 +750,13 @@ namespace BorrowedLight
         public LoopLayout PendingLayout;
         public int PendingLoop = 0;
         public string PendingAbilities;
+        /// <summary>
+        /// 0.9.229: an abandoned loop's layout, kept for its replay. Drawn again, a replay could lay
+        /// its shrine (or a cache) elsewhere, while the items stay where the first try put them: the
+        /// new spot then gave its own vanilla pickup (a journal entry, a seal).
+        /// </summary>
+        public LoopLayout AbandonedLayout;
+        public int AbandonedLoop = 0;
 
         /// <summary>Every cleared loop's report, in order, for the Blessing page and a run summary later.</summary>
         public List<LoopReport> LoopReports = new List<LoopReport>();

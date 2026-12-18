@@ -53,6 +53,16 @@ namespace BorrowedLight.Rewards
             string scene = GameManager.instance.sceneName;
             List<float> xs = SpreadAround(hero, cache.options.Count);
 
+            // Charms the Knight came to own after the offer was drawn are swapped for others (0.9.226).
+            List<string> swapped = CharmPool.SwapOwned(cache.options, new System.Random(unchecked(BorrowedLightMod.LS.RunSeed * 31 + Stable(cache.cacheId))));
+            if (swapped.Count > 0)
+            {
+                BorrowedLightMod.Instance.Log($"Cache {cache.cacheId}: already owned, swapped: {string.Join(", ", swapped)}");
+                // Wanderers and the well shrine keep clear of the guardian's offer as it now stands.
+                if (cache.cacheId.EndsWith("G") && int.TryParse(cache.cacheId.Substring(1, cache.cacheId.Length - 2), out int loop))
+                    BorrowedLightMod.LS.GuardianOfferByLoop[loop] = new List<string>(cache.options);
+            }
+
             var placements = new List<AbstractPlacement>();
             var spots = new List<Vector2>();
             for (int i = 0; i < cache.options.Count; i++)
@@ -95,6 +105,13 @@ namespace BorrowedLight.Rewards
 
             BorrowedLightMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}" +
                 (cache.picks > 1 ? $" (take {cache.picks})" : ""));
+        }
+
+        private static int Stable(string s)
+        {
+            int h = 17;
+            foreach (char c in s) h = unchecked(h * 31 + c);
+            return h;
         }
 
         /// <summary>How many more options can be taken from this cache: its picks less those already taken.</summary>
