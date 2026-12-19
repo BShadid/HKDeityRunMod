@@ -88,6 +88,73 @@ namespace BorrowedLight
         public float ChallengeCallVolume = 0.9f;
         public string ChallengeOpenSound = "switch_gate_gate";   // (0.9.229) a course opening: the lever gate's sound, kept from Crossroads_03
         public float ChallengeOpenVolume = 0.9f;
+        public string ChallengeBeckonSound = "Hallownest_Call";   // 0.9.249 (user's pick): the beckon, when ChallengeCallSound is empty
+        public string ShellHardBeckonSound = "col_distant_atmos"; // 0.9.249 (user's pick): the Shell's hard course ("Shell in a Cell") beckons with the Colosseum's distant crowd
+        public float ShellHardBeckonSeconds = 4f;                 // how long the crowd is heard (it's a loop), faded in and out
+        public float ShellHardBeckonGain = 3f;                    // 0.9.261 (user: too quiet): the crowd's samples multiplied by this (a source's volume stops at 1)
+        public bool ShellCellHornet = true;
+        public string ShellCellChoirClip = "Final Stage 3";      // 0.9.271 (user): while Hornet holds him, only this music clip plays (Path of Pain's choir, S59-55 Final Stage 3)
+        public float ShellCellBackStrike = 1.4f;                 // 0.9.275 (user: 0.8 lower again; was ShellCellBackLanding 2.2, ShellCellBackHeight 2.4): the held Hollow Knight's back, above the floor: where the Plancha strikes him
+        public float ShellCellFinisherCharge = 2f;               // 0.9.271 (user): the finisher (Plancha begun while he's held): charge time times this
+        public float ShellCellFinisherSlowLength = 2f;           // ... its slow motion lasts this many times longer
+        public float ShellCellFinisherSlowScale = 0.5f;          // ... at this times the usual slow-motion speed
+        public float ShellCellFinisherDark = 0.93f;              // ... and the arena goes this dark round the Knight and him
+        public string ShellCellKnockoutClip = "";
+        public string ShellCellKnockoutLead = "";                // 0.9.273 (was ShellCellKnockoutFall "FallToStun": its fall was played twice): a Pure Vessel clip before the lying one ("" = none)
+        public string ShellCellKnockoutLie = "Stun Land";        // ... then this one, holding its last frame ("" for both = his own stun)
+        public bool ShellCellKnockoutRecolour = true;            // ... the Pure Vessel's grey darkened toward the Hollow Knight's near-black
+        public float ShellCellKnockoutMaskWhite = 0.78f;         // ... how white a pixel must be to count as his mask (kept)
+        public float ShellCellKnockoutShade = 0.28f;             // ... how much of his shading survives in the dark cloak (0 = flat)                // 0.9.271: his clip lying down after the knockout ("" = the clip of his own Stun state)
+        public string ShellCellKnockoutBridge = "stun0003";     // 0.9.274 (user): one Pure Vessel frame between Hornet's hold and his lying clip (the user's pick of two: stun0003 or stun0004)
+        public float ShellCellKnockoutBridgeTime = 0.083f;       // ... shown this long (one frame at the clip's 12 fps)
+        public float ShellCellBlackoutHoldShare = 0.25f;         // 0.9.278 (user): the share of the finisher's dark that comes as Hornet yells and holds him ...
+        public float ShellCellBlackoutHoldFade = 1.2f;           // ... over this many seconds
+        public float ShellCellBlackoutChargeShare = 0.75f;       // ... and the share that comes as the Knight charges the Plancha (the two add up to ShellCellFinisherDark) ...
+        public float ShellCellBlackoutChargeFade = 1.2f;         // ... over this many seconds
+        public float PlanchaSpotlightGrowFrom = 0.3f;            // 0.9.278 (user): the light round the Knight grows from this size to its full size over the charge
+        public float ShellCellZoomScale = 0.85f;                 // 0.9.278 (user): the view narrows to this share of itself on the Knight for the finisher's slow motion ...
+        public float ShellCellZoomTime = 0.8f;                   // ... zooming in (as the slow motion starts) and out (as it ends) over this many seconds
+        public bool ShellCellSkipWaves = false;                  // 0.9.278 (user, for testing): no jobbers' waves; the Hollow Knight at once
+        public string ShellCellHornetLeapClip = "Evade";         // 0.9.278 (user): Hornet's take-off clip as she springs off him (her hop backward)
+        public float ShellCellSlowLead = 0.2f;                   // 0.9.276 (user): the finisher's slow motion starts this much of the fall (seconds) before the impact
+        public float ShellCellHornetFrontTime = 1.2f;            // 0.9.276 (user): Hornet over the burst this long, then back behind the Knight
+        public string ShellCellPromptText = "Pale Plancha";      // 0.9.276 (user): the reminder at the bottom while she holds him: [Super Dash] + [Down]  this ("" for none)
+        public float ShellCellPromptDelay = 6f;                 // 0.9.277 (user): seconds into the hold before it shows
+        public float ShellCellPromptSize = 50f;                  // ... its button pictures' height (1080p pixels)
+        public float ShellCellPromptY = 70f;                     // ... how far above the bottom of the screen
+        public float ShellCellHornetGap = 0.4f;                  // 0.9.274 (user): Hornet lands this far clear of his lying frame
+        public float ShellCellWaveSpeed = 2f;                    // 0.9.274 (user): the knockout's orange waves run this much faster (half as long)
+        public float ShellCellFinisherHud = 0.85f;               // 0.9.274 (user): the HUD dimmed this much in the finisher's dark (0 = not at all)
+        public float ShellCellHornetBeside = 2.6f;               // 0.9.271: how far beside him Hornet stands after the knockout                      // 0.9.269 (piece 4): with the mask, Hornet steps in at his last phase and holds him
+        public string ShellCellHornetKnockoutLine = "...He's down. Not dead. Down.<br>I've held this vessel before, but never seen it laid out like a common brawler.<br>Go. I'll keep him."; // 0.9.269: Hornet after the Plancha knockout (Claude's draft; the user edits)
+        public string ShellCellHornetCarelessLine = "I held him for you. And you struck him down like any other.<br>There was more to this fight than an ending, little ghost."; // 0.9.269: Hornet after a kill she held him for (Claude's draft; the user edits)
+        public string ShellCellHornetSpentLine = "Nothing left to give, at the very end? Careless, little ghost.<br>Keep your strength for the last of it. There was more to this fight than an ending."; // 0.9.279 (user): Hornet after a kill she held him for, when the Knight hadn't the lifeblood for the Plancha (Claude's draft; the user edits)
+        public bool ShellCellBlinkDeath = true;                  // 0.9.280 (user): beaten without Hornet, he's stunned a moment (with the orange burst), then blinks out ("Tele Out")
+        public float ShellCellBlinkDelay = 1f;                   // ... how long he stays stunned before he blinks out
+        public bool ShellCellBossRoar = true;                    // 0.9.279 (user): the Hollow Knight roars as he comes in, as in his own fight
+        public bool ShellCellTempleCrowd = true;                 // 0.9.279 (user): the Colosseum's distant crowd heard outside the Black Egg
+        public float ShellCellTempleCrowdVolume = 1f;            // ... at this share of its own volume
+        public float ShellCellChoirHoldShare = 0.25f;            // 0.9.278 (user): the share of the ducking round the choir done as Hornet holds him ...
+        public float ShellCellChoirHoldFade = 1.2f;              // ... over this many seconds
+        public float ShellCellChoirChargeShare = 0.75f;          // ... and the share done as the Knight charges the Plancha ...
+        public float ShellCellChoirChargeFade = 1.2f;            // ... over this many seconds
+        public float ShellCellChoirCrowd = 0.25f;                // 0.9.273 (user): the crowd's sounds brought down to this share while the choir sings
+        public int ShellCellBurstCount = 3;                      // 0.9.273 (user): the knockout's orange burst: the large infected death this many times round him
+        public float ShellCellBurstScale = 2.5f;                 // ... and its wave (and his own orange burst) this many times bigger
+        public float ShellCellRumbleStop = 0.8f;                 // 0.9.273: the camera's rumble stops this long after the knockout
+        public float ShellCellHornetLeap = 0.45f;                // 0.9.273 (user): Hornet springs off him to the floor in this many seconds...
+        public float ShellCellHornetLeapHeight = 2f;             // ... this high
+        public float ShellCellMusicFade = 0.1f;                  // 0.9.268 (user): the Hollow Knight's music comes in over this many seconds (it faded in late over 1 s + 1 s)
+        public float ShellCellMusicLead = 0.3f;                  // 0.9.268: his music starts this long before he appears
+        public float ElderbugNightmareGrowth = 1.05f;             // 0.9.261 (user): Elderbug's size multiplied by this for each Nightmare (and 0.99 per descent)
+        public bool ShellCellBoss = true;                         // 0.9.263: Shell in a Cell's Hollow Knight (off: the placeholder token lies in the empty arena)
+        public string ShellCellWaves = "Gorgeous Husk@0.7; Cowardly Husk@0.75, Gluttonous Husk@0.25+2"; // 0.9.265: Shell in a Cell's jobbers before the Hollow Knight: waves split by ';', foes by ',', "Name@x(0 left gate..1 right)+delay s"
+        public float ShellCellStuckSeconds = 5f;                  // 0.9.264: the Hollow Knight held this long in one (non-waiting) state is sent back to Idle
+        public string ShellCellHornetLine = "You'd go in like that? Light as a husk.<br>Whatever waits beyond won't stay down for so little. Gather your strength, then return."; // 0.9.266 (was ShellCellHornetWarning, with "Hornet:"): said with the mask but under PlanchaMasks lifeblood, in her voice
+        public string UncontrolledSwapSound = "ui_button_confirm"; // 0.9.249 (user's pick): played as the swap card's buttons land in each other's places
+        public float UncontrolledSwapVolume = 1f;
+        public float PlazaSignGlowAlpha = 0.35f;   // 0.9.250: the plaza sign's glow at its brightest (0: none)
+        public float PlazaSignGlowSize = 1.8f;     // its width, times the sign's larger side
         public float ChallengeBeckonDelay = 0.8f;     // seconds after the gate's sound that the beckon plays (within the look's hold)
         public float CopperSkinColouredPart = 0.1f;   // (0.9.201; was CopperSkinColouredShare) slash effects with more than this share of clearly coloured pixels are a skin's own colours, left untinted
         // Charm pickups shine in their rarity's colour (0.9.198); anything else stays white.
@@ -100,6 +167,10 @@ namespace BorrowedLight
         public float CarapaceRunMax = 0.24f;        // ...at most
         public float CarapaceJumpPerMask = 0.015f;  // jump take-off speed this much lower a mask
         public float CarapaceJumpMax = 0.06f;       // ...at most (kept small: rooms weren't built for a lower jump)
+        public bool CarapaceJumpLowers = false;     // 0.9.247 (user): off, the jump stays full height whatever the load, until room logic accounts for it
+        public float CarapaceHudLeft = 560f;        // the HUD's load line (0.9.247), 1920x1080: left edge, right of the Geo count
+        public float CarapaceHudTop = -188f;        // and its middle (negative: down from the top)
+        public int CarapaceHudFont = 24;
         public float CarapaceStepLouderPerMask = 0.12f; // a second, in-step footstep layer this loud a mask
         public float CarapaceStepLouderMax = 0.6f;
         // Heavy Carapace's broken bench (0.9.135): sitting with this many lifeblood masks or more breaks the bench (a gag only).
@@ -256,6 +327,26 @@ namespace BorrowedLight
         public int ShellGrenadeGlobs = 4;
         public string ShellGrenadeSound = "explosion_4_wet";
         public float ShellGrenadeVolume = 1f;   // the burst's sound, through the game's sound volume (0.9.63)
+
+        /// <summary>
+        /// The Lifeseed Graft (0.9.246): a thrown lifeseed sticks to a foe (within ShellGraftReach),
+        /// feeds for ShellGraftFill seconds (a bite every ShellGraftTick, about ShellGraftFeed nail
+        /// hits in all), swelling to ShellGraftSwell times its size; then it's full for
+        /// ShellGraftWindow seconds, when a nail art pops it and its mask comes back; after that it
+        /// bursts. At most ShellGraftMax out at once. Loose seeds run to the Knight at
+        /// ShellGraftRunSpeed. ShellGraft off: 0.9.245's grenade.
+        /// </summary>
+        public bool ShellGraft = true;
+        public int ShellGraftMax = 3;
+        public float ShellGraftFill = 2.5f;
+        public float ShellGraftWindow = 1.5f;
+        public float ShellGraftTick = 0.5f;
+        public float ShellGraftFeed = 1f;
+        public float ShellGraftSwell = 1.4f;
+        public float ShellGraftReach = 0.45f;
+        public float ShellGraftRunSpeed = 7f;
+        public float ShellGraftPopVolume = 0.7f;
+        public float ShellGraftFullSquirm = 2f;   // a full seed's squirm, times the run clip's own speed (0.9.247)
 
         /// <summary>For finding the lifeblood mask's own breaking effect: logs what appears the first time one breaks.</summary>
         public bool ScoutLifebloodHit = false;
@@ -507,6 +598,90 @@ namespace BorrowedLight
         /// send the Knight back into the room instead. Turn off to teleport freely with DebugMod or Benchwarp.
         /// </summary>
         public bool BlockOffPathTransitions = true;
+
+        // ---- The Shell's pocket bench (0.9.242, Blessings/PocketBench.cs) ----
+
+        /// <summary>For testing: the pocket bench for any blessing, not only the Shell.</summary>
+        public bool TestPocketBench = false;
+
+        // The Pale Plancha (0.9.251): the Shell's finisher. In the air, hold Super Dash + Down to wind up, let go to drop.
+        /// <summary>Dev toggle: the Plancha without the Mask Maker's gift.</summary>
+        public bool TestPlancha = false;
+        public int PlanchaMasks = 6;              // lifeblood masks needed to start
+        public int PlanchaCost = 2;               // spent on the drop, wild first
+        public float PlanchaCooldown = 25f;
+        public float PlanchaChargeTime = 0.8f;    // fallback if Crystal Heart's own can't be read
+        public float PlanchaFallSpeed = 30f;
+        public float PlanchaNailMultiple = 3f;
+        public float PlanchaStunSeconds = 2f;
+        public float PlanchaStunCooldown = 15f;   // no second stun on the same foe within this
+        public float PlanchaBounce = 18f;
+        public float PlanchaSlowSeconds = 0.4f;
+        public float PlanchaSlowScale = 0.25f;
+        public float PlanchaMuffleHz = 900f;
+        public float PlanchaFloorTime = 0.6f;     // lying flat after a miss
+        public float PlanchaRiseSpeed = 1.5f;     // "Prostrate Rise" played this much faster
+        public float PlanchaBellVolume = 1f;
+        public float PlanchaHudTop = -255f;
+        public float PlanchaHudSize = 78f;
+        // 0.9.252 (the user's first Plancha playtest)
+        public float PlanchaIconLeft = 92f;        // the mask's left edge, flush with the HUD's frame (beside Bulwark's icon if it shows)
+        public float PlanchaIconGlow = 0.45f;      // the faint blue light behind the mask (0 for none)
+        public float PlanchaAuraAlpha = 0.6f;      // the light round the Knight once charged (0 for none)
+        public float PlanchaAuraSize = 3.2f;       // its width in units
+        public float PlanchaTipTime = 0.18f;       // the tip onto their front at the drop's start
+        public float PlanchaHop = 6f;              // the little hop up during it
+        public float PlanchaImpactGain = 1.8f;     // the landings' loudness (over 1 is louder than full)
+        public float PlanchaBounceBack = 7f;       // the bounce off a foe: backwards speed
+        public float PlanchaLandShield = 0.5f;     // unhurt this long after landing from the bounce
+        // 0.9.253 (the second Plancha playtest)
+        public float PlanchaFallLoopFps = 12f;     // the falling loop's speed (the clip's own)
+        public bool PlanchaFlipOnLand = true;      // turn round on a miss so the head stays on its side
+        public float PlanchaLandReach = 1.8f;      // a foe within this many Knight-widths of their feet on landing is hit
+        public float PlanchaFlopGrace = 0.3f;      // unhurt this long after a miss's impact
+        // 0.9.254
+        public float PlanchaSpotlightGlow = 0.45f;  // 0.9.273 (user): a brighter pool of light round the Knight in the finisher's dark (0 for none)
+        public string PlanchaDeathSound = "hero_death_v2"; // 0.9.273 (user): the Knight's moment-of-death sound on every landing on a foe, past the slow motion's muffle ("" for none)
+        public float PlanchaDeathVolume = 1f;
+        public float PlanchaSpotlight = 0.88f;     // the spotlight's darkness round the Knight at its fullest (0 for none)
+        public float PlanchaSpotlightExtra = 1f;   // it keeps building this long past the charge while held
+        public float PlanchaTipAngle = 80f;        // the held pose turned head-back by this before the fall clip 
+        public bool KnightClipDump = false;        // dev: draw chosen Knight clips frame by frame to PNGs in the mod's folder, once (was DumpKnightClips, on by default until 0.9.282)
+        public bool VerboseScouting = false;       // dev (0.9.282): the start-up scouting dumps in the log (NPC machines, clip lists, Hornet's scene…)
+        // 0.9.255
+        public bool PlanchaTipClip = true;         // the drop and the bounce use the Vengeful Spirit pickup's fling frames (else the turning copy)
+        public float PlanchaTipFps = 20f;          // their speed
+        public string PlanchaSpotlightSound = "";  // a loaded sound's name to play as the spotlight comes up (none by default)
+        public float PlanchaSpotlightVolume = 0.8f;
+        // 0.9.256
+        public bool PlanchaKnockoutAnyFoe = false; // dev: any foe's last blow from the Plancha is a knockout (else only the loop's guardian)
+        public float PlanchaHoldFps = 12f;
+        // 0.9.257
+        public string PlanchaPose = "Heart Piece"; // the held wind-up pose (the user's pick)
+        public float PlanchaIntroFps = 16f;        // the Heart Piece pose's way in (its frames 0-3) and its burst at the charge (4-5)
+        public int PlanchaBellRings = 7;           // the knockout bell, rung this many times
+        public float PlanchaBellGap = 0.3f;        // seconds between rings
+        // 0.9.258: tuned against a boxing bell recording 
+        public float PlanchaBellTone = 0.62f;      // bell_hit's pitch: its partials land near the boxing bell's (1235, 2260, 3460, 4720 Hz)
+        public float PlanchaBellLowPass = 3500f;   // Hz; softens the bell's bright top (0 for none)
+        // 0.9.259
+        public bool TestMaskMaker = false;         // dev: the Mask Maker waits in every Shell descent, whatever lifeblood is carried
+        /// <summary>The sound as it opens: a loaded AudioClip's name (empty: none). If it isn't found, the log lists the dream and bench sounds loaded.</summary>
+        public string PocketBenchSound = "dream_enter";
+        /// <summary>The window's diameter, in bench widths.</summary>
+        public float PocketCircleScale = 2f;
+        /// <summary>Seconds for each half of the trip's fade (into black and white, then out of them).</summary>
+        public float PocketBenchFade = 0.7f;
+        /// <summary>0.9.243: seconds after arriving before the white circle starts to glide to the new bench (the camera settles).</summary>
+        public float PocketBenchSettle = 0.25f;
+        /// <summary>0.9.243: seconds the white circle takes to glide from the old bench's place to the new one's, still covering.</summary>
+        public float PocketBenchGlide = 0.9f;
+        /// <summary>Seconds sitting before the trip begins; standing up sooner calls it off.</summary>
+        public float PocketBenchSitDelay = 0.6f;
+        /// <summary>Seconds for the window to close behind the Knight once they're back.</summary>
+        public float PocketBenchCloseTime = 0.6f;
+        /// <summary>0.9.245: seconds the Knight sits in the wreck after a bench gives way (Heavy Carapace), before the trip's fade.</summary>
+        public float PocketBenchBrokenBeat = 1f;
     }
 
     /// <summary>Where a loop's lost NPC waits: a main-path room, standing a little inside the door you come in by.</summary>
@@ -531,8 +706,25 @@ namespace BorrowedLight
         /// <summary>This save was started with the Borrowed Light button. The mod acts in no other save.</summary>
         public bool IsBorrowedLight = false;
 
+        /// <summary>The Pale Plancha, given by the Mask Maker (0.9.251).</summary>
+        public bool PlanchaOwned = false;
+        /// <summary>0.9.269: Shell in a Cell won by the Pale Plancha's knockout (for the Pure Vessel ending to come), and how often.</summary>
+        public bool ShellCellKnockout = false;
+        public int ShellCellKnockouts = 0;
+
         /// <summary>True between dropping down the well and arriving back in Dirtmouth.</summary>
         public bool LoopActive = false;
+
+        // The Shell's pocket bench (0.9.242): the descent it was opened in (0: not this descent), its room and
+        // spot, whether the Knight is in Dirtmouth through it (the descent suspended: LoopActive is off),
+        // whether they've come back, and their Geo as they left.
+        public int PocketLoop = 0;
+        public string PocketScene;
+        public float PocketX, PocketY;
+        public bool PocketFacingRight;
+        public bool PocketVisit;
+        public bool PocketReturned;
+        public int PocketGeoOut;
 
         /// <summary>Number of loops finished this run.</summary>
         public int LoopsCompleted = 0;
@@ -742,6 +934,8 @@ namespace BorrowedLight
         public bool MapHintShown;   // 0.9.222: the Quick Map reminder shown, on the first descent with Cornifer's map
         /// <summary>Where Cornifer is met in a descent, by loop (every other descent).</summary>
         public Dictionary<int, RescueSpot> CorniferByLoop = new Dictionary<int, RescueSpot>();
+        /// <summary>Where the Mask Maker waits, by loop (0.9.259; only Shell descents begun with 6 lifeblood, until the Plancha is his gift).</summary>
+        public Dictionary<int, RescueSpot> MaskMakerByLoop = new Dictionary<int, RescueSpot>();
 
         /// <summary>
         /// The next loop, generated early so a letter's news matches it. Used when the loop starts if
