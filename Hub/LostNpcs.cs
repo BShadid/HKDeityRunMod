@@ -121,9 +121,11 @@ namespace BorrowedLight.Hub
         private static void Spawn(RescueSpot spot)
         {
             // 0.9.217: Cornifer stands in a descent the same way (CorniferVisit), with his own talk.
-            bool cornifer = spot.Id == CorniferVisit.Id;
-            Npc n = cornifer ? CorniferVisit.Figure : NpcRoster.Get(spot.Id);
-            GameObject template = cornifer ? CorniferVisit.Template : NpcRoster.LostTemplate(spot.Id) ?? NpcRoster.Template(spot.Id);
+            // 0.9.259: and the Mask Maker (MaskMakerVisit). "cornifer" below means a visitor like them.
+            bool mask = spot.Id == MaskMakerVisit.Id;
+            bool cornifer = spot.Id == CorniferVisit.Id || mask;
+            Npc n = mask ? MaskMakerVisit.Figure : cornifer ? CorniferVisit.Figure : NpcRoster.Get(spot.Id);
+            GameObject template = mask ? MaskMakerVisit.Template : cornifer ? CorniferVisit.Template : NpcRoster.LostTemplate(spot.Id) ?? NpcRoster.Template(spot.Id);
             if (n == null || template == null)
             {
                 BorrowedLightMod.Instance.LogWarn($"No figure to stand {spot.Id} in {spot.Scene}");
@@ -196,7 +198,7 @@ namespace BorrowedLight.Hub
                     // 0.9.218: Cornifer has no rescue to fall back on: any wide enough floor in the room
                     // will do (Waterways_07's doors open over drops, so he was never placed in loop 5).
                     Vector3? anywhere = Platform(-2.8f, 2.8f, new Vector2(d.x, d.y), out string where);
-                    if (anywhere == null) { BorrowedLightMod.Instance.LogWarn($"Cornifer: no floor anywhere in {spot.Scene} for him; he isn't met this descent"); return; }
+                    if (anywhere == null) { BorrowedLightMod.Instance.LogWarn($"{n.Name}: no floor anywhere in {spot.Scene} for him; he isn't met this descent"); return; }
                     at = anywhere;
                     how = where;
                 }
@@ -239,6 +241,7 @@ namespace BorrowedLight.Hub
             FigureBuilder.GroundTo(group, at.Value.y, onlyLift: true);
             GameObject fig = group[0];
 
+            if (mask) { MaskMakerVisit.MakeTalkable(fig, spot); BorrowedLightMod.Instance.Log($"The Mask Maker stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}; {how}"); return; }
             if (cornifer) { CorniferVisit.MakeTalkable(fig, spot); BorrowedLightMod.Instance.Log($"Cornifer stands in {spot.Scene}, {Mathf.Abs(at.Value.x - d.x):0.0} inside {door.name}; {how}"); return; }
             if (!MakeTalkable(fig, spot, group))
             {
@@ -311,6 +314,9 @@ namespace BorrowedLight.Hub
             return l && r;
         }
 
+        /// <summary>Clear height over a floor found elsewhere in the room: the tallest figure (Cornifer, ~3) and some.</summary>
+        private const float PlatformHeadroom = 3.75f;
+
         private static Vector3? Platform(float left, float right, Vector2 near, out string found)
         {
             found = null;
@@ -337,7 +343,9 @@ namespace BorrowedLight.Hub
                     float score = Mathf.Abs(x - near.x) + (dy > 0f ? 2f * dy : -dy);
                     if (score >= bestScore) continue;
                     tried++;
-                    if (!Flat(x + left - Spare, x + right + Spare, y)) continue;
+                    // 0.9.241: room for all of them overhead. 2.5 let Cornifer (about 3 tall) stand in
+                    // the hollow under Crossroads_18's thin ledge, inside the stonework the art draws.
+                    if (!Flat(x + left - Spare, x + right + Spare, y, PlatformHeadroom)) continue;
                     if (Hazard(new Vector2(x, y))) continue;
                     if (!Enclosed(x, y, width)) continue;
                     // 0.9.222: not on the room's roof, out of reach (Cornifer stood in Fungus1_26's top
@@ -351,18 +359,18 @@ namespace BorrowedLight.Hub
             }
             if (best.HasValue)
                 found = $"the floor by the door was too short for all {right - left:0.0} of them; moved to a wider floor at ({best.Value.x:0.0}, {best.Value.y:0.0}), " +
-                    $"{best.Value.x - near.x:+0.0;-0.0} across and {best.Value.y - near.y:+0.0;-0.0} up from where the Knight comes in";
+                    $"{best.Value.x - near.x:+0.0;-0.0} across and {best.Value.y - near.y:+0.0;-0.0} up from where the Knight comes in ({PlatformHeadroom} clear overhead)";
             return best;
         }
 
         /// <summary>Floor at about this height all the way from one x to the other, with room above it.</summary>
-        private static bool Flat(float from, float to, float y)
+        private static bool Flat(float from, float to, float y, float headroom = 2.5f)
         {
             for (float x = from; x <= to + 0.01f; x += 0.25f)
             {
                 float? f = SolidFloor(new Vector2(x, y + 0.6f), 1.2f);
                 if (!f.HasValue || Mathf.Abs(f.Value - y) > 0.3f) return false;
-                if (SolidAlong(new Vector2(x, f.Value + 0.1f), Vector2.up, 2.5f)) return false;
+                if (SolidAlong(new Vector2(x, f.Value + 0.1f), Vector2.up, headroom)) return false;
             }
             return true;
         }

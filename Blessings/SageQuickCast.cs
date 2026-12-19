@@ -102,7 +102,7 @@ namespace BorrowedLight.Blessings
             if (!logged)
             {
                 logged = true;
-                BorrowedLightMod.Instance.Log($"Sage: quick casting: waits {(waits.Count == 0 ? "none" : string.Join(", ", waits))}" +
+                BorrowedLightMod.Instance.Scout($"Sage: quick casting: waits {(waits.Count == 0 ? "none" : string.Join(", ", waits))}" +
                     $"{(shared.Count > 0 ? $"; left alone (shared variables): {string.Join(", ", shared)}" : "")}; " +
                     $"clips {(baseFps.Count == 0 ? "none" : string.Join(", ", baseFps.Select(kv => $"{kv.Key.name} {kv.Value:0.#} fps")))}" +
                     $"{(clips.Count > baseFps.Count ? $" (not on the Knight: {string.Join(", ", clips.Where(n => anim == null || anim.GetClipByName(n) == null))})" : "")}");

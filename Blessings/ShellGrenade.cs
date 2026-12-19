@@ -25,6 +25,10 @@ namespace BorrowedLight.Blessings
     /// the Ancestral Mound's cocoon if it's found there, otherwise copied from the first cocoon the
     /// Knight walks past. Until then, a blue drop stands in. What it's made of is logged the first
     /// time, so the next version can use more of it.
+    ///
+    /// The Lifeseed Graft (0.9.246, ShellGraft): a thrown seed sticks to the first foe it touches,
+    /// feeds, fills, and pops back into a mask if a nail art strikes it while full; see
+    /// <see cref="LifeseedGrenade"/>. At most ShellGraftMax seeds are out at once.
     /// </summary>
     internal sealed class ShellGrenade : MonoBehaviour
     {
@@ -37,6 +41,7 @@ namespace BorrowedLight.Blessings
         private Vector3 seedScale = Vector3.one;   // its own size, back once it's thrown
         private static GameObject template;   // a lifeseed, kept inactive: copied for each grenade
         private static tk2dSpriteAnimationClip squirm;
+        internal static tk2dSpriteAnimationClip Squirm => squirm;
         private static bool scouted;
 
         // ---------------------------------------------------------------- the game's lifeseed
@@ -156,7 +161,7 @@ namespace BorrowedLight.Blessings
             var held = root.GetComponentsInChildren<MonoBehaviour>(true).Where(mb => mb != null && !(mb is PlayMakerFSM))
                 .SelectMany(mb => ObjectsIn(mb, $"{mb.gameObject.name}/{mb.GetType().Name}", 0))
                 .Select(x => $"{x.path}: {x.value.name} ({x.value.GetType().Name})").Distinct();
-            BorrowedLightMod.Instance.Log($"Shell scouting: {what} ({PathOf(root.transform)} in {root.scene.name}):\n    " + string.Join("\n    ", lines) +
+            BorrowedLightMod.Instance.Scout($"Shell scouting: {what} ({PathOf(root.transform)} in {root.scene.name}):\n    " + string.Join("\n    ", lines) +
                 $"\n  its machines' sounds: {string.Join("; ", sounds)}" +
                 $"\n  what its scripts hold:\n    " + string.Join("\n    ", held));
         }
@@ -230,20 +235,21 @@ namespace BorrowedLight.Blessings
         }
 
         /// <summary>Blue liquid flung out from a burst, as a cocoon breaking flings it.</summary>
-        internal static void Splash(Vector3 at)
+        internal static void Splash(Vector3 at, bool small = false)
         {
             GameObject s = Splat();
+            float size = small ? 0.4f : 1f;
             if (s != null)
             {
                 GameObject g = Instantiate(s);
                 g.transform.SetParent(null);
                 g.transform.position = new Vector3(at.x, at.y, at.z - 0.02f);
-                g.transform.localScale = s.transform.localScale * Mathf.Max(0.1f, BorrowedLightMod.GS.ShellGrenadeSplatScale);
+                g.transform.localScale = s.transform.localScale * Mathf.Max(0.1f, BorrowedLightMod.GS.ShellGrenadeSplatScale) * size;
                 g.SetActive(true);
                 Destroy(g, 3f);
             }
-            Fling(spatter, at, BorrowedLightMod.GS.ShellGrenadeSpatter, 8f, 18f);
-            Fling(glob, at, BorrowedLightMod.GS.ShellGrenadeGlobs, 6f, 12f);
+            Fling(spatter, at, small ? Mathf.Min(4, BorrowedLightMod.GS.ShellGrenadeSpatter) : BorrowedLightMod.GS.ShellGrenadeSpatter, small ? 4f : 8f, small ? 9f : 18f);
+            if (!small) Fling(glob, at, BorrowedLightMod.GS.ShellGrenadeGlobs, 6f, 12f);
         }
 
         private static void Fling(GameObject template, Vector3 at, int count, float minSpeed, float maxSpeed)
@@ -312,6 +318,13 @@ namespace BorrowedLight.Blessings
                 if (damage > 0 && instance != null && instance.held != null) instance.Drop("the Knight was hit");
                 return damage;
             };
+            // The graft (0.9.246): a nail art striking a foe pops the full lifeseeds on it.
+            On.HealthManager.Hit += (orig, self, hit) =>
+            {
+                orig(self, hit);
+                if (LifeseedGrenade.All.Count > 0 && LifeseedGrenade.IsNailArt(hit.Source)) LifeseedGrenade.ArtStruck(self, hit.Source);
+            };
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) => LifeseedGrenade.LeaveRoom();
         }
 
         // ---------------------------------------------------------------- pulling, throwing, putting back
@@ -320,6 +333,8 @@ namespace BorrowedLight.Blessings
         {
             HeroController hero = HeroController.instance;
             PlayerData pd = PlayerData.instance;
+            // Leaving the room with seeds out (0.9.246): loose ones come along, the rest are spent.
+            if (hero != null && hero.cState.transitioning && LifeseedGrenade.All.Count > 0) LifeseedGrenade.LeaveRoom();
             if (held != null && (hero == null || !Active || hero.cState.transitioning || hero.cState.dead || pd == null || pd.atBench))
             {
                 PutBack(hero == null || hero.cState.transitioning ? "leaving the room" : "can't hold it now");
@@ -336,6 +351,8 @@ namespace BorrowedLight.Blessings
                 if (press && hero.acceptingInput && !hero.cState.transitioning && !hero.cState.dead)
                 {
                     if (pd.healthBlue <= 0) { BorrowedLightMod.Instance.Log("Shell: no lifeblood mask to pull a lifeseed from"); return; }
+                    if (BorrowedLightMod.GS.ShellGraft && LifeseedGrenade.Out >= Mathf.Max(1, BorrowedLightMod.GS.ShellGraftMax))
+                    { BorrowedLightMod.Instance.Log($"Shell: {LifeseedGrenade.Out} lifeseeds already out; no more until one comes back or bursts"); return; }
                     PullOut(hero);
                 }
                 return;
@@ -377,7 +394,7 @@ namespace BorrowedLight.Blessings
             Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
             float carry = rb != null ? rb.velocity.x * 0.4f : 0f;
             var v = new Vector2(dir * BorrowedLightMod.GS.ShellGrenadeThrowX + carry, BorrowedLightMod.GS.ShellGrenadeThrowY);
-            seed.AddComponent<LifeseedGrenade>().Init(v, hero.gameObject);
+            seed.AddComponent<LifeseedGrenade>().Init(v, hero.gameObject, heldWasWild);
             BorrowedLightMod.Instance.Log($"Shell: lifeseed thrown ({v.x:0.0}, {v.y:0.0})");
         }
 
@@ -386,7 +403,7 @@ namespace BorrowedLight.Blessings
             GameObject seed = held;
             held = null;
             seed.transform.localScale = seedScale;
-            seed.AddComponent<LifeseedGrenade>().Init(new Vector2(0f, 2f), HeroController.instance != null ? HeroController.instance.gameObject : null);
+            seed.AddComponent<LifeseedGrenade>().Init(new Vector2(0f, 2f), HeroController.instance != null ? HeroController.instance.gameObject : null, heldWasWild);
             BorrowedLightMod.Instance.Log($"Shell: the lifeseed dropped ({why}); it goes off where it lands");
         }
 
@@ -440,54 +457,6 @@ namespace BorrowedLight.Blessings
             tex.Apply();
             drop = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f);
             return drop;
-        }
-    }
-
-    /// <summary>A thrown lifeseed: flies, bounces, and bursts when its fuse runs out.</summary>
-    internal sealed class LifeseedGrenade : MonoBehaviour
-    {
-        private Vector2 v;
-        private float t;
-        private GameObject source;
-
-        public void Init(Vector2 velocity, GameObject from)
-        {
-            v = velocity;
-            source = from;
-        }
-
-        private void Update()
-        {
-            float dt = Time.deltaTime;
-            t += dt;
-            if (t >= Mathf.Max(0.1f, BorrowedLightMod.GS.ShellGrenadeFuse))
-            {
-                ShellLifeblood.BurstAt(transform.position, 1, source != null ? source : gameObject,
-                    BorrowedLightMod.GS.ShellGrenadeRadius, BorrowedLightMod.GS.ShellGrenadeNailMultiple, "lifeseed grenade");
-                AudioClip boom = ShellGrenade.BoomSound();
-                // Played flat, through the game's sound volume (0.9.63): PlayClipAtPoint made a 3D sound
-                // at the burst, far from the camera's listener, so it was barely heard.
-                if (boom != null) Sfx.Play(boom, BorrowedLightMod.GS.ShellGrenadeVolume);
-                ShellGrenade.Splash(transform.position);
-                Destroy(gameObject);
-                return;
-            }
-
-            v.y -= BorrowedLightMod.GS.ShellGrenadeGravity * dt;
-            Vector2 p = transform.position;
-            Vector2 step = v * dt;
-            RaycastHit2D hit = step.sqrMagnitude > 0f ? Physics2D.Raycast(p, step.normalized, step.magnitude + 0.25f, 1 << 8) : default;
-            if (hit.collider != null)
-            {
-                // A bounce, losing most of its speed; resting once it's barely moving.
-                p = hit.point + hit.normal * 0.25f;
-                v = Vector2.Reflect(v, hit.normal) * 0.45f;
-                if (Mathf.Abs(hit.normal.y) > 0.5f) v.x *= 0.7f;
-                if (v.sqrMagnitude < 1f) v = Vector2.zero;
-            }
-            else p += step;
-            transform.position = new Vector3(p.x, p.y, transform.position.z);
-            if (Mathf.Abs(v.x) > 0.1f) ShellGrenade.Face(gameObject, v.x);
         }
     }
 }

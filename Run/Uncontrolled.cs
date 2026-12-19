@@ -108,11 +108,13 @@ namespace BorrowedLight.Run
         {
             LocalSettings ls = BorrowedLightMod.LS;
             GameManager gm = GameManager.instance;
-            if (ls == null || !ls.IsBorrowedLight || !ls.LoopActive || gm == null || HeroController.instance == null) return false;
+            // 0.9.242: a pocket bench visit to Dirtmouth keeps the descent's scramble (no swapping back and forth mid-descent).
+            bool visit = Blessings.PocketBench.Visiting || Blessings.PocketBench.Travelling;
+            if (ls == null || !ls.IsBorrowedLight || !(ls.LoopActive || visit) || gm == null || HeroController.instance == null) return false;
             if (!Tithes.IsOn(Tithes.Uncontrolled)) return false;
             if (gm.isPaused) return false;
             string scene = gm.sceneName;
-            if (string.IsNullOrEmpty(scene) || scene == LoopChain.HubScene || scene.StartsWith("Menu_") || scene == "Quit_To_Menu") return false;
+            if (string.IsNullOrEmpty(scene) || (scene == LoopChain.HubScene && !visit) || scene.StartsWith("Menu_") || scene == "Quit_To_Menu") return false;
             if (!gm.IsGameplayScene()) return false;
             return true;
         }
@@ -239,8 +241,8 @@ namespace BorrowedLight.Run
                 LocalSettings ls = BorrowedLightMod.LS;
                 if (gm == null || ls == null) return "back to the menu";
                 if (gm.isPaused) return "paused";
-                if (gm.sceneName == LoopChain.HubScene) return "Dirtmouth";
-                if (!ls.LoopActive) return "the descent is over";
+                if (gm.sceneName == LoopChain.HubScene && !ls.PocketVisit) return "Dirtmouth";
+                if (!ls.LoopActive && !ls.PocketVisit) return "the descent is over";
                 if (!Tithes.IsOn(Tithes.Uncontrolled)) return "the tithe isn't in force";
                 return "not in play";
             }
@@ -281,7 +283,10 @@ namespace BorrowedLight.Run
             }
             Log($"loop {loop}{(trial ? " (trial)" : "")}: {Names[s.A]} and {Names[s.B]} trade buttons{(replay ? " (replayed: the same pair)" : "")}; " +
                 $"the layout is now {Describe(Layout())}");
-            GameManager.instance.StartCoroutine(SwapCard.Play(s, delay, trial, replay));
+            // 0.9.240: the game's big first-visit title shows if the save has never been in the
+            // Crossroads; read the flag now, before the room's title sets it.
+            bool bigTitle = PlayerData.instance != null && !PlayerData.instance.visitedCrossroads;
+            GameManager.instance.StartCoroutine(SwapCard.Play(s, delay, trial, replay, bigTitle));
         }
 
         /// <summary>Two different actions, at random from the run's seed and the loop.</summary>
@@ -371,7 +376,7 @@ namespace BorrowedLight.Run
         private const float Spread = 230f, IconHeight = 84f, IconY = -30f;
         private int a, b;
 
-        public static IEnumerator Play(UncontrolledSwap s, float delay, bool trial, bool replay)
+        public static IEnumerator Play(UncontrolledSwap s, float delay, bool trial, bool replay, bool bigTitle = false)
         {
             if (delay > 0f) yield return new WaitForSeconds(delay);
             yield return new WaitForSeconds(1f);
@@ -383,31 +388,27 @@ namespace BorrowedLight.Run
                 waited += Time.deltaTime;
                 yield return null;
             }
+            float landedAt = Time.time;   // game time: the title's machine waits in game time, so a pause holds both
             yield return new WaitForSeconds(0.4f);
-            // 0.9.235: the game's big first-visit area title ("Descent 1 of 12", the first time a save
-            // enters the Crossroads) starts a moment after the landing and fills the same middle of
-            // the screen: give it time to start, then wait till it's gone.
-            float grace = 0f, cap = 0f;
-            bool sawTitle = false;
-            while (cap < 15f)
+            if (bigTitle)
             {
-                bool title = BigAreaTitleShowing();
-                sawTitle |= title;
-                if (!title && !FinaleCard.Showing && (sawTitle || grace >= 2f)) break;
-                grace += Time.unscaledDeltaTime; cap += Time.unscaledDeltaTime;
-                yield return null;
+                // 0.9.240, timed from the user's video: "Descent 1 of 12" fades in ~2.5 s after the
+                // landing, peaks ~7 s after, and is gone ~9 s after. The card comes 9.5 s after.
+                // (0.9.235's watch on the title's "Large Title Folder" never saw it.)
+                BorrowedLightMod.Instance.Log($"Uncontrolled: the save's first Crossroads visit: the swap card waits {BigTitleWait} s after the landing for the big area title");
+                while (Time.time - landedAt < BigTitleWait) yield return null;
             }
-            if (sawTitle)
-            {
-                BorrowedLightMod.Instance.Log("Uncontrolled: the swap card waited for the big area title");
-                yield return new WaitForSecondsRealtime(0.6f);
-            }
+            float cap = 0f;
+            while ((FinaleCard.Showing || BigAreaTitleShowing()) && cap < 15f) { cap += Time.unscaledDeltaTime; yield return null; }
             // The scramble is live by now (the watcher puts it on as soon as the descent is in play).
             float settle = 0f;
             while (!Uncontrolled.Applied && settle < 3f) { settle += Time.unscaledDeltaTime; yield return null; }
             string subLine = trial ? "Until this descent ends." : replay ? "As before. Dirtmouth is safe." : "Two more each descent. Dirtmouth is safe.";
             Show(s.A, s.B, subLine);
         }
+
+        /// <summary>Seconds from the landing to the swap card when the big area title shows (it's gone by ~9 s).</summary>
+        private const float BigTitleWait = 9.5f;
 
         private static GameObject largeTitle;
 
@@ -468,7 +469,22 @@ namespace BorrowedLight.Run
             Uncontrolled.SetIcon(instance.iconA, Uncontrolled.SkinFor(b, holds), IconHeight);
             Uncontrolled.SetIcon(instance.iconB, Uncontrolled.SkinFor(a, holds), IconHeight);
             instance.shownAt = Time.unscaledTime;
+            instance.clicked = false;
             instance.Place(0f);
+        }
+
+        private bool clicked;
+        private static AudioClip click;
+        private static bool clickLogged;
+
+        private static void Click()
+        {
+            string want = BorrowedLightMod.GS.UncontrolledSwapSound;
+            if (string.IsNullOrEmpty(want)) return;
+            if (click == null || click.name != want)
+                click = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == want);
+            if (!clickLogged) { clickLogged = true; BorrowedLightMod.Instance.Log($"Uncontrolled: the swap's sound {(click != null ? click.name : $"\"{want}\" isn't loaded; none")}"); }
+            if (click != null) Sfx.Play(click, Mathf.Clamp01(BorrowedLightMod.GS.UncontrolledSwapVolume));
         }
 
         /// <summary>The icons' places: t 0 as they were, 1 traded. The first arcs over, the second under.</summary>
@@ -489,7 +505,11 @@ namespace BorrowedLight.Run
             float total = In + Wait + Move + Hold + Out;
             float alpha = t < In ? t / In : t < total - Out ? 1f : 1f - (t - (total - Out)) / Out;
             group.alpha = Mathf.Clamp01(alpha) * (Hud.Playing() ? 1f : 0f);
-            Place(Mathf.Clamp01((t - In - Wait) / Move));
+            float k = Mathf.Clamp01((t - In - Wait) / Move);
+            Place(k);
+            // 0.9.249 (the user's pick): once the buttons have reached each other's places, the swap's
+            // done: ui_button_confirm.
+            if (k >= 1f && !clicked) { clicked = true; Click(); }
         }
     }
 
@@ -520,9 +540,9 @@ namespace BorrowedLight.Run
             GameManager gm = GameManager.instance;
             UIManager ui = UIManager.instance;
             LocalSettings ls = BorrowedLightMod.LS;
-            if (gm == null || ui == null || ls == null || !ls.IsBorrowedLight || !ls.LoopActive) return false;
+            if (gm == null || ui == null || ls == null || !ls.IsBorrowedLight || !(ls.LoopActive || ls.PocketVisit)) return false;
             if (!gm.isPaused || ui.menuState != GlobalEnums.MainMenuState.PAUSE_MENU) return false;
-            if (gm.sceneName == LoopChain.HubScene) return false;
+            if (gm.sceneName == LoopChain.HubScene && !ls.PocketVisit) return false;
             return Tithes.IsOn(Tithes.Uncontrolled);
         }
 
@@ -649,46 +669,84 @@ namespace BorrowedLight.Run
                 r.width / imgRect.width, r.height / imgRect.height);
             if (measured.Count == 0) return Fail($"{positions.name} holds no labels with text");
             var placed = measured.Select(m => (Label: m.Label, At: Norm(m.World))).ToList();
-            float minX = Mathf.Min(0f, placed.Count > 0 ? placed.Min(p => p.At.xMin) : 0f), maxX = Mathf.Max(1f, placed.Count > 0 ? placed.Max(p => p.At.xMax) : 1f);
-            float minY = Mathf.Min(0f, placed.Count > 0 ? placed.Min(p => p.At.yMin) : 0f), maxY = Mathf.Max(1f, placed.Count > 0 ? placed.Max(p => p.At.yMax) : 1f);
-            float aspect = imgRect.width / imgRect.height;   // the image's own shape, in screen units
-            float spanW = (maxX - minX) * aspect, spanH = maxY - minY;   // in image heights
-            float titleRoom = 44f;
-            float unit = Mathf.Min(BoxW / spanW, (BoxH - titleRoom) / spanH);   // pixels per image height
-            float W = unit * aspect, H = unit;
-            Vector2 origin = new Vector2(-minX * W, -minY * H);   // the image's bottom left inside the box
+            // 0.9.238: heights come from the menu (they matched), but not the sideways places: the
+            // unopened menu's layout hasn't centred its picture, so labels measured ~190 px off.
+            // The lines on the game's pictures run out to the picture's edges, so each label sits
+            // at its line's end: left-side ones right-aligned outside the left edge, right-side
+            // ones left-aligned past the right edge.
+            const float Gap = 10f, TitleRoom = 44f;
+            float rectAspect = imgRect.width / imgRect.height;   // the menu picture's box, in screen units
+            float spriteAspect = ci.sprite.rect.height > 0 ? ci.sprite.rect.width / ci.sprite.rect.height : rectAspect;
+            bool keepAspect = menuImage.preserveAspect;
+            float minY = Mathf.Min(0f, placed.Min(p => p.At.yMin)), maxY = Mathf.Max(1f, placed.Max(p => p.At.yMax));
 
-            var ig = new GameObject("Diagram", typeof(RectTransform), typeof(Image));
-            ig.transform.SetParent(pr, false);
-            var irt = ig.GetComponent<RectTransform>();
-            irt.anchorMin = irt.anchorMax = irt.pivot = Vector2.zero;
-            irt.anchoredPosition = origin;
-            irt.sizeDelta = new Vector2(W, H);
-            Image im = ig.GetComponent<Image>();
-            im.sprite = ci.sprite;
-            im.preserveAspect = menuImage.preserveAspect;
-            im.color = new Color(1f, 1f, 1f, 0.9f);
-
-            var lines = new List<string>();
+            // The labels' words first, to know how wide each side's column is.
+            var words = new List<(ControllerButtonLabel Label, Rect At, string Text, bool Moved, bool Left, Text T)>();
             foreach (var (l, at) in placed)
             {
                 string text = Caption(ih, l, holds, out bool moved);
-                Text t = Hud.Label(pr, $"Label {l.name}", Vector2.zero, new Vector2(0.5f, 0.5f),
-                    new Vector2(origin.x + at.center.x * W, origin.y + at.center.y * H), (int)TextSize, LabelText(l).alignment);
-                t.rectTransform.sizeDelta = new Vector2(Mathf.Max(at.width * W, 40f), TextSize * 1.6f);
+                Text t = Hud.Label(pr, $"Label {l.name}", Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, (int)TextSize, TextAnchor.MiddleLeft);
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
                 t.verticalOverflow = VerticalWrapMode.Overflow;
                 if (LabelText(l).font != null) t.font = LabelText(l).font;
                 t.text = text;
                 t.color = moved ? Moved : Still;
-                lines.Add($"{l.name}={text}{(moved ? "*" : "")}");
+                words.Add((l, at, text, moved, at.center.x < 0.5f, t));
+            }
+            float leftCol = words.Where(w => w.Left).Select(w => w.T.preferredWidth).DefaultIfEmpty(0f).Max();
+            float rightCol = words.Where(w => !w.Left).Select(w => w.T.preferredWidth).DefaultIfEmpty(0f).Max();
+
+            // The picture as big as fits between the columns, and under the title.
+            float drawnAspect = keepAspect ? Mathf.Min(rectAspect, spriteAspect) : rectAspect;   // the sprite's own part of the box
+            float availW = BoxW - leftCol - rightCol - 2f * Gap;
+            float H = Mathf.Min((BoxH - TitleRoom) / (maxY - minY), availW / drawnAspect);
+            float drawnW = H * drawnAspect;                // the picture (and its lines) as drawn
+            float drawnH = drawnW / spriteAspect;
+            float spriteLeft = leftCol + Gap;              // the drawn picture's left edge in the panel
+            Vector2 origin = new Vector2(spriteLeft, -minY * H);   // the menu box's bottom left (heights are measured in it)
+            // 0.9.239: a preserveAspect Image draws its sprite against its pivot, not centred (0.9.238
+            // slid the pad left off the screen), so our picture gets a box exactly its own size, placed
+            // where the menu would draw it within its box (by that box's pivot).
+            float boxSlackY = (H - drawnH) * menuImage.rectTransform.pivot.y;
+
+            var ig = new GameObject("Diagram", typeof(RectTransform), typeof(Image));
+            ig.transform.SetParent(pr, false);
+            ig.transform.SetAsFirstSibling();
+            var irt = ig.GetComponent<RectTransform>();
+            irt.anchorMin = irt.anchorMax = irt.pivot = Vector2.zero;
+            irt.anchoredPosition = new Vector2(spriteLeft, origin.y + (keepAspect ? boxSlackY : 0f));
+            irt.sizeDelta = new Vector2(drawnW, keepAspect ? drawnH : H);
+            Image im = ig.GetComponent<Image>();
+            im.sprite = ci.sprite;
+            im.preserveAspect = false;   // the box already has the sprite's shape
+            im.color = new Color(1f, 1f, 1f, 0.9f);
+
+            var lines = new List<string>();
+            foreach (var w in words)
+            {
+                float y = origin.y + w.At.center.y * H;
+                RectTransform rt = w.T.rectTransform;
+                rt.sizeDelta = new Vector2(Mathf.Max(w.T.preferredWidth, 10f), TextSize * 1.6f);
+                if (w.Left)
+                {
+                    rt.pivot = new Vector2(1f, 0.5f);
+                    w.T.alignment = TextAnchor.MiddleRight;
+                    rt.anchoredPosition = new Vector2(spriteLeft - Gap, y);
+                }
+                else
+                {
+                    rt.pivot = new Vector2(0f, 0.5f);
+                    w.T.alignment = TextAnchor.MiddleLeft;
+                    rt.anchoredPosition = new Vector2(spriteLeft + drawnW + Gap, y);
+                }
+                lines.Add($"{w.Label.name}={w.Text}{(w.Moved ? "*" : "")}");
             }
             Title(pr, (maxY - minY) * H + 8f);
             if (!loggedDiagram)
             {
                 loggedDiagram = true;
                 BorrowedLightMod.Instance.Log($"Uncontrolled: the pause diagram: {ci.name} ({type}, sprite \"{ci.sprite.name}\", image {imgRect.width:0.##}x{imgRect.height:0.##}), " +
-                    $"{placed.Count} labels, drawn {W:0}x{H:0}: {string.Join("; ", lines)}");
+                    $"{placed.Count} labels, picture drawn {drawnW:0}x{(keepAspect ? drawnH : H):0} at x {spriteLeft:0} (menu box aspect {rectAspect:0.00}, sprite {spriteAspect:0.00}, keeps aspect {keepAspect}): {string.Join("; ", lines)}");
             }
             return true;
         }
@@ -773,7 +831,12 @@ namespace BorrowedLight.Run
             RectTransform rt = cd.GetComponent<RectTransform>();
             return rt != null ? rt.anchoredPosition.y : 0f;
         }
-        private static Text LabelText(ControllerButtonLabel l) => Field<Text>(l, "buttonText");
+        /// <summary>The label's text box: set in its Awake (GetComponent&lt;Text&gt;), which hasn't run while the menu is unopened (0.9.237).</summary>
+        private static Text LabelText(ControllerButtonLabel l)
+        {
+            Text t = Field<Text>(l, "buttonText");
+            return t != null ? t : l.GetComponent<Text>();
+        }
 
         private static Rect WorldRect(RectTransform rt)
         {

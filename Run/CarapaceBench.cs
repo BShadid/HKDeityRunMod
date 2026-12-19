@@ -29,6 +29,14 @@ namespace BorrowedLight.Run
         private static string brokenIn;        // the room whose bench gave way (whole again when it loads)
         private static CarapaceBench instance;
 
+        /// <summary>0.9.245: the wreck lying in this room, if a bench broke here (the Pocket Bench pictures the Knight in it).</summary>
+        public static GameObject WreckHere { get; private set; }
+
+        private static float breakingUntil = -1f;
+
+        /// <summary>0.9.245: a bench is about to give way (the Pocket Bench's trip waits for it).</summary>
+        public static bool Breaking => Time.time < breakingUntil;
+
         public static void Hook()
         {
             var go = new GameObject("BorrowedLight Carapace Bench");
@@ -39,6 +47,8 @@ namespace BorrowedLight.Run
                 LetGo("left the room");
                 brokenIn = null;
                 brokenBench = null;
+                WreckHere = null;
+                breakingUntil = -1f;
                 held.Clear();
                 wreckFloor = null;
                 if (BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && instance != null) instance.StartCoroutine(Scout(to.name));
@@ -424,6 +434,15 @@ namespace BorrowedLight.Run
 
         private IEnumerator GiveWay(string scene, int masks)
         {
+            // 0.9.245: arriving by the Pocket Bench, the Knight sits down under the trip's cover; the bench
+            // gives way once the screen clears, so it's seen.
+            if (Blessings.PocketBench.Arriving)
+            {
+                while (Blessings.PocketBench.Arriving) yield return null;
+                if (GameManager.instance == null || GameManager.instance.sceneName != scene || PlayerData.instance == null || !PlayerData.instance.atBench) yield break;
+                // 0.9.248: already broken on arrival (the trip set out from a wreck): nothing more.
+                if (brokenIn == scene) yield break;
+            }
             HeroController hero = HeroController.instance;
             if (hero == null) yield break;
             // The bench sat on: the nearest with a bench's machine.
@@ -455,10 +474,41 @@ namespace BorrowedLight.Run
                 yield break;
             }
             brokenIn = scene;
+            breakingUntil = Time.time + BorrowedLightMod.GS.CarapaceBenchDelay + 1f;
             // The Knight settles onto it first.
             yield return new WaitForSeconds(BorrowedLightMod.GS.CarapaceBenchDelay);
             if (GameManager.instance.sceneName != scene || bench == null) yield break;
+            Collapse(bench, hero, scene, masks, false);
+        }
 
+        /// <summary>
+        /// 0.9.248 (the user: the bench should stay broken): a Pocket Bench trip that set out from a
+        /// wreck arrives at a wreck. Called under the trip's cover, with the Knight resting on the
+        /// bench they arrived at: it's broken at once, with no crunch or shake, so the cut-out of the
+        /// Knight in the wreck glides onto a wreck. Returns whether it broke.
+        /// </summary>
+        public static bool BreakOnArrival(string scene)
+        {
+            HeroController hero = HeroController.instance;
+            if (instance == null || hero == null || template == null || GameManager.instance == null || GameManager.instance.sceneName != scene) return false;
+            if (brokenIn == scene) return true;
+            PlayMakerFSM bench = FindObjectsOfType<PlayMakerFSM>()
+                .Where(f => f.FsmName == "Bench Control")
+                .OrderBy(f => Vector2.Distance(f.transform.position, hero.transform.position))
+                .FirstOrDefault();
+            if (bench == null || Vector2.Distance(bench.transform.position, hero.transform.position) > 5f)
+            {
+                BorrowedLightMod.Instance.Log($"Heavy Carapace: arrived from a wreck, but no bench was found in {scene} to break");
+                return false;
+            }
+            brokenIn = scene;
+            instance.Collapse(bench, hero, scene, HeavyCarapace.Masks, true);
+            return true;
+        }
+
+        /// <summary>The bench breaks under the Knight: its pictures swapped for the wreck, and everyone on it down into it.</summary>
+        private void Collapse(PlayMakerFSM bench, HeroController hero, string scene, int masks, bool quiet)
+        {
             Renderer seatPic = Seat(bench);
             Bounds was = seatPic != null ? seatPic.bounds : new Bounds(bench.transform.position, new Vector3(2.9f, 1.4f, 0f));
             List<Renderer> pictures = seatPic != null ? BenchPictures(bench, was).Where(r => r.enabled).ToList() : new List<Renderer>();
@@ -471,14 +521,18 @@ namespace BorrowedLight.Run
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(wreck, UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             wreck.transform.position = new Vector3(was.center.x, floor ?? was.min.y, seatPic != null ? seatPic.transform.position.z : bench.transform.position.z);
             wreck.SetActive(true);
+            WreckHere = wreck;
 
-            // A heavy crunch, and the room shakes.
-            HeroAudioController ac = hero.GetComponent<HeroAudioController>();
-            AudioClip thud = ac != null && ac.hardLanding != null ? ac.hardLanding.clip : null;
-            Sfx.PlayPitched(thud, 1f, 0.6f);
-            Sfx.PlayPitched(thud, 0.8f, 0.45f);
-            try { (typeof(GameCameras).GetField("cameraShakeFSM")?.GetValue(GameCameras.instance) as PlayMakerFSM)?.SendEvent("AverageShake"); }
-            catch (Exception) { }
+            // A heavy crunch, and the room shakes (not when it arrives broken, under the trip's cover).
+            if (!quiet)
+            {
+                HeroAudioController ac = hero.GetComponent<HeroAudioController>();
+                AudioClip thud = ac != null && ac.hardLanding != null ? ac.hardLanding.clip : null;
+                Sfx.PlayPitched(thud, 1f, 0.6f);
+                Sfx.PlayPitched(thud, 0.8f, 0.45f);
+                try { (typeof(GameCameras).GetField("cameraShakeFSM")?.GetValue(GameCameras.instance) as PlayMakerFSM)?.SendEvent("AverageShake"); }
+                catch (Exception) { }
+            }
 
             // Down into the wreck, sitting on the floor: the Knight, and anyone else who was sitting on
             // the bench (0.9.136: Bretta on Dirtmouth's, Quirrel on Queen's Station's), everyone
@@ -512,9 +566,10 @@ namespace BorrowedLight.Run
                 t.position -= new Vector3(0f, drop, 0f);
                 others.Add($"{t.gameObject.name} ({drop:0.00} down{Unbench(t)})");
             }
-            BorrowedLightMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} gave way under {masks} lifeblood masks in {scene} " +
+            BorrowedLightMod.Instance.Log($"Heavy Carapace: {bench.gameObject.name} {(quiet ? "arrived broken (the trip set out from a wreck), with" : "gave way under")} {masks} lifeblood masks in {scene} " +
                 $"(the broken bench from {templateFrom}; {pictures.Count} picture{(pictures.Count == 1 ? "" : "s")} hidden; the Knight {drop:0.00} down" +
                 $"{(others.Count > 0 ? "; with them " + string.Join(", ", others.ToArray()) : "")}; whole again when the room loads)");
+            breakingUntil = -1f;
         }
     }
 }

@@ -38,7 +38,7 @@ namespace BorrowedLight.Hub
                 foreach (Collider2D c in go.GetComponentsInChildren<Collider2D>(true)) Object.Destroy(c);
                 foreach (AudioSource a in go.GetComponentsInChildren<AudioSource>(true)) Object.Destroy(a);
                 machineTemplate = go;
-                BorrowedLightMod.Instance.Log($"Exchange: the machine is {MachineScene}/{MachinePath}\n{NpcRoster.Describe(go)}");
+                BorrowedLightMod.Instance.Scout($"Exchange: the machine is {MachineScene}/{MachinePath}\n{NpcRoster.Describe(go)}");
             }
             else BorrowedLightMod.Instance.LogWarn($"Exchange: no {MachineScene}/{MachinePath}; the machine will be a floating charm");
         }

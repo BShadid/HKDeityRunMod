@@ -85,6 +85,7 @@ namespace BorrowedLight.Challenges
         private static void Redirect(string from, GameManager.SceneLoadInfo info)
         {
             if (LS == null || !LS.IsBorrowedLight || string.IsNullOrEmpty(info.SceneName)) return;
+            if (Blessings.PocketBench.Travelling) return;   // 0.9.242: the pocket bench's trip, whatever room it ends in
 
             if (from == LoopChain.HubScene && !Active)
             {
@@ -109,6 +110,15 @@ namespace BorrowedLight.Challenges
             int here = course.IndexOf(from);
             if (here < 0) return;
             string to = info.SceneName;
+            // 0.9.261: an exit whose own machine sends the Knight to its base-game room (the temple's door).
+            CourseRoom room = course.Rooms[here];
+            if (room.ExitLeadsTo != null && to == room.ExitLeadsTo && here + 1 < course.Rooms.Count)
+            {
+                BorrowedLightMod.Instance.Log($"Challenge: {from}[{room.Exit}] led to {to}; on into {course.Rooms[here + 1].Scene}[{course.Rooms[here + 1].Entry}]");
+                info.SceneName = course.Rooms[here + 1].Scene;
+                info.EntryGateName = course.Rooms[here + 1].Entry;
+                return;
+            }
             if (to == LoopChain.HubScene || course.IndexOf(to) >= 0 || to.StartsWith("Menu_") || to.StartsWith("Quit_")) return;
             BorrowedLightMod.Instance.Log($"Challenge: {from} led to {to}; back into {from}[{course.Rooms[here].Entry}]");
             info.SceneName = from;
@@ -118,7 +128,7 @@ namespace BorrowedLight.Challenges
         /// <summary>Why the course can't be entered now, or null if it can.</summary>
         private static string Refusal(ChallengeCourse c)
         {
-            if (LS.LoopActive) return "The way out of town is quiet. Come back between descents.";
+            if (LS.LoopActive || LS.PocketVisit) return "The way out of town is quiet. Come back between descents.";
             // The abilities are checked even in dev mode (0.8.1 let the left course be entered with
             // one claw half, and its first room needs both): "Give course abilities" or
             // ChallengesIgnoreAbilities skip them on purpose.
@@ -190,6 +200,7 @@ namespace BorrowedLight.Challenges
 
             SafeGround.Reset();
             Wire(c, i);
+            if (c.Id == "ShellInACell") ShellInACell.OnRoomEntered(scene);
             List<SafeSpot> spots = c.Safe.Where(s => s.Scene == scene).ToList();
             safeRoom = spots.Any(s => s.Gate == null);
             safeRadius = spots.Select(s => s.Radius).DefaultIfEmpty(5f).Max();
@@ -212,8 +223,10 @@ namespace BorrowedLight.Challenges
             foreach (TransitionPoint tp in Object.FindObjectsOfType<TransitionPoint>().Where(t => t.gameObject.scene.name == room.Scene))
             {
                 string gate = tp.gameObject.name;
-                if (gate == room.Exit && i + 1 < c.Rooms.Count) Point(tp, c.Rooms[i + 1].Scene, c.Rooms[i + 1].Entry);
-                else if (gate == room.Entry)
+                // 0.9.280 (user: couldn't leave the arena): a tall doorway can be two transition points, the
+                // second named "left1 (1)"; it was sealed (a hazard respawn) though it's the same way out.
+                if (SameGate(gate, room.Exit) && i + 1 < c.Rooms.Count) Point(tp, c.Rooms[i + 1].Scene, c.Rooms[i + 1].Entry);
+                else if (SameGate(gate, room.Entry))
                 {
                     if (i == 0) Point(tp, LoopChain.HubScene, c.TownGate);
                     else Point(tp, c.Rooms[i - 1].Scene, c.Rooms[i - 1].Exit);
@@ -221,6 +234,8 @@ namespace BorrowedLight.Challenges
                 else Rewiring.Seal(room.Scene, tp);
             }
         }
+
+        private static bool SameGate(string gate, string name) => !string.IsNullOrEmpty(name) && (gate == name || gate.StartsWith(name + " ("));
 
         private static void Point(TransitionPoint tp, string scene, string gate)
         {
@@ -304,12 +319,39 @@ namespace BorrowedLight.Challenges
                 ? "The course is run, start to finish.<br>No god watched. That was the point."
                 : $"The course is run, start to finish.<page>{d.Name} is pleased.<br>{favor}." +
                   ((side == "Left" ? d.LeftHow : d.RightHow) is string how ? $"<page>{how}" : "");
-            Talk.Say(text, afterwards: () => GameManager.instance.StartCoroutine(SendHomeSoon(c, 0.2f)));
+            // 0.9.279 (user): from Shell in a Cell the Knight walks out of the arena themselves: its way in now
+            // leads home (the gates are open), rather than being sent there.
+            if (c.WalkOut) Talk.Say(text, afterwards: () => WayOutOpen(c));
+            else Talk.Say(text, afterwards: () => GameManager.instance.StartCoroutine(SendHomeSoon(c, 0.2f)));
+        }
+
+        private static void WayOutOpen(ChallengeCourse c)
+        {
+            CourseRoom last = c.Rooms[c.Rooms.Count - 1];
+            int n = 0;
+            foreach (TransitionPoint tp in Object.FindObjectsOfType<TransitionPoint>().Where(t => t.gameObject.scene.name == last.Scene && SameGate(t.gameObject.name, last.Entry)))
+            {
+                Point(tp, LoopChain.HubScene, c.TownGate);
+                n++;
+            }
+            // Any part of that doorway sealed before is opened again.
+            foreach (GameObject g in Object.FindObjectsOfType<GameObject>().Where(o => o.scene.name == last.Scene && o.name.StartsWith("BorrowedLight Sealed ") && SameGate(o.name.Substring("BorrowedLight Sealed ".Length), last.Entry)).ToList())
+            {
+                Safety.SafeGround.RemoveSealedExit(g.transform.position);
+                Object.Destroy(g);
+                n++;
+            }
+            BorrowedLightMod.Instance.Log($"Challenge: the way out of {last.Scene} ({last.Entry}) leads home now ({n}); walk out when ready");
+            if (n == 0) GameManager.instance.StartCoroutine(SendHomeSoon(c, 0.2f));
         }
 
         private static IEnumerator SendHomeSoon(ChallengeCourse c, float delay)
         {
             yield return new WaitForSeconds(delay);
+            // 0.9.279 (user: the sound stuttered as the screen faded on a death): the arena's music faded out
+            // first, and no more blows while the Knight is carried off.
+            if (c.Id == "ShellInACell") ShellInACell.Leaving();
+            if (HeroController.instance != null) HeroController.instance.cState.invulnerable = true;
             HeroController.instance?.RelinquishControl();
             GameManager.instance.BeginSceneTransition(new GameManager.SceneLoadInfo
             {
@@ -358,7 +400,8 @@ namespace BorrowedLight.Challenges
             }
             LS.Nightmares++;
             End("nightmare");
-            SayWhenSettled(ElderbugKnows(LS.Nightmares));
+            Hub.ElderbugShrink.Refresh();   // 0.9.261: he's 5% bigger for each one
+            GameManager.instance.StartCoroutine(ElderbugSays(ElderbugKnows(LS.Nightmares), LS.Nightmares));
         }
 
         /// <summary>He can't prove anything. He doesn't need to.</summary>
@@ -366,11 +409,38 @@ namespace BorrowedLight.Challenges
         {
             switch (n)
             {
-                case 1: return "Elderbug: Oh. You're back.<br>...Sleep well?";
-                case 2: return "Elderbug: Bad dreams again.<br>They always stop at the worst part, don't they.";
-                case 3: return "Elderbug: I didn't see you come in.<br>I never do.";
-                default: return "Elderbug: ...<br>I'm not angry.";
+                case 1: return "Oh. You're back.<br>...Sleep well?";
+                case 2: return "Bad dreams again.<br>They always stop at the worst part, don't they.";
+                case 3: return "I didn't see you come in.<br>I never do.";
+                default: return "...<br>I'm not angry.";
             }
+        }
+
+        /// <summary>
+        /// 0.9.267 (user): Elderbug says his Nightmare line in his own voice (a clip from his machines, a
+        /// different one each time where he has several), in an NPC's box, with no "Elderbug:" in the text.
+        /// </summary>
+        private static IEnumerator ElderbugSays(string text, int n)
+        {
+            float waited = 0f;
+            yield return new WaitForSeconds(0.8f);
+            HeroController hero = HeroController.instance;
+            while (waited < 8f && (hero == null || hero.cState.transitioning || !hero.CanInput()))
+            {
+                waited += 0.1f;
+                yield return new WaitForSeconds(0.1f);
+                hero = HeroController.instance;
+            }
+            GameObject elder = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects()
+                .SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Where(t => t.name == "Elderbug").Select(t => t.gameObject).FirstOrDefault();
+            List<AudioClip> clips = elder == null ? new List<AudioClip>() : Blessings.ShadeAllyBody.FsmValues(elder).Select(v => v.value).OfType<AudioClip>()
+                .Where(c => c != null).Distinct().ToList();
+            List<AudioClip> voice = clips.Where(c => c.name.ToLower().Contains("elder")).ToList();
+            if (voice.Count == 0) voice = clips;
+            AudioClip clip = voice.Count > 0 ? voice[(Mathf.Max(1, n) - 1) % voice.Count] : null;
+            BorrowedLightMod.Instance.Log($"Challenge: Elderbug's nightmare line {n} {(elder == null ? "(he wasn't found; said without him)" : "")}in his voice {clip?.name ?? "(none found)"}; his clips: {(clips.Count > 0 ? string.Join(", ", clips.Select(c => c.name).ToArray()) : "none")}");
+            Talk.Say(text, ItemChanger.TextType.LeftLore, elder != null ? elder.transform.position : (Vector3?)null);
+            if (clip != null) { yield return new WaitForSeconds(0.3f); Sfx.Play(clip); }
         }
 
         private static void End(string how)

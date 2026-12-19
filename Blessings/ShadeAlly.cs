@@ -413,7 +413,7 @@ namespace BorrowedLight.Blessings
 
             var objects = FsmValues(shade).Where(x => x.value is GameObject || x.value is AudioClip)
                 .Select(x => $"{x.state}: {(x.value as Object).name} ({(x.value is AudioClip ? "sound" : "object")})").Distinct();
-            BorrowedLightMod.Instance.Log("Shade scouting: what its machines use:\n    " + string.Join("\n    ", objects));
+            BorrowedLightMod.Instance.Scout("Shade scouting: what its machines use:\n    " + string.Join("\n    ", objects));
         }
 
         private void FindClips()

@@ -131,7 +131,8 @@ namespace BorrowedLight.Run
             LocalSettings ls = BorrowedLightMod.LS;
             if (ls == null || !ls.IsBorrowedLight) return false;
             if (ls.Tithes != null && ls.Tithes.Contains(id)) return true;
-            return ls.TrialTithe == id && ls.LoopActive && ls.TrialLoop == ls.LoopsCompleted + 1;
+            // 0.9.242: a pocket bench visit to Dirtmouth is still the descent's (Uncontrolled stays in force there).
+            return ls.TrialTithe == id && (ls.LoopActive || ls.PocketVisit) && ls.TrialLoop == ls.LoopsCompleted + 1;
         }
 
         public static void Hook()

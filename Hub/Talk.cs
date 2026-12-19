@@ -77,12 +77,154 @@ namespace BorrowedLight.Hub
                 if (faceTowards.Value.x > hero.transform.position.x) hero.FaceRight(); else hero.FaceLeft();
             }
             BorrowedLightMod.Instance.Log($"Talk: message shown in {scene} after {waited:0.00}s: \"{text.Split('<')[0]}\"");
+            if (layoutLogs < 3) { layoutLogs++; GameManager.instance.StartCoroutine(LogLayout(type)); }
+            if (type == TextType.Lore) GameManager.instance.StartCoroutine(CentreLore());
             DialogueCenter.SendLoreMessage(text, () =>
             {
+                UncentreLore();
                 hero.StartAnimationControl();
                 hero.RegainControl();
                 afterwards?.Invoke();
             }, type);
+        }
+
+        private static int layoutLogs;
+
+        private static TMPro.TextMeshPro centred;
+        private static Vector4 marginWas;
+
+        private static TMPro.TextMeshPro DialogueText() => Resources.FindObjectsOfTypeAll<TMPro.TextMeshPro>()
+            .FirstOrDefault(t => t != null && t.gameObject.activeInHierarchy && t.name == "Text" && t.transform.parent != null && t.transform.parent.name == "DialogueManager");
+
+        /// <summary>
+        /// 0.9.264: a centred (Lore) message's text sat right of the box's middle (the end-of-course box,
+        /// about 95 px at 1080p): the text's area isn't centred under the box, which is centred on the
+        /// screen. The area is narrowed on one side by margin so its middle meets the HUD camera's, for
+        /// this message only; UncentreLore puts the margin back when the box closes.
+        /// </summary>
+        private static int centreSession;
+
+        private static IEnumerator CentreLore()
+        {
+            yield return new WaitForSecondsRealtime(0.05f);
+            TMPro.TextMeshPro tmp = DialogueText();
+            Camera cam = GameCameras.instance != null ? typeof(GameCameras).GetField("hudCamera")?.GetValue(GameCameras.instance) as Camera : null;
+            if (tmp == null || cam == null) { BorrowedLightMod.Instance.Log($"Talk: couldn't centre the box's text ({(tmp == null ? "no text" : "no HUD camera")})"); yield break; }
+            UncentreLore();
+            int session = ++centreSession;
+            yield return CentrePage(tmp, cam);
+            // 0.9.279 (user: the end-of-course box's second page sat too far left): each page is centred on
+            // its own; the first page's margin was kept for the next.
+            int page = tmp.pageToDisplay;
+            while (session == centreSession && tmp != null && tmp.gameObject.activeInHierarchy)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                if (tmp == null || session != centreSession) yield break;
+                if (tmp.pageToDisplay == page) continue;
+                page = tmp.pageToDisplay;
+                if (centred != null) { centred.margin = marginWas; centred = null; }
+                yield return CentrePage(tmp, cam);
+            }
+        }
+
+        private static IEnumerator CentrePage(TMPro.TextMeshPro tmp, Camera cam)
+        {
+            // 0.9.267: measured by the letters themselves. 0.9.264 measured the text's area, which was only
+            // 0.10 off; the letters sat about 1.6 units right of the screen's middle all the same (the
+            // end-of-course box in the 0.9.266 run), and the "fix" moved them further right.
+            // 0.9.268: the box types its text out, so the letters may not be laid out yet: tried for up to 1 s.
+            float? before = GlyphMiddle(tmp);
+            for (int tries = 0; before == null && tries < 20; tries++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                before = GlyphMiddle(tmp);
+            }
+            if (before == null) { BorrowedLightMod.Instance.Log($"Talk: a centred message had no letters to measure ({tmp.textInfo?.characterCount ?? 0} characters, page {tmp.pageToDisplay})"); yield break; }
+            float off = before.Value - cam.transform.position.x;              // world units, right of the screen's middle
+            float scale = Mathf.Abs(tmp.transform.lossyScale.x) > 0.0001f ? Mathf.Abs(tmp.transform.lossyScale.x) : 1f;
+            float local = off / scale;
+            if (Mathf.Abs(local) < 0.05f) yield break;
+            centred = tmp;
+            marginWas = tmp.margin;
+            Vector4 m = marginWas;
+            if (local > 0f) m.z += 2f * local; else m.x += -2f * local;   // narrow the far side: the letters move by `local`
+            tmp.margin = m;
+            float? after = GlyphMiddle(tmp);
+            if (!centreLogged)
+            {
+                centreLogged = true;
+                BorrowedLightMod.Instance.Log($"Talk: a centred message's letters were {off:0.00} units off the screen's middle (camera x {cam.transform.position.x:0.00}); " +
+                    $"margin {marginWas} -> {m}; now {(after != null ? (after.Value - cam.transform.position.x).ToString("0.00") : "?")} off");
+            }
+        }
+
+        /// <summary>The middle, in world x, of the letters on the page shown: each line's left and right edges, averaged.</summary>
+        private static float? GlyphMiddle(TMPro.TextMeshPro tmp)
+        {
+            try
+            {
+                tmp.ForceMeshUpdate();
+                TMPro.TMP_TextInfo info = tmp.textInfo;
+                int page = Mathf.Max(0, tmp.pageToDisplay - 1);
+                var mids = new System.Collections.Generic.List<float>();
+                for (int l = 0; l < info.lineCount; l++)
+                {
+                    TMPro.TMP_LineInfo li = info.lineInfo[l];
+                    float lo = float.MaxValue, hi = float.MinValue;
+                    for (int i = li.firstCharacterIndex; i <= li.lastCharacterIndex && i < info.characterCount; i++)
+                    {
+                        TMPro.TMP_CharacterInfo c = info.characterInfo[i];
+                        // Not isVisible: letters the box hasn't typed out yet read as invisible, though they're laid out.
+                        if (char.IsWhiteSpace(c.character) || c.character == '\u200B' || c.pageNumber != page) continue;
+                        if (c.topRight.x <= c.bottomLeft.x) continue;
+                        lo = Mathf.Min(lo, c.bottomLeft.x);
+                        hi = Mathf.Max(hi, c.topRight.x);
+                    }
+                    if (hi > lo) mids.Add(tmp.transform.TransformPoint(new Vector3((lo + hi) / 2f, 0f, 0f)).x);
+                }
+                return mids.Count > 0 ? mids.Average() : (float?)null;
+            }
+            catch { return null; }
+        }
+
+        private static bool centreLogged;
+
+        private static void UncentreLore()
+        {
+            centreSession++;
+            if (centred != null) centred.margin = marginWas;
+            centred = null;
+        }
+
+        /// <summary>
+        /// 0.9.248: how the dialogue box laid the text out (Quirrel's first line, and Myla's before,
+        /// looked indented): its alignment and margins, the text's first characters, and where each of
+        /// the first lines starts. Logged for the first three messages of a session.
+        /// </summary>
+        private static IEnumerator LogLayout(TextType type)
+        {
+            yield return new WaitForSecondsRealtime(0.8f);
+            TMPro.TextMeshPro tmp = Resources.FindObjectsOfTypeAll<TMPro.TextMeshPro>()
+                .FirstOrDefault(t => t != null && t.gameObject.activeInHierarchy && t.name == "Text" && t.transform.parent != null && t.transform.parent.name == "DialogueManager");
+            if (tmp == null) { BorrowedLightMod.Instance.Log("Talk: the dialogue box's text wasn't found to measure"); yield break; }
+            try
+            {
+                tmp.ForceMeshUpdate();
+                TMPro.TMP_TextInfo info = tmp.textInfo;
+                string raw = tmp.text ?? "";
+                string firsts = string.Join(" ", raw.Take(4).Select(ch => $"U+{(int)ch:X4}").ToArray());
+                var lines = new System.Collections.Generic.List<string>();
+                for (int l = 0; l < Mathf.Min(3, info.lineCount); l++)
+                {
+                    TMPro.TMP_LineInfo li = info.lineInfo[l];
+                    int f = Mathf.Clamp(li.firstVisibleCharacterIndex, 0, info.characterCount - 1);
+                    TMPro.TMP_CharacterInfo c = info.characterInfo[f];
+                    lines.Add($"line {l + 1} starts '{c.character}' at x {c.bottomLeft.x:0.00} (first char index {li.firstCharacterIndex}, first visible {li.firstVisibleCharacterIndex})");
+                }
+                BorrowedLightMod.Instance.Log($"Talk: the dialogue box's layout ({type}): alignment {tmp.alignment}, margin {tmp.margin}, page {tmp.pageToDisplay}, " +
+                    $"text starts {firsts}; " + string.Join("; ", lines.ToArray()));
+            }
+            catch (Exception e) { BorrowedLightMod.Instance.Log($"Talk: couldn't measure the dialogue box: {e.Message}"); }
         }
 
         private static bool AnyHeld()
@@ -186,9 +328,13 @@ namespace BorrowedLight.Hub
         private void Prompt(bool up)
         {
             if (up == raised) return;
+            if (!up && arrowShown != null) { PromptArrow.Hide(ref arrowShown); raised = false; return; }
             if (prompt == null) prompt = GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Prompt");
             // 0.9.229: no Prompt machine (or asked for): the game's floating arrow, over the head.
-            if (Arrow || prompt == null)
+            // 0.9.261: also whenever this watcher raises it by hand (npc_control not answering): lost
+            // Salubra's own Prompt machine was sent up (0.9.226) but never showed, so the arrow, which
+            // is drawn by us and proven on Iselda, takes its place.
+            if (Arrow || prompt == null || ByHand)
             {
                 if (up)
                 {
@@ -197,7 +343,7 @@ namespace BorrowedLight.Hub
                     if (!arrowLogged)
                     {
                         arrowLogged = true;
-                        BorrowedLightMod.Instance.Log($"Talk: {Name}'s Listen arrow {(arrowShown != null ? "raised" : "missing (no prompt prefab)")} ({(prompt == null ? "no Prompt machine" : "in place of its Prompt machine")})");
+                        BorrowedLightMod.Instance.Log($"Talk: {Name}'s Listen arrow {(arrowShown != null ? "raised" : "missing (no prompt prefab)")} ({(prompt == null ? "no Prompt machine" : "in place of its Prompt machine")}; npc_control {(Control == null ? "missing" : Control.ActiveStateName)})");
                     }
                 }
                 else PromptArrow.Hide(ref arrowShown);
@@ -214,6 +360,9 @@ namespace BorrowedLight.Hub
         }
 
         private bool arrowLogged;
+
+        /// <summary>The prompt is only ever raised here when npc_control isn't answering.</summary>
+        private bool ByHand => !ControlAnswering();
 
         private bool ControlAnswering() => Control != null && Control.ActiveStateName != "Idle" && Control.ActiveStateName != "Init";
 

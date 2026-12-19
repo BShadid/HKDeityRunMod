@@ -53,6 +53,62 @@ namespace BorrowedLight
                 loader: () => 0),
 
             new IMenuMod.MenuEntry(
+                name: "Pocket Bench for any blessing",
+                values: new[] { "Off", "On" },
+                description: "Testing (0.9.242): the Shell's pocket bench (Super Dash + Dash, once a descent) whatever the blessing",
+                saver: v => { BorrowedLightMod.GS.TestPocketBench = v == 1; BorrowedLightMod.Instance.Log($"Dev: pocket bench for any blessing {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestPocketBench ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Pale Plancha without the Mask Maker",
+                values: new[] { "Off", "On" },
+                description: "Testing (0.9.251): the Shell's Pale Plancha (in the air, hold Super Dash + Down, let go) before the Mask Maker gives it",
+                saver: v => { BorrowedLightMod.GS.TestPlancha = v == 1; BorrowedLightMod.Instance.Log($"Dev: Pale Plancha without the Mask Maker {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestPlancha ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Verbose scouting log",
+                values: new[] { "Off", "On" },
+                description: "0.9.282: the start-up scouting dumps (machines, clip lists, preloads) in the log; read at the next launch",
+                saver: v => { BorrowedLightMod.GS.VerboseScouting = v == 1; BorrowedLightMod.Instance.Log($"Dev: verbose scouting {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.VerboseScouting ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Draw missing Knight clips",
+                values: new[] { "Off", "On" },
+                description: "Dev: draws chosen Knight clips frame by frame into Mods/BorrowedLight/clips (only those not drawn yet)",
+                saver: v => { BorrowedLightMod.GS.KnightClipDump = v == 1; BorrowedLightMod.Instance.Log($"Dev: Knight clip pictures {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.KnightClipDump ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Plancha: any foe can be knocked out",
+                values: new[] { "Off", "On" },
+                description: "Testing (0.9.256): any foe the Plancha finishes gets the bell and the KNOCKOUT! card, not just the loop's guardian",
+                saver: v => { BorrowedLightMod.GS.PlanchaKnockoutAnyFoe = v == 1; BorrowedLightMod.Instance.Log($"Dev: Plancha knockouts on any foe {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.PlanchaKnockoutAnyFoe ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Mask Maker in every Shell descent",
+                values: new[] { "Off", "On" },
+                description: "Testing (0.9.259): the Mask Maker waits in every Shell descent until he's given the Plancha, whatever lifeblood is carried",
+                saver: v => { BorrowedLightMod.GS.TestMaskMaker = v == 1; BorrowedLightMod.Instance.Log($"Dev: Mask Maker in every Shell descent {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestMaskMaker ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Plancha: held pose",
+                values: Blessings.PalePlancha.HoldPoses,
+                description: "Testing (0.9.256): the pose held while winding up (the cloak moves in all but Crouch)",
+                saver: v => { BorrowedLightMod.GS.PlanchaPose = Blessings.PalePlancha.HoldPoses[v]; BorrowedLightMod.Instance.Log($"Dev: Plancha held pose {Blessings.PalePlancha.HoldPoses[v]}"); },
+                loader: () => System.Math.Max(0, System.Array.IndexOf(Blessings.PalePlancha.HoldPoses, BorrowedLightMod.GS.PlanchaPose))),
+
+            new IMenuMod.MenuEntry(
+                name: "Pocket Bench: use back",
+                values: new[] { "-", "Give it back" },
+                description: "Testing (0.9.242): the pocket bench can open again in this descent",
+                saver: v => { if (v == 1 && BorrowedLightMod.LS != null && !BorrowedLightMod.LS.PocketVisit) { Blessings.PocketBench.DevReset(); BorrowedLightMod.Instance.Log("Dev: the pocket bench can open again this descent"); } },
+                loader: () => 0),
+
+            new IMenuMod.MenuEntry(
                 name: "Force rescue all vendors",
                 values: new[] { "Off", "On" },
                 description: "Testing: everyone who can be lost counts as rescued (vendors, Nailmasters, Bretta); from the next room",

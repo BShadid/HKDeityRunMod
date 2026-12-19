@@ -63,7 +63,7 @@ namespace BorrowedLight.Blessings
                 }
             }
             BorrowedLightMod.Instance.Log($"Womb: hatchlings free of soul ({(changed.Count == 0 ? "nothing found to change" : string.Join("; ", changed))})");
-            BorrowedLightMod.Instance.Log($"Womb: its machine \"{fsm.FsmName}\": {string.Join(" | ", all)}");
+            BorrowedLightMod.Instance.Scout($"Womb: its machine \"{fsm.FsmName}\": {string.Join(" | ", all)}");
         }
 
         private static bool Mentions(FsmInt v) =>

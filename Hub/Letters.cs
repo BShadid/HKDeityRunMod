@@ -95,6 +95,7 @@ namespace BorrowedLight.Hub
             LocalSettings ls = BorrowedLightMod.LS;
             if (scene != IseldaRoom || ls == null || !ls.IsBorrowedLight || ls.LoopActive) return;
             GameManager.instance.StartCoroutine(QuietShop());
+            if (ls.PocketVisit) return;   // 0.9.242: mid-descent (a pocket bench visit), the letters wait for its end
             if (ls.UnreadLetters <= 0 || ls.TranslatedForLoop == ls.LoopsCompleted + 1) return;
             if (ls.LoopsCompleted + 1 > LoopPlans.RunLoops && !Run.Finale.Beaten) return;
             GameManager.instance.StartCoroutine(WaitForIselda());

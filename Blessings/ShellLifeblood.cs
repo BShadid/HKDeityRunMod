@@ -364,7 +364,7 @@ namespace BorrowedLight.Blessings
 
             int struck = 0;
             foreach (HealthManager h in Object.FindObjectsOfType<HealthManager>()
-                .Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy && SceneObjects.IsLive(h.gameObject, scene)))
+                .Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy && SceneObjects.IsLiveFoe(h.gameObject, scene)))
             {
                 Vector2 to = (Vector2)h.transform.position - at;
                 if (to.magnitude > radius) continue;

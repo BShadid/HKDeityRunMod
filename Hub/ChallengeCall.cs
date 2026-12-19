@@ -41,10 +41,10 @@ namespace BorrowedLight.Hub
         {
             LocalSettings ls = BorrowedLightMod.LS;
             var due = new List<ChallengeCourse>();
-            if (ls == null || !ls.IsBorrowedLight || ls.LoopActive) return due;
+            if (ls == null || !ls.IsBorrowedLight || ls.LoopActive || ls.PocketVisit) return due;
             Dictionary<string, int> have;
             try { have = Abilities.Current(); } catch { return due; }
-            foreach (ChallengeCourse c in ChallengeCourses.All)
+            foreach (ChallengeCourse c in ChallengeCourses.Run)   // 0.9.261: this run's pair, not every course
             {
                 if (!Replay && ls.ChallengesCalled.Contains(c.Side)) continue;
                 if (!Replay && ((c.Side == "Left" && ls.LeftFavor) || (c.Side == "Right" && ls.RightFavor))) continue;
@@ -107,14 +107,19 @@ namespace BorrowedLight.Hub
                 float hold = Mathf.Max(0.5f, BorrowedLightMod.GS.ChallengeCallHold);
                 float beckonAt = Mathf.Clamp(BorrowedLightMod.GS.ChallengeBeckonDelay, 0f, hold);
                 yield return new WaitForSeconds(beckonAt);
-                AudioClip beckon = Sound();
+                // 0.9.249: the Shell's hard course beckons with the Colosseum's distant crowd (it'll be
+                // "Shell in a Cell"), faded in and out since it's a loop; every other course with the
+                // Godseeker's call, Hallownest_Call.
+                bool crowd = c.Side == "Right" && Blessings.BlessingRules.Current?.Id == "Shell";
+                AudioClip beckon = crowd ? Named(BorrowedLightMod.GS.ShellHardBeckonSound, Hub.ShellScouts.Crowd) : Sound();
+                float vol = Mathf.Clamp01(BorrowedLightMod.GS.ChallengeCallVolume);
                 if (beckon != null)
                 {
-                    Sfx.Play(beckon, Mathf.Clamp01(BorrowedLightMod.GS.ChallengeCallVolume));
-                    BorrowedLightMod.Instance.Log($"Challenge call: the beckon, {beckon.name}");
+                    if (crowd) Sfx.PlayFaded(beckon, vol, Mathf.Max(1f, BorrowedLightMod.GS.ShellHardBeckonSeconds), 0.6f, 1.6f, Mathf.Max(1f, BorrowedLightMod.GS.ShellHardBeckonGain));
+                    else Sfx.Play(beckon, vol);
+                    BorrowedLightMod.Instance.Log($"Challenge call: the beckon, {beckon.name}{(crowd ? $" (the Shell's hard course: the crowd, {BorrowedLightMod.GS.ShellHardBeckonSeconds:0.0}s at gain {BorrowedLightMod.GS.ShellHardBeckonGain:0.0})" : "")}");
                 }
-                else if (!string.IsNullOrEmpty(BorrowedLightMod.GS.ChallengeCallSound))
-                    BorrowedLightMod.Instance.Log($"Challenge call: no beckon (\"{BorrowedLightMod.GS.ChallengeCallSound}\" not loaded)");
+                else BorrowedLightMod.Instance.Log($"Challenge call: no beckon (\"{(crowd ? BorrowedLightMod.GS.ShellHardBeckonSound : Want())}\" not loaded)");
                 yield return new WaitForSeconds(hold - beckonAt);
                 if (anim != null && look != null && anim.GetClipByName(look + "End") != null)
                 {
@@ -199,12 +204,24 @@ namespace BorrowedLight.Hub
         /// <summary>The beckon after the gate (<see cref="GlobalSettings.ChallengeCallSound"/>), by name, from whatever is loaded.</summary>
         private static AudioClip Sound()
         {
-            string want = BorrowedLightMod.GS.ChallengeCallSound ?? "";
+            string want = Want();
             if (want.Length == 0) return null;
             if (sound != null && soundFor == want) return sound;
             soundFor = want;
-            sound = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == want);
+            sound = Named(want, Hub.ShellScouts.HallownestCall);
             return sound;
+        }
+
+        /// <summary>The beckon's name: ChallengeCallSound if set (the old setting), else ChallengeBeckonSound (0.9.249).</summary>
+        private static string Want() =>
+            !string.IsNullOrEmpty(BorrowedLightMod.GS.ChallengeCallSound) ? BorrowedLightMod.GS.ChallengeCallSound : (BorrowedLightMod.GS.ChallengeBeckonSound ?? "");
+
+        /// <summary>A clip by name: the one loaded with the mod if it's that, else any loaded one.</summary>
+        private static AudioClip Named(string want, AudioClip kept)
+        {
+            if (string.IsNullOrEmpty(want)) return null;
+            if (kept != null && kept.name == want) return kept;
+            return Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == want);
         }
     }
 }

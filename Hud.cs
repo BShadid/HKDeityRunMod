@@ -19,6 +19,15 @@ namespace BorrowedLight
             UnityEngine.SceneManagement.Scene active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             return active.name != scene || go.scene == active;
         }
+
+        /// <summary>
+        /// 0.9.248: a foe in this room, its boss scene included. A guardian's fight is often a scene
+        /// of its own loaded on top of the room (Soul Master in Ruins1_24_boss, False Knight in
+        /// Crossroads_10_boss), so <see cref="IsLive"/> alone missed him: lifeseeds wouldn't graft onto
+        /// Soul Master and bursts didn't reach him.
+        /// </summary>
+        public static bool IsLiveFoe(GameObject go, string scene) =>
+            go != null && (IsLive(go, scene) || (go.scene.isLoaded && go.scene.name.StartsWith(scene + "_boss")));
     }
 
     /// <summary>Shared pieces for the mod's on-screen overlays.</summary>
@@ -174,11 +183,41 @@ namespace BorrowedLight
             return hud == null || hud.enabled;
         }
 
+        private static PlayMakerFSM hudSlide;
+        private static bool hudSlideLogged;
+
+        /// <summary>
+        /// 0.9.248: the game's HUD (masks, soul, Geo) has slid out, as it does for a conversation or
+        /// a lore tablet: our overlays beside it go with it (Heavy Carapace's "-24% speed" stayed on
+        /// top of Quirrel's text box). Read from the HUD canvas's "Slide Out" machine: its "Is HUD Out"
+        /// flag, or its state (Go Out, Go Out Instant, Out).
+        /// </summary>
+        public static bool GameHudOut()
+        {
+            if (hudSlide == null)
+            {
+                if (GameCameras.instance == null) return false;
+                GameObject canvas = typeof(GameCameras).GetField("hudCanvas")?.GetValue(GameCameras.instance) as GameObject;
+                hudSlide = canvas != null ? canvas.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Slide Out") : null;
+                if (!hudSlideLogged)
+                {
+                    hudSlideLogged = true;
+                    BorrowedLightMod.Instance.Log(hudSlide != null ? "HUD: overlays slide out with the game's HUD (its \"Slide Out\" machine)"
+                        : "HUD: the game's HUD has no \"Slide Out\" machine; overlays don't follow it out");
+                }
+                if (hudSlide == null) return false;
+            }
+            HutongGames.PlayMaker.FsmBool flag = hudSlide.FsmVariables.FindFsmBool("Is HUD Out");
+            if (flag != null) return flag.Value;
+            string state = hudSlide.ActiveStateName;
+            return state == "Out" || state == "Go Out" || state == "Go Out Instant";
+        }
+
         public static float Visibility(float current, bool wanted)
         {
             HeroController hero = HeroController.instance;
             bool transitioning = hero != null && hero.cState.transitioning;
-            float target = wanted && Playing() && !transitioning && !Hidden && GameHudShown() ? 1f - ScreenFade() : 0f;
+            float target = wanted && Playing() && !transitioning && !Hidden && GameHudShown() && !GameHudOut() ? 1f - ScreenFade() : 0f;
             // Fading out quickly and in a little slower, like the room itself.
             float speed = Hidden ? 1000f : target < current ? 6f : 3f;
             return Mathf.MoveTowards(current, target, Time.unscaledDeltaTime * speed);

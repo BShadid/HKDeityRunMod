@@ -52,6 +52,12 @@ namespace BorrowedLight.Blessings
 
         public static void Hook()
         {
+            // 0.9.241: HeroController.MaxHealth (which CharmUpdate calls at the bench) sends the
+            // Knight's proxy machine "HeroCtrl-MaxHealth"; its "Healed Max" state broadcasts HERO
+            // HEALED FULL, and every HUD mask plays its refill even though the masks are put back
+            // after: gaps and wrong counts. At a bench that doesn't mend, it isn't called at all.
+            On.HeroController.MaxHealth += (orig, self) => { if (!SkipHeal(self, "MaxHealth")) orig(self); };
+            On.HeroController.MaxHealthKeepBlue += (orig, self) => { if (!SkipHeal(self, "MaxHealthKeepBlue")) orig(self); };
             On.HeroController.CharmUpdate += (orig, self) => Wrapped(() => orig(self));
             On.PlayerData.MaxHealth += (orig, self) => Wrapped(() => orig(self));
             On.PlayerData.UpdateBlueHealth += (orig, self) => Wrapped(() => orig(self));
@@ -86,6 +92,23 @@ namespace BorrowedLight.Blessings
                 if (!int.TryParse(cut < 0 ? rest : rest.Substring(0, cut), out int n) || !IsBound(n)) return orig;
                 return orig + "\n\n<color=#e8c860>Bound until Dirtmouth: it can't be put on or taken off at a bench in a descent.</color>";
             };
+        }
+
+        private static string skipLoggedFor;
+
+        /// <summary>At a bench in a descent with Hesitation (sitting, or about to: the game heals a moment before it marks the Knight sitting).</summary>
+        private static bool SkipHeal(HeroController hero, string what)
+        {
+            PlayerData pd = PlayerData.instance;
+            if (pd == null || hero == null || !NoMendHere()) return false;
+            if (!pd.atBench && !hero.cState.nearBench) return false;
+            string key = $"{BorrowedLightMod.LS.LoopsCompleted}/{GameManager.instance.sceneName}/{what}";
+            if (skipLoggedFor != key)
+            {
+                skipLoggedFor = key;
+                BorrowedLightMod.Instance.Log($"Blade (Hesitation): HeroController.{what} skipped at the bench in {GameManager.instance.sceneName} (no heal, no HUD refill); masks {pd.health}/{pd.CurrentMaxHealth}");
+            }
+            return true;
         }
 
         private static void Wrapped(System.Action orig)

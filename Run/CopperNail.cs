@@ -383,7 +383,7 @@ namespace BorrowedLight.Run
                 if (t.name.Contains("Slash"))
                     slashes.AddRange(t.GetComponentsInChildren<tk2dSprite>(true));
             if (InForce || BorrowedLightMod.GS.DevMode)
-                BorrowedLightMod.Instance.Log("Copper Nail: the slash pictures and their colours: " + (slashes.Count == 0 ? "none found under Attacks" :
+                BorrowedLightMod.Instance.Scout("Copper Nail: the slash pictures and their colours: " + (slashes.Count == 0 ? "none found under Attacks" :
                     string.Join(", ", slashes.Select(s => $"{s.gameObject.name} #{ColorUtility.ToHtmlStringRGBA(s.color)}"))));
         }
     }

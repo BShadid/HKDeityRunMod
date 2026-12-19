@@ -137,7 +137,7 @@ namespace BorrowedLight.Blessings
                     breakClip = BreakClips.FirstOrDefault(clips.Contains);
                     formClip = FormClips.FirstOrDefault(clips.Contains);
                     look.SetActive(true);
-                    BorrowedLightMod.Instance.Log($"Riot shield: made from {prefab.name}/{look.name}; clips: {string.Join(", ", clips)}; idle {idleClip ?? "none"}, strike {strikeClip ?? "none"}, apart {breakClip ?? "none"}, form {formClip ?? "none"}");
+                    BorrowedLightMod.Instance.Scout($"Riot shield: made from {prefab.name}/{look.name}; clips: {string.Join(", ", clips)}; idle {idleClip ?? "none"}, strike {strikeClip ?? "none"}, apart {breakClip ?? "none"}, form {formClip ?? "none"}");
                     LogFrames();
                 }
                 Destroy(copy);
@@ -168,7 +168,7 @@ namespace BorrowedLight.Blessings
             loopSource.volume = BorrowedLightMod.GS.ShellShieldHumVolume;
             BorrowedLightMod.Instance.Log($"Bulwark: hum {(loopClip != null ? loopClip.name : "not found")}, stun sound {(attackClip != null ? attackClip.name : "not found (the Dreamshield's strike sounds stand in)")}");
             string heard = sounds.Count == 0 ? "none" : string.Join("; ", sounds.Select(kv => $"{kv.Key}: {string.Join(", ", kv.Value.Select(c => c.name).Distinct())}"));
-            BorrowedLightMod.Instance.Log($"Riot shield: sounds by state: {heard}; drawn on {(heroRenderer != null ? heroRenderer.sortingLayerName + " " + heroRenderer.sortingOrder : "no Knight renderer")}");
+            BorrowedLightMod.Instance.Scout($"Riot shield: sounds by state: {heard}; drawn on {(heroRenderer != null ? heroRenderer.sortingLayerName + " " + heroRenderer.sortingOrder : "no Knight renderer")}");
             aura = ShieldAura.Make(holder, heroRenderer, sparkles.Select(g => g.GetComponent<ParticleSystemRenderer>()).FirstOrDefault(r => r != null));
             Show(false);
         }
@@ -194,7 +194,7 @@ namespace BorrowedLight.Blessings
                             string n = go.name.ToLower();
                             if (n.Contains("shield") && (n.Contains("orbit") || n.Contains("dream")))
                             {
-                                BorrowedLightMod.Instance.Log($"Riot shield: the Dreamshield is {go.name}, from {fsm.gameObject.name}/{fsm.FsmName} ({state.Name})\n{Hub.NpcRoster.Describe(go)}");
+                                BorrowedLightMod.Instance.Scout($"Riot shield: the Dreamshield is {go.name}, from {fsm.gameObject.name}/{fsm.FsmName} ({state.Name})\n{Hub.NpcRoster.Describe(go)}");
                                 return go;
                             }
                         }
@@ -273,7 +273,7 @@ namespace BorrowedLight.Blessings
                     string n = defs != null && f.spriteId >= 0 && f.spriteId < defs.Length ? defs[f.spriteId].name : "?";
                     return $"{i} {n}";
                 });
-                BorrowedLightMod.Instance.Log($"Riot shield:   {c.name} ({c.fps:0} fps, {c.wrapMode}): {string.Join("; ", names)}");
+                BorrowedLightMod.Instance.Scout($"Riot shield:   {c.name} ({c.fps:0} fps, {c.wrapMode}): {string.Join("; ", names)}");
             }
         }
 
@@ -483,12 +483,13 @@ namespace BorrowedLight.Blessings
             HealthManager src = source.GetComponentInParent<HealthManager>();
             if (src != null) hit.Add(src);
             foreach (HealthManager h in FindObjectsOfType<HealthManager>())
-                if (h != null && !h.isDead && h.gameObject.activeInHierarchy && SceneObjects.IsLive(h.gameObject, scene)
+                if (h != null && !h.isDead && h.gameObject.activeInHierarchy && SceneObjects.IsLiveFoe(h.gameObject, scene)
                     && Vector2.Distance(h.transform.position, front) <= reach)
                     hit.Add(h);
             foreach (HealthManager h in hit)
             {
                 if (h == null || h.isDead) continue;
+                if (Challenges.HollowKnightBoss.IsHeld(h.gameObject)) continue;   // 0.9.269: not out of Hornet's threads
                 float moved = EnemyStun.Apply(h.gameObject, stun, new Vector2(dir, 0f), push);
                 stunned.Add($"{h.name} (pushed {moved:0.0})");
             }

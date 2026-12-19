@@ -18,6 +18,9 @@ namespace BorrowedLight
 {
     public class BorrowedLightMod : Mod, IGlobalSettings<GlobalSettings>, ILocalSettings<LocalSettings>, IMenuMod
     {
+        /// <summary>0.9.282: the long scouting dumps (machines, clips, what a preload holds), only with VerboseScouting on.</summary>
+        public void Scout(string message) { if (GS != null && GS.VerboseScouting) Log(message); }
+
         public static BorrowedLightMod Instance { get; private set; }
 
         public static GlobalSettings GS { get; private set; } = new GlobalSettings();
@@ -59,7 +62,7 @@ namespace BorrowedLight
         }
 
         /// <summary>The rescuable NPCs, loaded from their home rooms so they can stand in Dirtmouth.</summary>
-        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).ToList();
+        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).Concat(Hub.ShellScouts.PreloadNames()).Concat(Challenges.HollowKnightBoss.PreloadNames()).Concat(Challenges.CellJobbers.PreloadNames()).Concat(Challenges.KnockoutPose.PreloadNames()).ToList();
 
         public override void Initialize(Dictionary<string, Dictionary<string, UnityEngine.GameObject>> preloadedObjects)
         {
@@ -86,6 +89,14 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Prompt arrow: couldn't keep the lore tablet: {e.Message}"); }
             try { Hub.ChallengeCall.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Challenge call: couldn't keep the toll gate: {e.Message}"); }
+            try { Challenges.HollowKnightBoss.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Hollow Knight: {e}"); }
+            try { Challenges.CellJobbers.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Jobbers: {e}"); }
+            try { Challenges.KnockoutPose.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Knockout: {e}"); }
+            try { Hub.ShellScouts.Save(preloadedObjects); Modding.ModHooks.HeroUpdateHook += () => { Hub.ShellScouts.LogKnight(HeroController.instance); Hub.ClipDump.Maybe(HeroController.instance); }; }
+            catch (Exception e) { LogError($"Scouts: {e}"); }
             try { CarapaceBench.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Heavy Carapace: couldn't keep the broken bench: {e.Message}"); }
             // Fully qualified: the game has its own global SceneManager class that would win otherwise.
@@ -102,6 +113,19 @@ namespace BorrowedLight
             // Mid-loop, only a bench can be where the Knight wakes (0.9.17): the game sets its own
             // respawn spot after some fights (Soul Master's arena, the Knight lying on the floor).
             ModHooks.BeforeSavegameSaveHook += _ => KeepRespawnOnBench();
+            // 0.9.280 (user): a save made mid-descent shows on the save slot the Geo the Knight will have on
+            // loading it (an unfinished descent is abandoned on load and its Geo taken back), not the Geo
+            // held at the moment of saving. Only the file gets it; the live count is put straight back.
+            ModHooks.BeforeSavegameSaveHook += data =>
+            {
+                geoHeldOver = null;
+                if (LS == null || !LS.IsBorrowedLight || !LS.LoopActive || data?.playerData == null) return;
+                geoHeldOver = data.playerData.geo;
+                int written = System.Math.Max(0, LS.LoopStartGeo);
+                data.playerData.geo = written;
+                PlayerData pd = data.playerData;
+                GameManager.instance.StartCoroutine(GeoBackAfterSave(pd, written));   // the file is written within this frame
+            };
             ModHooks.HeroUpdateHook += KeepRespawnOnBench;
             // 0.9.229: a drop down the well brings the foes back, as resting on a bench does (the game's
             // semi-persistent items), before the first room loads so it comes back full too.
@@ -153,6 +177,7 @@ namespace BorrowedLight
             InventoryNail.Hook();
             SageQuickCast.Hook();
             Hub.ChallengeCall.Hook();
+            Hub.ElderbugShrink.Hook();   // 0.9.241: 1% smaller per descent
             ReturnToEntrance.Hook();
             SafeGround.Hook();
             OffPathGuard.Hook();
@@ -184,6 +209,8 @@ namespace BorrowedLight
             ShellLifeblood.Hook();
             ShellRiotShield.Hook();
             ShellGrenade.Hook();
+            PalePlancha.Hook();
+            PocketBench.Hook();   // 0.9.242: the Shell's bench home, once a descent
             DirtmouthFigures.Hook();
             SlyShop.Hook();
             Market.Hook();
@@ -359,6 +386,8 @@ namespace BorrowedLight
                 checkReloadedLoop = false;
                 // Resting at a bench inside the loop and quitting is fine: you resume there.
                 // Loading anywhere else (usually the Dirtmouth bench) would give hub access mid-loop.
+                // 0.9.242: loaded during a pocket bench visit to Dirtmouth: the descent is taken up again to be abandoned.
+                PocketBench.ResumeForAbandon(LS);
                 if (LS.LoopActive && !LoopChain.IsChainScene(scene)) AbandonLoop(scene);
             }
 
@@ -403,7 +432,7 @@ namespace BorrowedLight
             // 0.9.221: the base game's Cornifer is away on the challenge courses too.
             if (!LS.LoopActive && Challenges.ChallengeRun.Active)
             {
-                try { Hub.CorniferVisit.OnRoomEntered(scene); }
+                try { Hub.CorniferVisit.OnRoomEntered(scene); Hub.MaskMakerVisit.OnRoomEntered(scene); }
                 catch (Exception e) { LogError($"Cornifer: {e}"); }
             }
 
@@ -416,7 +445,7 @@ namespace BorrowedLight
                 catch (Exception e) { LogError($"Secrets: {e}"); }
                 Rewiring.Apply(scene);
                 LostNpcs.OnRoomEntered(scene);
-                try { Hub.CorniferVisit.OnRoomEntered(scene); }
+                try { Hub.CorniferVisit.OnRoomEntered(scene); Hub.MaskMakerVisit.OnRoomEntered(scene); }
                 catch (Exception e) { LogError($"Cornifer: {e}"); }
                 try { RoomFoes.OnRoomEntered(scene); }
                 catch (Exception e) { LogError($"Foes: {e.Message}"); }
@@ -446,6 +475,8 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Nursery: {e.Message}"); }
             try { RoomTweaks.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Room tweaks: {e.Message}"); }
+            try { PocketBench.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Pocket bench: {e}"); }
 
             // Logged after rewiring, so it shows where each exit leads now.
             if (GS.LogTransitions) Rewiring.LogExits(scene);
@@ -493,6 +524,7 @@ namespace BorrowedLight
             LS.LoopActive = true;
             LS.GuardianDefeated = false;
             LS.PaidEnemies.Clear();
+            PocketBench.Clear(LS);
             loopStartTime = UnityEngine.Time.time;
             LS.LoopStartGeo = PlayerData.instance.geo;
             LS.LettersThisLoop.Clear();
@@ -517,13 +549,20 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Couldn't choose who's lost in loop {loop}: {e}"); }
             try { Hub.CorniferVisit.Schedule(loop, layout, LS.RunSeed); }
             catch (Exception e) { LogError($"Couldn't place Cornifer in loop {loop}: {e}"); }
+            try
+            {
+                Hub.MaskMakerVisit.Schedule(loop, layout, LS.RunSeed);
+                LS.Links = layout.AllLinks();   // 0.9.262: with or without the way to his room
+                LoopChain.SetLinks(LS.Links);
+            }
+            catch (Exception e) { LogError($"Couldn't place the Mask Maker in loop {loop}: {e}"); }
             GuardianInfo guardian = GuardianPool.Get(layout.GuardianId);
             Log($"  Guardian: {guardian?.Name ?? layout.GuardianId} in {layout.GuardianScene}, enter {layout.GuardianEntry}, " +
                 (layout.GuardianExit == layout.GuardianEntry ? "leave the way you came once it falls" : $"leave by {layout.GuardianExit}") +
                 $"; reward: {GuardianRewards.RewardName(loop)} and its offer");
             foreach (Branch b in layout.Branches)
             {
-                Log($"  Locked branch from room {b.FromRoom}, cache (mask shard or vessel fragment) at {b.RewardLocation}" +
+                Log($"  {(b.Open ? "Open side branch" : "Locked branch")} from room {b.FromRoom}, cache (mask shard or vessel fragment) at {b.RewardLocation}" +
                     (b.DeadEnd ? " (a dead end)" : " (other exits sealed)") + ":");
                 foreach (ChainLink link in b.Links) Log($"      {link.Exit} -> {link.Entry}");
             }
@@ -617,6 +656,13 @@ namespace BorrowedLight
                     || before.TryGetValue("LEFTDASH", out int ld) && ld > 0;
                 LoopPlan plan = LoopPlans.For(loop, GS.LoopLength, guardian, route, leftWayOpen);
                 plan.AllowDoors = LS.DoorExits;
+                // 0.9.262: a Shell run without the Pale Plancha keeps a way to the Mask Maker's own room
+                // ready off a side branch; it opens only in a descent that qualifies (MaskMakerVisit).
+                if (Blessings.BlessingRules.Current?.Id == "Shell" && !LS.PlanchaOwned)
+                {
+                    plan.HangRoom = Hub.MaskMakerVisit.RoomDoor;
+                    plan.ExcludedScenes.Add(Hub.MaskMakerVisit.Room);
+                }
                 // 0.9.217: Cornifer's map at level 5 or more finds one more secret way in each descent.
                 if (LS.MapTier >= 5) plan.MaxBranches++;   // 0.9.191: doors in the paths, for runs begun with them
                 bool infected = RoomFoes.Infected;
@@ -658,6 +704,11 @@ namespace BorrowedLight
                         plan.RequiredScene = null;
                         plan.RequiredLock = null;
                     }
+                    if (attempt == 18 && !plan.BranchOptional)
+                    {
+                        Log($"Loop {loop}: no seed fitted a side branch; the last tries may go without");
+                        plan.BranchOptional = true;
+                    }
                     var timer = Stopwatch.StartNew();
                     LoopLayout layout = new LoopGenerator(data, plan, before, after, key?.Item,
                         canPlace, seed).Generate();
@@ -668,7 +719,8 @@ namespace BorrowedLight
                         Log($"No loop for seed {seed} ({timer.ElapsedMilliseconds} ms); retrying");
                         continue;
                     }
-                    if (key != null && layout.Branches.Count == 0 && attempt < 9 && plan.RequiredScene == null)
+                    // A locked branch is still preferred over an open one (0.9.261) for a loop with an ability.
+                    if (key != null && !layout.Branches.Any(b => !b.Open) && attempt < 9 && plan.RequiredScene == null)
                     {
                         fallback = fallback ?? layout;
                         continue;
@@ -700,7 +752,7 @@ namespace BorrowedLight
                 }
                 if (fallback != null)
                 {
-                    Log($"Generated loop {loop} with no locked branch");
+                    Log($"Generated loop {loop} with no locked branch{(fallback.Branches.Count > 0 ? " (an open side branch instead)" : "")}");
                     return Dreamed(WithGuardian(fallback, pick, guardian), dream);
                 }
                 LogError($"Couldn't generate loop {loop} in 20 attempts");
@@ -790,6 +842,16 @@ namespace BorrowedLight
         /// A loop is all or nothing: the Geo it gave is taken back, and the next drop down the
         /// well replays the same loop. Same seed, same rooms, so abandoning can't reroll a loop.
         /// </summary>
+        private static int? geoHeldOver;
+
+        private static System.Collections.IEnumerator GeoBackAfterSave(PlayerData pd, int written)
+        {
+            yield return null;
+            if (geoHeldOver == null || pd == null) yield break;
+            pd.geo = geoHeldOver.Value + (pd.geo - written);   // anything picked up meanwhile kept
+            geoHeldOver = null;
+        }
+
         private void AbandonLoop(string loadedIn)
         {
             // Straight from PlayerData: this runs while a save is loading, before the HUD's Geo counter
@@ -810,6 +872,7 @@ namespace BorrowedLight
             Run.RoomTweaks.RespawnGeoRocks();
 
             LS.LoopActive = false;
+            PocketBench.Clear(LS);
             LS.PaidEnemies.Clear();
             LS.Links.Clear();
             LS.AbandonedLayout = LS.Layout;   // 0.9.229: the replay goes the same way, to the same spots
@@ -847,10 +910,17 @@ namespace BorrowedLight
         private void KeepRespawnOnBench()
         {
             if (LS == null || !LS.IsBorrowedLight || !LS.LoopActive) return;
+            if (PocketBench.HoldRespawn) return;   // 0.9.242: the pocket bench's way back is loading
             PlayerData pd = PlayerData.instance;
             if (pd == null || pd.respawnScene == LoopChain.HubScene) return;
             Log($"Respawn: {pd.respawnScene}[{pd.respawnMarkerName}] (type {pd.respawnType}) is in the loop; a reload wakes the Knight on Dirtmouth's bench instead");
             RespawnAtHomeBench();
+        }
+
+        /// <summary>0.9.242: the descent's clock skips this long (a pocket bench visit to Dirtmouth).</summary>
+        internal void ShiftLoopClock(float seconds)
+        {
+            if (loopStartTime.HasValue) loopStartTime += seconds;
         }
 
         private void EndLoop()
@@ -858,6 +928,7 @@ namespace BorrowedLight
             Safety.ControlRestore.CancelDiveOnArrival();   // a dive out of the arena's floor comes along
             bool feeDue = Tithes.IsOn(Tithes.Quota);   // asked while the loop is still on (a trial counts)
             LS.LoopActive = false;
+            PocketBench.Clear(LS);
             LS.LoopsCompleted++;
             LS.LettersThisLoop.Clear();   // a finished loop's letters are kept
             ShellLifeblood.BankOnReturn();   // before anything else can touch the Knight's lifeblood

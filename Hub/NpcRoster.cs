@@ -115,7 +115,7 @@ namespace BorrowedLight.Hub
                     Object.DontDestroyOnLoad(go);
                     go.SetActive(false);
                     lostTemplates[n.Id] = go;
-                    BorrowedLightMod.Instance.Log($"Hub: lost {n.Name} preloaded from {n.LostScene}/{go.name} ({Clips(go)})\n{Describe(go)}");
+                    BorrowedLightMod.Instance.Scout($"Hub: lost {n.Name} preloaded from {n.LostScene}/{go.name} ({Clips(go)})\n{Describe(go)}");
                 }
                 else BorrowedLightMod.Instance.LogWarn($"Hub: no lost figure for {n.Name} in {n.LostScene} (tried {string.Join(", ", LostPathsOf(n))}); visiting {n.LostScene} logs what's there");
             }
@@ -151,7 +151,7 @@ namespace BorrowedLight.Hub
                     }
                     else BorrowedLightMod.Instance.LogWarn($"Hub: no prop {path} for {n.Name} in {n.Scene}");
                 }
-                BorrowedLightMod.Instance.Log($"Hub: {n.Name} preloaded from {n.Scene}/{found.name} ({Clips(found)})\n{Describe(found)}");
+                BorrowedLightMod.Instance.Scout($"Hub: {n.Name} preloaded from {n.Scene}/{found.name} ({Clips(found)})\n{Describe(found)}");
             }
         }
 

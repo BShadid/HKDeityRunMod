@@ -59,7 +59,7 @@ namespace BorrowedLight.Run
 
         /// <summary>The next drop down the well goes to the finale.</summary>
         public static bool Due =>
-            LS != null && LS.IsBorrowedLight && !LS.LoopActive && LS.FinaleOutcome == null && !LS.RunOver
+            LS != null && LS.IsBorrowedLight && !LS.LoopActive && !LS.PocketVisit && LS.FinaleOutcome == null && !LS.RunOver
             && (LS.LoopsCompleted >= BorrowedLightMod.GS.FinaleAfterLoop || BorrowedLightMod.GS.TestFinale);
 
         public static void Hook()
@@ -218,7 +218,7 @@ namespace BorrowedLight.Run
             // A won save loaded again: Dirtmouth, a word that the vessel has fallen, and the well goes on.
             if (Beaten && LS.SummarySeen)
             {
-                if (!welcomedBack && scene == LoopChain.HubScene && !LS.LoopActive)
+                if (!welcomedBack && scene == LoopChain.HubScene && !LS.LoopActive && !LS.PocketVisit)
                 {
                     welcomedBack = true;
                     GameManager.instance.StartCoroutine(WelcomeBack());

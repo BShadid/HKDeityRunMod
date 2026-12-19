@@ -20,7 +20,20 @@ namespace BorrowedLight
             // started with the Borrowed Light button.
             On.UIManager.StartNewGame += OnStartNewGame;
             On.GameManager.ContinueGame += OnContinueGame;
+            // 0.9.281 (user: the start sound played twice on a new game, never on loading a save): the game's
+            // UIManager.StartNewGame plays MenuAudioController.PlayStartGame, then plays it again in its
+            // EnsureSaveSlotSpace callback once the slot is ready, about two seconds later (UIManager.ContinueGame
+            // plays it once). The second within a few seconds is left out.
+            On.MenuAudioController.PlayStartGame += (orig, self) =>
+            {
+                float now = UnityEngine.Time.unscaledTime;
+                if (now - lastStartSound < 6f) { BorrowedLightMod.Instance.Log($"Menu: the start sound's second playing {now - lastStartSound:0.0}s after the first left out"); return; }
+                lastStartSound = now;
+                orig(self);
+            };
         }
+
+        private static float lastStartSound = -100f;
 
         /// <summary>
         /// A Borrowed Light run starts in Dirtmouth, skipping the opening and King's Pass. ItemChanger's start

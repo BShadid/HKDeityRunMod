@@ -15,7 +15,8 @@ namespace BorrowedLight.Run
     /// - **Running** (and air control, which runs off the same speed; Sprintmaster's and Dashmaster's
     ///   speeds too): <see cref="GlobalSettings.CarapaceRunPerMask"/> slower a mask, up to
     ///   <see cref="GlobalSettings.CarapaceRunMax"/>.
-    /// - **Jumping**: the take-off speed, a little (<see cref="GlobalSettings.CarapaceJumpPerMask"/>,
+    /// - **Jumping**: off since 0.9.247 (<see cref="GlobalSettings.CarapaceJumpLowers"/>; the user:
+    ///   keep the jump until room logic allows for the load). On, the take-off speed, a little (<see cref="GlobalSettings.CarapaceJumpPerMask"/>,
     ///   up to <see cref="GlobalSettings.CarapaceJumpMax"/>): kept small, since a loop's rooms
     ///   were never built for a lower jump.
     /// - **Legs** (0.9.133): the Knight's run, walk and sprint animations play slower by the
@@ -58,6 +59,7 @@ namespace BorrowedLight.Run
             var go = new GameObject("BorrowedLight Heavy Carapace");
             DontDestroyOnLoad(go);
             go.AddComponent<HeavyCarapace>();
+            go.AddComponent<CarapaceHud>();
         }
 
         /// <summary>Lifeblood masks weighing on the Knight now (0 with the tithe off).</summary>
@@ -71,7 +73,7 @@ namespace BorrowedLight.Run
         }
 
         public static float RunFactor(int masks) => 1f - Mathf.Min(BorrowedLightMod.GS.CarapaceRunMax, BorrowedLightMod.GS.CarapaceRunPerMask * masks);
-        public static float JumpFactor(int masks) => 1f - Mathf.Min(BorrowedLightMod.GS.CarapaceJumpMax, BorrowedLightMod.GS.CarapaceJumpPerMask * masks);
+        public static float JumpFactor(int masks) => !BorrowedLightMod.GS.CarapaceJumpLowers ? 1f : 1f - Mathf.Min(BorrowedLightMod.GS.CarapaceJumpMax, BorrowedLightMod.GS.CarapaceJumpPerMask * masks);
 
         /// <summary>
         /// The heavy sounds' pitch: exactly the run's own pace, so the footsteps' loop keeps time with
@@ -143,7 +145,7 @@ namespace BorrowedLight.Run
             {
                 foreach (tk2dSpriteAnimationClip c in heroAnim.Library.clips)
                     if (c != null && !string.IsNullOrEmpty(c.name) && IsMoveClip(c.name)) legClips[c] = c.fps;
-                BorrowedLightMod.Instance.Log($"Heavy Carapace: the legs' clips: {string.Join(", ", legClips.Select(kv => $"{kv.Key.name} ({kv.Value:0.#} fps)").ToArray())}");
+                BorrowedLightMod.Instance.Scout($"Heavy Carapace: the legs' clips: {string.Join(", ", legClips.Select(kv => $"{kv.Key.name} ({kv.Value:0.#} fps)").ToArray())}");
             }
             float f = n > 0 ? RunFactor(n) : 1f;
             if (!Mathf.Approximately(f, legFactor))
@@ -216,7 +218,7 @@ namespace BorrowedLight.Run
                     .Where(f => f.FieldType == typeof(AudioClip)).Select(f => $"{f.Name}={(f.GetValue(h) as AudioClip)?.name ?? "none"}").ToArray());
                 string floats = superdash == null ? "no \"Superdash\" machine" :
                     string.Join(", ", superdash.FsmVariables.FloatVariables.Select(v => $"{v.Name}={v.Value:0.##}").ToArray());
-                BorrowedLightMod.Instance.Log($"Heavy Carapace: sounds pitched with the load: {string.Join(", ", heavySources.Select(a => $"{a.gameObject.name} ({a.clip?.name ?? "no clip"})").ToArray())}; " +
+                BorrowedLightMod.Instance.Scout($"Heavy Carapace: sounds pitched with the load: {string.Join(", ", heavySources.Select(a => $"{a.gameObject.name} ({a.clip?.name ?? "no clip"})").ToArray())}; " +
                     $"Monarch Wings' clip field: {wingsField?.Name ?? "not found"}; the Knight's own clips: {clips}");
                 BorrowedLightMod.Instance.Log($"Heavy Carapace: Crystal Heart's machine: {floats}; its speed {(sdSpeed != null && sdSpeedNeg != null ? "found" : "NOT found: it keeps its pace")}");
             }

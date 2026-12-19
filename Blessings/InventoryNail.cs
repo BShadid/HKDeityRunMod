@@ -96,7 +96,7 @@ namespace BorrowedLight.Blessings
             if (!searched)
             {
                 searched = true;
-                BorrowedLightMod.Instance.Log("Inventory nail: candidates " + (candidates.Count == 0 ? "none" :
+                BorrowedLightMod.Instance.Scout("Inventory nail: candidates " + (candidates.Count == 0 ? "none" :
                     string.Join(", ", candidates.Select(t => $"{Path(t, inv)} ({(t.GetComponent<SpriteRenderer>() != null ? "sprite" : "tk2d")} \"{PictureOf(t)}\")"))) +
                     $"; tinting {(chosen != null ? Path(chosen, inv) : "nothing")}");
             }

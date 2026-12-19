@@ -372,12 +372,26 @@ namespace BorrowedLight.Blessings
             private readonly List<PlayMakerFSM> paused = new List<PlayMakerFSM>();
             private readonly List<bool> restart = new List<bool>();
             private readonly List<tk2dSpriteAnimator> anims = new List<tk2dSpriteAnimator>();
+            private readonly List<Behaviour> movers = new List<Behaviour>();
             private Rigidbody2D body;
             private Vector3 at;
+            private Quaternion turn;
             private float gravity;
 
             public static void Hold(HealthManager h, float seconds, SageLightningArts arts)
             {
+                // 0.9.266: Shell in a Cell's Hollow Knight takes his own stun (his Control's global STUN), not
+                // this hold: pausing his machines left him frozen mid-move for the rest of the fight.
+                if (h.GetComponent<Challenges.HollowKnightBoss.Watch>() != null)
+                {
+                    // 0.9.269: held in Hornet's threads, a stun would break her hold: none.
+                    if (Challenges.HollowKnightBoss.IsHeld(h.gameObject)) { BorrowedLightMod.Instance.Log($"Sage: {h.name} is held in Hornet's threads; not stunned"); return; }
+                    PlayMakerFSM ctl = h.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+                    bool can = ctl != null && ctl.FsmGlobalTransitions.Any(t => t.EventName == "STUN");
+                    if (can) ctl.SendEvent("STUN");
+                    BorrowedLightMod.Instance.Log($"Sage: {h.name} takes his own stun ({(can ? $"STUN sent; now {ctl.ActiveStateName}" : "no STUN in his Control; not held")})");
+                    return;
+                }
                 Stunned s = h.GetComponent<Stunned>();
                 if (s != null) { s.until = Mathf.Max(s.until, Time.time + seconds); return; }
                 s = h.gameObject.AddComponent<Stunned>();
@@ -396,10 +410,19 @@ namespace BorrowedLight.Blessings
                 }
                 foreach (tk2dSpriteAnimator a in h.GetComponentsInChildren<tk2dSpriteAnimator>())
                     if (a.Playing) { a.Pause(); s.anims.Add(a); }
+                // 0.9.253: crawlers, climbers and walkers move by their own scripts, not machines: stop those too.
+                // 0.9.254: switching a crawler's own script off left a tiktik that never crawled again (its
+                // movement is started once); it's held by its position every frame instead (LateUpdate).
+                foreach (Behaviour b in h.GetComponentsInChildren<Behaviour>())
+                {
+                    string kind = b != null ? b.GetType().Name : "";
+                    if (kind == "Climber" || kind == "Crawler" || kind == "Walker") s.movers.Add(b);
+                }
+                s.turn = h.transform.rotation;
                 s.body = h.GetComponent<Rigidbody2D>();
                 if (s.body != null) { s.gravity = s.body.gravityScale; s.body.gravityScale = 0f; s.body.velocity = Vector2.zero; }
                 BorrowedLightMod.Instance.Log($"Sage: holding {h.name} {seconds:0.0}s: machines {(s.paused.Count == 0 ? "none" : string.Join(", ", s.paused.Select(f => (f.gameObject == h.gameObject ? "" : f.gameObject.name + "/") + f.FsmName)))}; " +
-                    $"{s.anims.Count} animation(s); body {(s.body != null ? (s.body.isKinematic ? "kinematic" : "dynamic") : "none (held by its position)")}");
+                    $"{s.anims.Count} animation(s); {(s.movers.Count == 0 ? "" : "held by position (" + string.Join(", ", s.movers.Select(m => m.GetType().Name)) + "); ")}body {(s.body != null ? (s.body.isKinematic ? "kinematic" : "dynamic") : "none (held by its position)")}");
             }
 
             /// <summary>Lets go now (called before a held foe dies).</summary>
@@ -415,13 +438,21 @@ namespace BorrowedLight.Blessings
                 else transform.position = at;
             }
 
+            /// <summary>A foe that moves itself by script (a crawler) is put back after it moves, each frame.</summary>
+            private void LateUpdate()
+            {
+                if (movers.Count == 0 || gone) return;
+                transform.position = at;
+                transform.rotation = turn;
+            }
+
             private void Update()
             {
                 if (health == null || health.isDead || Time.time >= until) { LetGo(); Destroy(this); return; }
                 if (Time.time >= nextSpark && arts != null)
                 {
                     nextSpark = Time.time + 0.3f;
-                    arts.Sparks(Centre(gameObject), 0.12f);
+                    arts?.Sparks(Centre(gameObject), 0.12f);
                 }
             }
 

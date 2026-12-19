@@ -335,7 +335,7 @@ namespace BorrowedLight.Blessings
             yield return Hold(scene, 0.5f);
             bool said = false;
             Play("Grimm_talk_03", grimm.transform.position, 0.8f);
-            Hub.Talk.Say(nth == 0 ? "Hush, little ember. Even a flame must eat." : "And you as well? Gluttons, the pair of you.",
+            Hub.Talk.Say(nth == 0 ? "Hush, little ember. Even a flame must eat." : "And you as well? Gluttons, the pair of you.", ItemChanger.TextType.LeftLore,
                 faceTowards: grimm.transform.position, afterwards: () => said = true);
             float w = 0f;
             while (!said && w < 60f && GameManager.instance.sceneName == scene) { w += Time.unscaledDeltaTime; yield return null; }

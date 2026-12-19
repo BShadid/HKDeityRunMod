@@ -85,7 +85,7 @@ namespace BorrowedLight.Blessings
             arts["Cyclone"] = Named("Cyclone Slash");
             arts["Great"] = Named("Great Slash");
             arts["Dash"] = Named("Dash Slash");
-            BorrowedLightMod.Instance.Log("Blade overcharge: the Knight's charge effects: " +
+            BorrowedLightMod.Instance.Scout("Blade overcharge: the Knight's charge effects: " +
                 $"swirl {(chargeFx != null ? chargeFx.name : "missing")}, ring {(chargedFx != null ? chargedFx.name : "missing")}, " +
                 $"flash {(flashFx != null ? flashFx.name : "missing")}; sounds {chargeClip?.name ?? "none"} / {chargedClip?.name ?? "none"}; " +
                 $"arts {string.Join(", ", arts.Select(kv => kv.Key + (kv.Value != null ? "" : " missing")).ToArray())}");

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ItemChanger;
+using ItemChanger.Locations;
 
 namespace BorrowedLight.Challenges
 {
@@ -8,6 +9,9 @@ namespace BorrowedLight.Challenges
     public sealed class CourseRoom
     {
         public string Scene, Entry, Exit;
+        /// <summary>0.9.261: the scene the exit leads to in the base game, when a state machine sends the
+        /// Knight there itself (the Black Egg Temple's door): caught and sent on to the next room.</summary>
+        public string ExitLeadsTo;
     }
 
     /// <summary>
@@ -32,6 +36,12 @@ namespace BorrowedLight.Challenges
         public string NeedsText;       // said when they're missing
         public List<CourseRoom> Rooms = new List<CourseRoom>();
         public string FinishLocation;  // an ItemChanger location in the last room: the token's spot
+        /// <summary>0.9.261: where the token lies when no ItemChanger location is there (a spot of our own,
+        /// named FinishLocation): scene and position. Null FinishScene: FinishLocation is ItemChanger's.</summary>
+        public string FinishScene;
+        public float FinishX, FinishY;
+        public bool WalkOut;           // 0.9.279: cleared, the Knight walks out (the last room's way in leads home)
+        public string Id;              // "Test" or "ShellInACell"
         public List<SafeSpot> Safe = new List<SafeSpot>();
 
         public string TokenName => $"BorrowedLight_Token_{Side}";
@@ -51,7 +61,7 @@ namespace BorrowedLight.Challenges
     {
         private static readonly ChallengeCourse TestLeft = new ChallengeCourse
         {
-            Side = "Left", Name = "the test course (left)", TownGate = "left1", TownLeadsTo = "Tutorial_01",
+            Id = "Test", Side = "Left", Name = "the test course (left)", TownGate = "left1", TownLeadsTo = "Tutorial_01",
             DeathIsReal = false, OncePerLoop = true,
             Needs = new[] { "LEFTCLAW", "RIGHTCLAW" },
             NeedsText = "A sheer climb. You'd need to cling to walls on both sides.",
@@ -66,7 +76,7 @@ namespace BorrowedLight.Challenges
 
         private static readonly ChallengeCourse TestRight = new ChallengeCourse
         {
-            Side = "Right", Name = "the test course (right)", TownGate = "right1", TownLeadsTo = "Mines_10",
+            Id = "Test", Side = "Right", Name = "the test course (right)", TownGate = "right1", TownLeadsTo = "Mines_10",
             DeathIsReal = true, OncePerLoop = false,
             Needs = new[] { "LEFTCLAW", "RIGHTCLAW", "LEFTSUPERDASH", "WINGS" },
             NeedsText = "Too far and too high. You'd need the Mantis Claw, the Crystal Heart and Monarch Wings.",
@@ -79,10 +89,43 @@ namespace BorrowedLight.Challenges
             Safe = new List<SafeSpot> { new SafeSpot { Scene = "Mines_30", Gate = "left1" } },
         };
 
-        /// <summary>The run's course on one side (every deity has the test pair for now).</summary>
-        public static ChallengeCourse For(string side) => side == "Left" ? TestLeft : side == "Right" ? TestRight : null;
+        /// <summary>
+        /// 0.9.261: Shell in a Cell, the Shell's hard course (the first course of a blessing's own). Dirtmouth's
+        /// right exit leads into the Black Egg Temple, whose sealed door stands open for the visit (its own
+        /// machine is driven; no Dreamer flag is set) and leads into the Colosseum's Bronze arena. The
+        /// abilities asked are the same as every blessing's hard course (user). Death is real and there is no
+        /// safe spot: wrestlers don't get to save and quit. The token is a placeholder in the arena for now;
+        /// the fight comes piece by piece (see ShellInACell and the spec doc).
+        /// </summary>
+        private static readonly ChallengeCourse ShellRight = new ChallengeCourse
+        {
+            Id = "ShellInACell", WalkOut = true, Side = "Right", Name = "Shell in a Cell", TownGate = "right1", TownLeadsTo = "Mines_10",
+            DeathIsReal = true, OncePerLoop = false,
+            Needs = TestRight.Needs,
+            NeedsText = TestRight.NeedsText,
+            Rooms = new List<CourseRoom>
+            {
+                new CourseRoom { Scene = ShellInACell.Temple, Entry = "left1", Exit = "door1", ExitLeadsTo = "Room_Final_Boss_Atrium" },
+                new CourseRoom { Scene = ShellInACell.Arena, Entry = "left1" },
+            },
+            FinishLocation = "BorrowedLight_ShellInACell_Token",
+            FinishScene = ShellInACell.Arena, FinishX = ShellInACell.TokenX, FinishY = ShellInACell.TokenY,
+            Safe = new List<SafeSpot>(),
+        };
 
-        public static IEnumerable<ChallengeCourse> All => new[] { TestLeft, TestRight };
+        /// <summary>The run's course on one side: the test pair, but the Shell's own on the right (0.9.261).</summary>
+        public static ChallengeCourse For(string side)
+        {
+            if (side == "Left") return TestLeft;
+            if (side != "Right") return null;
+            return Blessings.BlessingRules.Current?.Id == "Shell" ? ShellRight : TestRight;
+        }
+
+        /// <summary>Every course there is, whoever runs it (token spots, rooms kept out of loops).</summary>
+        public static IEnumerable<ChallengeCourse> All => new[] { TestLeft, TestRight, ShellRight };
+
+        /// <summary>This run's two courses (0.9.261: the right one depends on the blessing).</summary>
+        public static IEnumerable<ChallengeCourse> Run => new[] { For("Left"), For("Right") };
 
         /// <summary>Course rooms belong to the courses: loops never use them.</summary>
         public static IEnumerable<string> Scenes => All.SelectMany(c => c.Rooms.Select(r => r.Scene)).Distinct();
@@ -112,12 +155,14 @@ namespace BorrowedLight.Challenges
         {
             if (ItemChanger.Internal.Ref.Settings.GetPlacements().Any(p => p.Name == c.FinishLocation && p.Items.Any(i => i.name == c.TokenName)))
                 return;
-            AbstractLocation location = Finder.GetLocation(c.FinishLocation);
+            AbstractLocation location = c.FinishScene != null
+                ? new CoordinateLocation { name = c.FinishLocation, sceneName = c.FinishScene, x = c.FinishX, y = c.FinishY, elevation = 0f, flingType = FlingType.DirectDeposit }
+                : Finder.GetLocation(c.FinishLocation);
             if (location == null) { BorrowedLightMod.Instance.LogError($"Challenge: no location {c.FinishLocation} for the {c.Side} token"); return; }
             AbstractPlacement p = location.Wrap();
             p.Add(ChallengeToken.Make(c.Side));
             ItemChangerMod.AddPlacements(new[] { p }, PlacementConflictResolution.Replace);
-            BorrowedLightMod.Instance.Log($"Challenge: the {c.Side} token waits at {c.FinishLocation}");
+            BorrowedLightMod.Instance.Log($"Challenge: the {c.Side} token ({c.Name}) waits at {c.FinishLocation}" + (c.FinishScene != null ? $" ({c.FinishScene} {c.FinishX:0.#}, {c.FinishY:0.#})" : ""));
         }
     }
 }

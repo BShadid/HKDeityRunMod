@@ -326,7 +326,7 @@ namespace BorrowedLight.Blessings
                 baseDefault = (float)chargeDefault.GetValue(hero);
                 baseCharm = (float)chargeCharm.GetValue(hero);
                 baseBegin = chargeBegin != null && chargeBegin.FieldType == typeof(float) ? (float)chargeBegin.GetValue(hero) : -1f;
-                BorrowedLightMod.Instance.Log($"Blade feats: nail art charge {baseDefault:0.00} s, {baseCharm:0.00} s with Nailmaster's Glory" +
+                BorrowedLightMod.Instance.Scout($"Blade feats: nail art charge {baseDefault:0.00} s, {baseCharm:0.00} s with Nailmaster's Glory" +
                     (baseBegin >= 0f ? $"; the charge shows after {baseBegin:0.00} s held" : $"; no NAIL_CHARGE_BEGIN_TIME field (the wait before the charge shows stays); the controller's charge fields: {ChargeFields(hero)}") +
                     (chargeNow == null ? " (no nailChargeTime field: the new time takes hold at the next charm change)" : ""));
             }
