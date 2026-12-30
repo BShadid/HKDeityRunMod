@@ -318,14 +318,30 @@ namespace BorrowedLight.Guardians
         /// the child is stronger early. From 0.9.120 by the run's own record of his fall
         /// (`TroupeMasterBeaten`, Hub.GrimmTent): the game marks him killed as his fight begins.
         /// </summary>
-        internal static int TroupeBonus() => BorrowedLightMod.LS != null && BorrowedLightMod.LS.TroupeMasterBeaten ? 1 : 0;
+        internal static int TroupeBonus() => BorrowedLightMod.LS != null && BorrowedLightMod.LS.TroupeMasterBeaten && !Hub.GrimmTent.AwaitingSnap ? 1 : 0;
 
-        /// <summary>Troupe Master Grimm has just fallen: Grimmchild grows there and then.</summary>
+        /// <summary>Troupe Master Grimm's fall counts now, with no snap to wait for: Grimmchild grows there and then.</summary>
         internal static void TroupeMasterFell()
         {
             if (!ApplyGrimmchild()) return;
             BorrowedLightMod.Instance.Log("Grimmchild grows with Troupe Master Grimm's fall");
             RemakeGrimmchild();
+        }
+
+        /// <summary>
+        /// 0.9.299: he snaps his fingers. The level is the run's from here; the game's own "LEVEL UP 2",
+        /// sent to the Grimmchild by the Knight right after, makes it show. Its Mitosis twin is told too.
+        /// </summary>
+        internal static void TroupeMasterSnapped()
+        {
+            ApplyGrimmchild();
+            BorrowedLightMod.Instance.Log($"Grimmchild grows as Troupe Master Grimm snaps his fingers (level {PlayerData.instance.GetInt(nameof(PlayerData.grimmChildLevel))})");
+            foreach (BorrowedLight.Blessings.BroodMitosis.Twin t in Object.FindObjectsOfType<BorrowedLight.Blessings.BroodMitosis.Twin>())
+            {
+                if (t == null || t.kind == null || !t.kind.Contains("Grimmchild")) continue;
+                PlayMakerFSM f = t.GetComponents<PlayMakerFSM>().FirstOrDefault(m => m.FsmName == "Control");
+                if (f != null && f.enabled) f.SendEvent("LEVEL UP 2");
+            }
         }
 
         /// <summary>

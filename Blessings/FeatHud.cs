@@ -14,8 +14,7 @@ namespace BorrowedLight.Blessings
     /// - **Hesitation** (the Blade's tithe): from 0.9.165 just a red "+33% focus cost" by the soul
     ///   vessel's corner (<see cref="GlobalSettings.HesitationHudLeft"/>, <see cref="GlobalSettings.HesitationHudTop"/>),
     ///   from the first focus, up to +200% (a full vessel); nothing before it.
-    /// Each swells briefly when its number changes. Placed by <see cref="GlobalSettings.FeatHudLeft"/>
-    /// and <see cref="GlobalSettings.FeatHudTop"/> (right of the Blade's nail).
+    /// Each swells briefly when its number changes. Untouched's place is <see cref="GlobalSettings.UntouchedHudBelow"/>.
     /// </summary>
     internal sealed class FeatHud : MonoBehaviour
     {

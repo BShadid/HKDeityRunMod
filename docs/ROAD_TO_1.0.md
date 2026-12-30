@@ -2,9 +2,26 @@
 
 Dec 16, 2026 · @TCM
 
-*Brought in on Dec 17, 2026 (0.9.223) from the Dec 16 doc; brought up to date on Dec 19, 2026 (0.9.282).*
+*Brought up to date on Dec 29, 2026 (0.10.0).*
 
-Borrowed Light is at 0.9.282 with a full run playable end to end and its first real challenge course, the Shell's Shell in a Cell, nearly done; 1.0 needs the other deities' challenge courses, the last guardian, a Director, the Zealot tithes, tithe passes 2 and 3, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
+## Milestones
+
+A milestone is the middle number of its builds: 0.11.0 is the first build of the challenge courses, 0.11.1 the next.
+
+| Version | Milestone |
+| --- | --- |
+| 0.10 | Descent 12's echo guardian, the tithes' weights gone, Shade Stroke, Quickened Mind |
+| 0.11 | The challenge courses |
+| 0.12 | The Zealot tithes and tithe pass 3 |
+| 0.13 | The Excess's redesign and Broodmother's rework |
+| 0.14 | The Director and the economy |
+| 0.15 | The secret endings and Rescue Jinn |
+| 0.16 | The art pass |
+| 1.0.0 | Release |
+
+## Where it stands
+
+Borrowed Light has a full run playable end to end, the Director's first part, and its first real challenge course, the Shell's Shell in a Cell, nearly done; 1.0 needs the other deities' challenge courses, the last guardian, the rest of the Director, the Zealot tithes, tithe passes 2 and 3, two secret endings, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
 
 ## Content to finish
 
@@ -12,38 +29,41 @@ The biggest gap is the challenge courses: the favors are built, but only the She
 
 - [ ] Build the hand-made challenge courses, a medium and a hard one for each deity. Done so far: the Shell's hard course, Shell in a Cell (below); the rest still use the basic test pair
 - [ ] Finish Shell in a Cell (0.9.261–0.9.281: the Black Egg antechamber, the jobbers, the Hollow Knight in the Bronze arena, Hornet's hold, the Pale Plancha knockout, the careless kill, the death without Hornet):
-  - [ ] The poster (`bretta_0004_poster_02`): a big item card after the knockout, then hung in Dirtmouth and in the Market Plaza
+  - [x] The poster (`bretta_0004_poster_02`): a big item card after the knockout, then hung in Dirtmouth and in the Market Plaza (0.9.283; its spots to tune from screenshots)
   - [ ] The real reward, in place of the placeholder token
   - [ ] The Pure Vessel ending that a Plancha finish unlocks (not designed yet)
   - [ ] The long-term jobber list (the test list is a Gorgeous Husk, then a Cowardly and a Gluttonous Husk)
   - [ ] The Mask Maker's real lines (placeholders now)
-- [ ] Build descent 12's echo guardian (it draws from the descent 10–11 pool for now)
+- [ ] Build descent 12's echo guardian (it draws from the descent 10–11 pool for now): the harder dream version of a guardian already beaten this run, as the last one before the Pure Vessel
 - [ ] Finish the Dirtmouth hub (in progress)
 - [ ] Add the Stag ride home
 - [ ] Confirm the wandering folk's rooms are reached by descents and their talk is seen
-- [ ] Finish tithe passes 2 and 3 (pass 2 so far: Uncontrolled, 0.9.233; Waste Not and Hollow remain). Pass 3 decides whether each blessing’s own tithe (such as Heavy Carapace) stays a tithe or moves to the difficulty setting, on its own screen apart from the Tithes menu. It also decides how the number of tithes switched on affects run statistics and rankings
+- [ ] Finish tithe passes 2 and 3 (pass 2 so far: Uncontrolled, 0.9.233; Waste Not and Hollow remain). Pass 3 decides whether each blessing’s own tithe (such as Heavy Carapace) stays a tithe or moves to the difficulty setting, on its own screen apart from the Tithes menu. It also decides how the number of tithes switched on affects run statistics and rankings. The tithes' weights go: nothing depends on them
 - [ ] Weight later descents toward later areas, so Crossroads stops supplying the most rooms
 - [ ] Show the record of past runs in game (it's saved but not shown)
 - [ ] Design and build the “Rescue Jinn” side quest
-- [ ] Design and build how Heavy Carapace's load affects room logic (traversal), now that the jump is kept full (confirmed for 1.0)
+- [x] Decide how Heavy Carapace's load affects room logic (traversal): answered by shedding weight (Focus + Up puts lifeblood back in the Bloodbank, 0.9.285), so the room logic stays as it is
+- [x] The Shell's opening: the Knight hatches from a lifeblood cocoon in the dark (0.9.285)
 - [ ] Rethink Clash Ward (the Blade's Cyclone Slash art)
-- [ ] Settle the Shell's Pocket Bench. Decided: its icon is the game's Witch's Eye sprite (to be found in the game files). Open:
-  - [ ] A perk, or an item to buy
-  - [ ] Its name ("Pocket Bench" is Claude's) and its opening sound (`dream_enter` now)
-  - [ ] Claude's defaults to confirm: Dirtmouth's bench takes the Knight back only after they've stood up once; after the return the bench stays until the room is left; a visit under Hesitation fully heals at Dirtmouth's bench (this matters for Zealot)
+- [ ] Perk reworks: the Sage's Quickened becomes Quickened Mind (casting different spells in a row gives soul back), Broodmother is reworked, and Eviscerate becomes Shade Stroke
+- [x] Devouring Swarm, the Brood's own tithe: its difficulty is settled (0.9.298–0.9.301)
+- [ ] Settle the Shell's Pocket Bench. Decided: its icon is the game's Witch's Eye sprite, and it becomes an item for sale to Shell players from the start of a run. Open:
+  - [ ] Its price, and who sells it
+  - [ ] Its name and its opening sound (`dream_enter` now)
+  - [ ] Defaults to confirm: Dirtmouth's bench takes the Knight back only after they've stood up once; after the return the bench stays until the room is left; a visit under Hesitation fully heals at Dirtmouth's bench (this matters for Zealot)
   - [ ] Its row and icon on the Blessing page (the page shows two innate perks)
-- [ ] Design an alternative ending for the Blade that pays off its hidden rewards: the Passing Cut finisher's Japanese descent report (the "...weeb." stamp) and a fully golden nail from untouched guardians, neither of which has a payoff yet. Open: how
+- [ ] Build the secret endings: the Blade's and the Brood's for 1.0; the others can wait for 1.1 (their designs are kept out of this file, since it's public)
 
-Open question: which of these are 1.0 and which can ship in 1.1? The Rescue Jinn side quest and tithe pass 3 are confirmed for 1.0. I'd also treat the challenge courses and descent 12 as must-haves, since a run feels unfinished without them.
+**What 1.0 must have:** the challenge courses, every difficulty tithe, descent 12's echo guardian, the two secret endings above, the Rescue Jinn side quest and tithe pass 3.
 
 ### Difficulty
 
 Today, generation is pure randomness inside a few fixed rules; 1.0 replaces that with a Director and adds a third difficulty level.
 
 - [ ] **Design the Director:** what it watches (such as health, time per descent and deaths in challenges) and what it may change (such as foes, room choice and rewards), so runs stay challenging but fair
-- [ ] **Build the Director** and replace the pure-random choices it covers
+- [ ] **Build the Director** and replace the pure-random choices it covers. The first part is in 0.9.293 (pace, no room two descents running, one huge room at most, the Brood's lean rooms, benches, shrines on geo rocks, the room log); area weights and the Geo budget remain
 - [ ] **Design the Zealot tithe for each blessing,** the third and hardest difficulty level (the Blade's is set: lifeblood masks can't build up; it keeps Hesitation's benches that don't mend)
-- [ ] **Build the Zealot tithes**, one for each of the five blessings in 1.0, and decide whether Go Alone gets one
+- [ ] **Build the Zealot tithes**, one for each of the five blessings in 1.0. Go Alone gets none: it's meant to be the ultimate challenge as it is
 
 ## Stability
 
@@ -54,7 +74,8 @@ A 1.0 needs one clean run start to finish on each deity, with nothing that soft-
 - [ ] The Sage's tuning (new defaults for `SageArtSoul`, `SageCloakCharges`, `SageCloakSoul` and the rest)
 - [ ] The Lifeseed Graft's numbers (the spec's starting values are in)
 - [ ] Deep Cut's cap (60% now; about 40% suggested) and whether Hesitation deters enough
-- [ ] The Excess's loop rewards, now that charm copies are final (tokens replace Pale Ore on descents 3, 7 and 11)
+- [ ] The Excess's redesign, then its numbers
+- [x] The Shell's nail upgrades cost 50% more, as its card says (0.10.0)
 
 **Untested in play**
 
@@ -106,7 +127,7 @@ The art pass is the final major milestone before the 1.0 release.
 - [x] **Rename** the namespace, assembly and mod name to Borrowed Light (0.9.224; settings, the record of past runs and runs in progress are carried over).
 - [ ] **Declare the four dependencies** (ItemChanger, RandomizerMod, MenuChanger, SFCore) in the mod's listing, so installers fetch them.
 - [ ] **Separate dev settings from player settings.** Dev mode, `UnlockAllDeities`, `FixedSeed`, the test toggles (`TestPlancha`, `TestMaskMaker`, `TestPocketBench`, `PlanchaKnockoutAnyFoe`, `ShellCellSkipWaves`) and the tuning values should be hidden or off by default. Started in 0.9.282: the scouting dumps (`VerboseScouting`) and the Knight clip pictures (`KnightClipDump`) are off by default.
-- [ ] **Move the dev changelog** out of the README into a CHANGELOG, and put the player README in its place.
+- [x] **Move the dev changelog** out of the README into a CHANGELOG, and put the player README in its place (0.9.301).
 - [ ] **Tag 1.0.0 and make a GitHub release** with the built zip.
 - [ ] **Submit to the mod installers' list** (the community ModLinks list that Scarab and Lumafly read), with the release link, its SHA-256 and the dependencies.
 - [ ] **Announce it** on the Hollow Knight modding Discord once the listing is live.
@@ -115,7 +136,7 @@ Open question: check the current ModLinks submission rules before step 7, since 
 
 ## Docs, wiki and after 1.0
 
-- [ ] Ship the player README with 1.0
+- [x] The player README is the repo's front page (0.9.301)
 - [ ] Start the wiki once the roadmap is set, with a page per deity, guardian, tithe and Dirtmouth folk
 
 **After 1.0:** The Many in 1.1, reworked so its character stands apart from the Excess; further tithe passes, more guardians for the later tiers, and anything above you decide can wait for 1.1.

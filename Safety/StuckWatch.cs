@@ -78,7 +78,7 @@ namespace BorrowedLight.Safety
                 || (PlayerData.instance != null && PlayerData.instance.atBench)
                 || Run.LoopReportScreen.Showing || Run.FinaleCard.Showing
                 || Hub.CorniferMap.InHand || Hub.ExchangeMenu.IsOpen || ShopOpen()
-                || Popups.PostLoop || Popups.Teaching || Blessings.BlessingPane.PageShowing || Talking();
+                || Popups.PostLoop || Popups.Teaching || Blessings.BlessingPane.PageShowing || Blessings.PocketBench.Busy || Blessings.PalePlancha.Busy || Talking();
             if (free || excused) { Reset(); return; }
 
             held += step;

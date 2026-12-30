@@ -519,12 +519,6 @@ namespace BorrowedLight.Blessings
             catch (Exception) { }
         }
 
-        private static Vector3 Centre(GameObject go)
-        {
-            Collider2D col = go.GetComponent<Collider2D>();
-            return col != null ? col.bounds.center : go.transform.position;
-        }
-
         private static string Clean(string name)
         {
             int i = name.IndexOf(" (");

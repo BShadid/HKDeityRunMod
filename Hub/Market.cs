@@ -1,6 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using HutongGames.PlayMaker;
+using ItemChanger.Extensions;
+using ItemChanger.FsmStateActions;
 using UnityEngine;
 
 namespace BorrowedLight.Hub
@@ -88,8 +91,10 @@ namespace BorrowedLight.Hub
             Modding.ModHooks.GetPlayerBoolHook += (name, orig) =>
             {
                 if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return orig;
-                return name == nameof(PlayerData.jijiDoorUnlocked) || name == nameof(PlayerData.bathHouseOpened)
-                    || name == nameof(PlayerData.city2_sewerDoor) ? true : orig;
+                // 0.9.289 (user): Jiji's door stays locked (the game's own locked door) until the first descent is done.
+                if (name == nameof(PlayerData.jijiDoorUnlocked))
+                    return !BorrowedLightMod.GS.PlazaAfterFirstDescent || BorrowedLightMod.LS.LoopsCompleted >= 1;
+                return name == nameof(PlayerData.bathHouseOpened) || name == nameof(PlayerData.city2_sewerDoor) ? true : orig;
             };
 
             // Some doors don't go where their TransitionPoint says. In Steel Soul, Jinn lives in
@@ -174,6 +179,28 @@ namespace BorrowedLight.Hub
             info.EntryGateName = gate;
         }
 
+        /// <summary>
+        /// 0.9.298 (user): while Jiji's door is locked (before the first descent is done) it offers nothing: no "Inspect"
+        /// arrow. Its talk machine ("npc_control" on "Jiji Door") has an off state of its own; the room starts afresh when the Knight comes home.
+        /// </summary>
+        private static IEnumerator QuietLockedDoor()
+        {
+            for (float t = 0f; t < 6f; t += 0.5f)
+            {
+                yield return new WaitForSeconds(0.5f);
+                if (GameManager.instance.sceneName != LoopChain.HubScene) yield break;
+                PlayMakerFSM talk = Object.FindObjectsOfType<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "npc_control" && f.gameObject.name == "Jiji Door");
+                if (talk == null) continue;
+                if (talk.ActiveStateName == "Off")
+                {
+                    BorrowedLightMod.Instance.Log("Market: Jiji's locked door offers no prompt until the plaza opens");
+                    yield break;
+                }
+                talk.SendEvent("NPC CONTROL OFF");
+            }
+            BorrowedLightMod.Instance.LogWarn("Market: couldn't quiet Jiji's locked door");
+        }
+
         /// <summary>Every room change between loops: points the market's doors where they go.</summary>
         public static void OnRoomEntered(string scene)
         {
@@ -184,6 +211,7 @@ namespace BorrowedLight.Hub
             if (scene == LoopChain.HubScene)
             {
                 Point(scene, TownDoor, Plaza, Entrance);
+                if (PlayerData.instance != null && !PlayerData.instance.GetBool(nameof(PlayerData.jijiDoorUnlocked))) GameManager.instance.StartCoroutine(QuietLockedDoor());
                 return;
             }
             if (scene == Plaza)
@@ -218,7 +246,37 @@ namespace BorrowedLight.Hub
                 }
                 foreach (string gate in exits) Point(scene, gate, Plaza, stall.Door);
                 foreach (string gate in stall.SealInRoom) Shut(scene, gate);
+                if (stall.Npc == "Nailsmith") DearerNails();
             }
+        }
+
+        /// <summary>
+        /// 0.10.0: the Shell pays half again as much for the Nailsmith's work (375, 1200, 3000 and 6000 Geo, where the
+        /// base game asks 250, 800, 2000 and 4000; the Pale Ore stays the same). His machine reads each price from the
+        /// game's text ("Price String") into "Upgrade Cost", and "Send Text" hands that to the yes/no box, which shows
+        /// it and takes it. So the price is raised as "Send Text" begins, always from the text's own number: asking
+        /// twice can't raise it twice.
+        /// </summary>
+        private static void DearerNails()
+        {
+            float times = Blessings.BlessingRules.NailUpgradeCostMultiplier;
+            if (Mathf.Approximately(times, 1f)) return;
+            PlayMakerFSM talk = Object.FindObjectsOfType<PlayMakerFSM>()
+                .FirstOrDefault(f => f.FsmName == "Conversation Control" && f.gameObject.name == "Nailsmith");
+            FsmState ask = talk?.FsmStates.FirstOrDefault(s => s.Name == "Send Text");
+            FsmString usual = talk?.FsmVariables.FindFsmString("Price String");
+            FsmInt cost = talk?.FsmVariables.FindFsmInt("Upgrade Cost");
+            if (ask == null || usual == null || cost == null)
+            {
+                BorrowedLightMod.Instance.LogWarn("Nailsmith: his price couldn't be found; the Shell pays the usual one");
+                return;
+            }
+            ask.AddFirstAction(new Lambda(() =>
+            {
+                if (!int.TryParse(usual.Value, out int geo)) { BorrowedLightMod.Instance.LogWarn($"Nailsmith: \"{usual.Value}\" isn't a price; left as it is"); return; }
+                cost.Value = Mathf.RoundToInt(geo * times);
+                BorrowedLightMod.Instance.Log($"Nailsmith: the Shell is asked for {cost.Value} Geo (usually {geo})");
+            }));
         }
 
         /// <summary>The plaza's way home, its open stalls' doors, and everything else shut.</summary>

@@ -19,6 +19,9 @@ namespace BorrowedLight.Generation
         public List<ChainLink> Links = new List<ChainLink>();
         public string RewardLocation;
         public bool DeadEnd;                              // the last room has no other exit
+        /// <summary>0.9.261: not locked: hung off a free exit because no lock could take a branch
+        /// (a loop with no new ability, or no door it opens). Every loop has at least one branch.</summary>
+        public bool Open;
     }
 
     /// <summary>Everything about one generated loop. Saved in the save file.</summary>
@@ -33,6 +36,8 @@ namespace BorrowedLight.Generation
         public int AbilityRoom;           // main-path room holding the ability, from 1
         public string ShrineLocation;     // the loop's charm shrine, on the main path (null if no spot)
         public int ShrineRoom;
+        public bool ShrineOnRock;         // 0.9.293: it stands in a geo rock's place, as no ordinary spot was free
+        public List<int> BenchRooms = new List<int>();   // 0.9.293: main-path rooms with a bench the Knight can reach on the way (null in older saves)
         public string TabletLocation;     // where a tithe's tablet would lie (0.9.80): a main-path spot past the middle (null if none)
         public int TabletRoom;
 
@@ -44,9 +49,22 @@ namespace BorrowedLight.Generation
         public string GuardianExit;       // same as GuardianEntry for a dead end or open room
         public bool Dream;                // past the last loop (0.9.73): the guardian is a Godhome dream (Run.Endless)
 
+        /// <summary>
+        /// 0.9.262: the Mask Maker's own room (Room_Mask_Maker[right1]) hung off a free exit of a side
+        /// branch's room (or, failing that, off the main path as a side branch of its own), worked out
+        /// for every Shell run without the Pale Plancha. Only rewired when MaskMakerOpen is set as the
+        /// descent starts (6 lifeblood carried); otherwise that exit is sealed like any unused one.
+        /// </summary>
+        public ChainLink MaskMakerLink;
+        public bool MaskMakerOpen;
+
         /// <summary>Every link the rewiring needs: main path and branches.</summary>
-        public List<ChainLink> AllLinks() =>
-            MainPath.Concat(Branches.SelectMany(b => b.Links)).Concat(SideRooms ?? new List<ChainLink>()).ToList();
+        public List<ChainLink> AllLinks()
+        {
+            var all = MainPath.Concat(Branches.SelectMany(b => b.Links)).Concat(SideRooms ?? new List<ChainLink>()).ToList();
+            if (MaskMakerOpen && MaskMakerLink != null) all.Add(MaskMakerLink);
+            return all;
+        }
     }
 
     /// <summary>What a loop is built from. LoopPlans.For(loop) gives the plan for each loop.</summary>
@@ -54,6 +72,11 @@ namespace BorrowedLight.Generation
     {
         public int Length = 15;
         public int MaxBranches = 2;
+        /// <summary>0.9.261: every loop gets a side branch (an open one if no lock takes one); only the
+        /// last tries, after many seeds found none, let a loop go without.</summary>
+        public bool BranchOptional;
+        /// <summary>0.9.262: a room to hang off a branch for the Mask Maker ("Scene[gate]"), or null.</summary>
+        public string HangRoom;
         public HashSet<string> AllowedAreas = new HashSet<string>();
         public HashSet<string> ExcludedScenes = new HashSet<string>();
         public string StartScene = "Crossroads_01";
@@ -106,6 +129,27 @@ namespace BorrowedLight.Generation
         /// empty are taken to hold foes.
         /// </summary>
         public Func<string, bool> NoFoes = s => false;
+
+        /// <summary>
+        /// 0.9.293 (the Director): rooms of the descent before. Strictly: never used, but for the
+        /// required room; otherwise only when nothing else fits.
+        /// </summary>
+        public HashSet<string> Avoid = new HashSet<string>();
+        public bool AvoidStrictly;
+        /// <summary>0.9.293: with no ordinary spot on the main path, the charm shrine may take a geo rock's place.</summary>
+        public bool ShrineOnRocks;
+        /// <summary>0.9.295: the loop's ability may take a geo rock's place, so it isn't bound to the few ordinary spots in reach early on.</summary>
+        public bool AbilityOnRocks;
+
+        /// <summary>
+        /// 0.9.293 (the Director): at most this many huge, packed rooms (<see cref="IsHuge"/>) on the main
+        /// path, the opening's counted; 0 for no limit. Side branches may hold them: they're optional.
+        /// </summary>
+        public int HugeLimit;
+
+        /// <summary>Room expansions before giving up on a seed (0.9.293: fewer on the first, strictest tries).</summary>
+        public int SearchBudget = 50000;
+        public Func<string, bool> IsHuge = s => false;
     }
 
     /// <summary>
@@ -141,11 +185,10 @@ namespace BorrowedLight.Generation
             return found.Count > 0;
         }
 
-        private const int SearchBudget = 50000;   // room expansions before giving up on a seed
-
         private readonly LogicData data;
         private readonly LoopPlan plan;
         private readonly Random rng;
+        private readonly int seed;
         private readonly Random tabletRng;
         private readonly IReadOnlyDictionary<string, int> before;   // abilities before this loop's pickup
         private readonly IReadOnlyDictionary<string, int> after;    // and after it
@@ -168,6 +211,8 @@ namespace BorrowedLight.Generation
         {
             public HashSet<string> Gates = new HashSet<string>();
             public List<string> Pickups = new List<string>();
+            public List<KeyValuePair<string, LogicExpr>> Rocks = new List<KeyValuePair<string, LogicExpr>>();
+            public bool Bench;
             public HashSet<string> Terms = new HashSet<string>();   // everything true: gates and waypoints
         }
 
@@ -182,6 +227,7 @@ namespace BorrowedLight.Generation
             this.after = after;
             this.abilityItem = abilityItem;
             this.canPlaceAt = canPlaceAt;
+            this.seed = seed;
             rng = new Random(seed);
             tabletRng = new Random(unchecked(seed * 31 + 0x5EED));   // its own, so the rest of the loop is as before
 
@@ -222,8 +268,18 @@ namespace BorrowedLight.Generation
                 AbilityRoom = abilityRoom,
             };
             ChooseShrine(layout);
+            FindBenches(layout);
             if (abilityItem != null) layout.Branches = AddBranches();
+            // 0.9.261 (user): never a loop without a side branch. With no lock to put one behind, an
+            // open one hangs off a free exit; if even that can't fit, this seed has no loop.
+            if (layout.Branches.Count == 0)
+            {
+                Branch open = AddOpenBranch();
+                if (open != null) layout.Branches.Add(open);
+                else if (!plan.BranchOptional) return null;
+            }
             ChooseTablet(layout);
+            if (plan.HangRoom != null) layout.MaskMakerLink = HangOffBranch(layout);
             // The required lock must have its branch, or this loop doesn't do what it's for.
             if (plan.RequiredScene != null && !layout.Branches.Any(b => b.Links.Count > 0 && b.Links[0].Exit == RequiredLockName))
                 return null;
@@ -235,6 +291,7 @@ namespace BorrowedLight.Generation
                 layout.MainPath.InsertRange(0, plan.Opening);
                 if (layout.AbilityRoom > 0) layout.AbilityRoom += shift;
                 if (layout.ShrineRoom > 0) layout.ShrineRoom += shift;
+                layout.BenchRooms = layout.BenchRooms.Select(r => r + shift).ToList();
                 if (layout.TabletRoom > 0) layout.TabletRoom += shift;
                 foreach (Branch b in layout.Branches) b.FromRoom += shift;
             }
@@ -277,14 +334,62 @@ namespace BorrowedLight.Generation
 
         private IReadOnlyDictionary<string, int> ItemsFor(int room) => room <= abilityRoom ? before : after;
 
+        /// <summary>
+        /// 0.9.262: where the Mask Maker's room hangs: a free exit facing its door, in a branch room (the
+        /// last rooms first), reachable from where the Knight comes into that room and with a way back
+        /// to it; else a free exit of a main-path room that crosses back to the way on (the room is then
+        /// a side branch of its own). Null if nothing fits. Its own random, so the rest of the loop is as before.
+        /// </summary>
+        private ChainLink HangOffBranch(LoopLayout layout)
+        {
+            if (!data.Gates.TryGetValue(plan.HangRoom, out GateInfo door)) return null;
+            var hangRng = new Random(unchecked(seed * 17 + 0x3A5C));
+            var usedGates = new HashSet<string>(links.Concat(plan.Opening).Concat(layout.Branches.SelectMany(b => b.Links)).Concat(plan.SideRooms)
+                .SelectMany(l => new[] { l.Exit, l.Entry }));
+            bool Facing(GateInfo g) => Fits(g.Direction).Contains(door.Direction);
+
+            // Branch rooms, the last of each branch first.
+            var rooms = new List<(string scene, string entry, IReadOnlyDictionary<string, int> items)>();
+            foreach (Branch b in layout.Branches.OrderBy(_ => hangRng.Next()))
+            {
+                IReadOnlyDictionary<string, int> items = b.Open ? ItemsFor(b.FromRoom) : after;
+                for (int i = b.Links.Count - 1; i >= 0; i--)
+                {
+                    string entry = b.Links[i].Entry;
+                    int at = entry.IndexOf('[');
+                    rooms.Add((entry.Substring(0, at), entry.Substring(at + 1, entry.Length - at - 2), items));
+                }
+            }
+            foreach (var r in rooms)
+                foreach (GateInfo g in ExitsFrom(r.scene, r.entry, r.items).OrderBy(_ => hangRng.Next()))
+                    if (Facing(g) && !usedGates.Contains(g.Name) && Crosses(r.scene, g.Gate, r.entry, r.items))
+                        return new ChainLink { Exit = g.Name, Entry = door.Name };
+
+            // A main-path room: its own little side branch.
+            for (int i = 0; i < chain.Count && i < links.Count; i++)
+            {
+                string scene = chain[i].Key, entry = chain[i].Value, forward = GateOf(links[i].Exit);
+                IReadOnlyDictionary<string, int> items = ItemsFor(i + 1);
+                foreach (GateInfo g in ExitsFrom(scene, entry, items).OrderBy(_ => hangRng.Next()))
+                    if (Facing(g) && !usedGates.Contains(g.Name) && g.Gate != forward && Crosses(scene, g.Gate, forward, items))
+                        return new ChainLink { Exit = g.Name, Entry = door.Name };
+            }
+            return null;
+        }
+
         private string RequiredLockName => plan.RequiredScene == null ? null : $"{plan.RequiredScene}[{plan.RequiredLock}]";
 
         /// <summary>An exit a fixed side room (off the way, back the way you came) hangs from.</summary>
         private bool SideRoomExit(string gate) => plan.SideRooms.Any(l => l.Exit == gate);
 
+        /// <summary>The main path holds as many huge rooms as it may (0.9.293).</summary>
+        private bool HugeFull() =>
+            plan.HugeLimit > 0 && plan.Opening.Select(l => l.Entry.Substring(0, l.Entry.IndexOf('[')))
+                .Concat(chain.Select(c => c.Key)).Distinct().Count(s => plan.IsHuge(s)) >= plan.HugeLimit;
+
         private bool Dfs(int room)
         {
-            if (++expansions > SearchBudget) return false;
+            if (++expansions > plan.SearchBudget) return false;
 
             string scene = chain[room - 1].Key;
             string entry = chain[room - 1].Value;
@@ -295,6 +400,13 @@ namespace BorrowedLight.Generation
                 if (plan.RequiredScene != null && !used.Contains(plan.RequiredScene)) return false;
                 // The ability's room: a pickup reachable without the ability.
                 List<string> spots = State(scene, entry, before).Pickups;
+                // 0.9.295 (user: the cloak lay at the same spot in every run): or a geo rock's place, one the
+                // Knight can get back out from. With both in the room, either kind is as likely.
+                if (plan.AbilityOnRocks)
+                {
+                    List<string> rocks = State(scene, entry, before).Rocks.Where(r => Leads(scene, entry, r.Value, entry, after)).Select(r => r.Key).ToList();
+                    if (rocks.Count > 0 && (spots.Count == 0 || rng.Next(2) == 0)) spots = rocks;
+                }
                 if (spots.Count == 0) return false;
                 abilityLocation = spots[rng.Next(spots.Count)];
             }
@@ -337,6 +449,12 @@ namespace BorrowedLight.Generation
                     // Before the ability, prefer rooms with a lock; after it, rooms the ability lets you through.
                     options = options.OrderBy(o => GatedExits(o.Scene, o.Gate).Count == 0).ToList();
                 }
+                // 0.9.293: the last descent's rooms last, or not at all; and no more huge rooms than allowed.
+                if (plan.Avoid.Count > 0)
+                    options = plan.AvoidStrictly
+                        ? options.Where(o => !plan.Avoid.Contains(o.Scene) || o.Scene == plan.RequiredScene).ToList()
+                        : options.OrderBy(o => plan.Avoid.Contains(o.Scene)).ToList();
+                if (HugeFull()) options = options.Where(o => !plan.IsHuge(o.Scene)).ToList();
                 if (plan.RequiredScene != null && room + 1 < abilityRoom)
                 {
                     // The required room first, when it fits here, entered so that its lock is locked.
@@ -377,10 +495,43 @@ namespace BorrowedLight.Generation
                 foreach (string spot in State(chain[i].Key, chain[i].Value, ItemsFor(room)).Pickups)
                     if (spot != abilityLocation) spots.Add(new KeyValuePair<int, string>(room, spot));
             }
-            if (spots.Count == 0) return;
+            if (spots.Count == 0)
+            {
+                if (plan.ShrineOnRocks) ShrineOnRock(layout);
+                return;
+            }
             var pick = spots[rng.Next(spots.Count)];
             layout.ShrineRoom = pick.Key;
             layout.ShrineLocation = pick.Value;
+        }
+
+        /// <summary>
+        /// 0.9.293: no ordinary spot is free (nearly every first descent), so the shrine takes the place
+        /// of a geo rock past the well's room, one the Knight can reach and go on from. Its own random,
+        /// so the rest of the loop is as before.
+        /// </summary>
+        private void ShrineOnRock(LoopLayout layout)
+        {
+            var spots = new List<KeyValuePair<int, string>>();
+            for (int i = 1; i < chain.Count && i < links.Count; i++)
+            {
+                string scene = chain[i].Key, entry = chain[i].Value;
+                IReadOnlyDictionary<string, int> items = ItemsFor(i + 1);
+                foreach (var rock in State(scene, entry, items).Rocks)
+                    if (rock.Key != abilityLocation && Leads(scene, entry, rock.Value, GateOf(links[i].Exit), items)) spots.Add(new KeyValuePair<int, string>(i + 1, rock.Key));
+            }
+            if (spots.Count == 0) return;
+            var pick = spots[new Random(unchecked(seed * 13 + 0x60CC)).Next(spots.Count)];
+            layout.ShrineRoom = pick.Key;
+            layout.ShrineLocation = pick.Value;
+            layout.ShrineOnRock = true;
+        }
+
+        /// <summary>The main path's rooms with a bench within reach on the way through.</summary>
+        private void FindBenches(LoopLayout layout)
+        {
+            for (int i = 0; i < chain.Count; i++)
+                if (State(chain[i].Key, chain[i].Value, ItemsFor(i + 1)).Bench) layout.BenchRooms.Add(i + 1);
         }
 
         /// <summary>
@@ -471,11 +622,14 @@ namespace BorrowedLight.Generation
         /// of them walkable back out the way it was entered. deadEndOnly: the last room must be a true
         /// dead end (its only exit is the way in); every dead end is tried, not just a sample.
         /// </summary>
-        private Branch Pocket(GateInfo lockExit, int depth, bool deadEndOnly)
+        private Branch Pocket(GateInfo lockExit, int depth, bool deadEndOnly, IReadOnlyDictionary<string, int> items = null)
         {
+            items = items ?? after;
             if (!EntrancesFor(lockExit.Direction, out var candidates)) return null;
 
-            List<GateInfo> free = candidates.Where(c => !used.Contains(c.Scene)).ToList();
+            // 0.9.293: branches keep out the last descent's rooms too, while the rule is strict.
+            List<GateInfo> free = candidates.Where(c => !used.Contains(c.Scene)
+                && !(plan.AvoidStrictly && plan.Avoid.Contains(c.Scene))).ToList();
             List<GateInfo> options;
             if (deadEndOnly)
             {
@@ -491,7 +645,7 @@ namespace BorrowedLight.Generation
 
                 if (!deadEndOnly || deadEnd)
                 {
-                    List<string> rewards = BranchRewards(next);
+                    List<string> rewards = BranchRewards(next, items);
                     if (rewards.Count > 0)
                     {
                         used.Add(next.Scene);
@@ -504,11 +658,11 @@ namespace BorrowedLight.Generation
 
                 if (depth > 1)
                 {
-                    foreach (GateInfo onward in ExitsFrom(next.Scene, next.Gate, after)
-                                 .Where(o => Crosses(next.Scene, o.Gate, next.Gate, after)).Take(4))
+                    foreach (GateInfo onward in ExitsFrom(next.Scene, next.Gate, items)
+                                 .Where(o => Crosses(next.Scene, o.Gate, next.Gate, items)).Take(4))
                     {
                         used.Add(next.Scene);
-                        Branch rest = Pocket(onward, depth - 1, deadEndOnly);
+                        Branch rest = Pocket(onward, depth - 1, deadEndOnly, items);
                         if (rest != null)
                         {
                             rest.Links.Insert(0, link);
@@ -522,13 +676,49 @@ namespace BorrowedLight.Generation
         }
 
         /// <summary>A branch room's reward spots, entering by this gate: reachable, and with a way back out.</summary>
-        private List<string> BranchRewards(GateInfo entry)
+        private List<string> BranchRewards(GateInfo entry, IReadOnlyDictionary<string, int> items)
         {
-            if (rewardCache.TryGetValue(entry.Name, out var cached)) return cached;
-            List<string> rewards = State(entry.Scene, entry.Gate, after).Pickups
-                .Where(r => ReturnFromPickup(entry.Scene, entry.Gate, r, after)).ToList();
-            rewardCache[entry.Name] = rewards;
+            string key = (ReferenceEquals(items, after) ? "a:" : "b:") + entry.Name;
+            if (rewardCache.TryGetValue(key, out var cached)) return cached;
+            List<string> rewards = State(entry.Scene, entry.Gate, items).Pickups
+                .Where(r => ReturnFromPickup(entry.Scene, entry.Gate, r, items)).ToList();
+            rewardCache[key] = rewards;
             return rewards;
+        }
+
+        /// <summary>
+        /// 0.9.261: an open side branch, for a loop no lock could give one: any free exit of a
+        /// main-path room that the Knight can reach from the way in and come back from to the way
+        /// on, leading 1-2 rooms to a reward, all with what the Knight holds in that room (so a
+        /// branch before the ability doesn't need it). Dead ends first, as with locked branches.
+        /// </summary>
+        private Branch AddOpenBranch()
+        {
+            var usedGates = new HashSet<string>(links.Concat(plan.Opening).SelectMany(l => new[] { l.Exit, l.Entry }));
+            usedGates.UnionWith(plan.SideRooms.Select(l => l.Exit));
+            var candidates = new List<KeyValuePair<int, GateInfo>>();
+            for (int i = 0; i < chain.Count && i < links.Count; i++)
+            {
+                string scene = chain[i].Key, entry = chain[i].Value;
+                string forward = GateOf(links[i].Exit);
+                IReadOnlyDictionary<string, int> items = ItemsFor(i + 1);
+                foreach (GateInfo g in ExitsFrom(scene, entry, items))
+                {
+                    if (usedGates.Contains(g.Name) || g.Gate == forward) continue;
+                    if (!Crosses(scene, g.Gate, forward, items)) continue;   // back from it to the way on
+                    candidates.Add(new KeyValuePair<int, GateInfo>(i + 1, g));
+                }
+            }
+            foreach (bool deadEndOnly in new[] { true, false })
+                foreach (var c in Shuffled(candidates).Take(40))
+                {
+                    Branch b = Pocket(c.Value, 2, deadEndOnly, ItemsFor(c.Key));
+                    if (b == null) continue;
+                    b.FromRoom = c.Key;
+                    b.Open = true;
+                    return b;
+                }
+            return null;
         }
 
         /// <summary>Exits the loop's ability opens: reachable with it, not without.</summary>
@@ -597,6 +787,10 @@ namespace BorrowedLight.Generation
             if (data.PickupsByScene.TryGetValue(scene, out var pickups))
                 foreach (var p in pickups)
                     if (canPlaceAt(p.Key) && p.Value.Eval(ctx, 0)) state.Pickups.Add(p.Key);
+            if ((plan.ShrineOnRocks || plan.AbilityOnRocks) && data.RocksByScene.TryGetValue(scene, out var rocks))
+                foreach (var r in rocks)
+                    if (canPlaceAt(r.Key) && r.Value.Eval(ctx, 0)) state.Rocks.Add(r);
+            if (data.BenchesByScene.TryGetValue(scene, out var benches)) state.Bench = benches.Any(b => b.Eval(ctx, 0));
 
             stateCache[key] = state;
             return state;
@@ -612,11 +806,15 @@ namespace BorrowedLight.Generation
         /// </summary>
         private bool ReturnFromPickup(string scene, string gate, string pickup, IReadOnlyDictionary<string, int> items)
         {
-            string self = $"{scene}[{gate}]";
-            if (!data.PickupsByScene.TryGetValue(scene, out var pickups)) return false;
-            LogicExpr logic = pickups.FirstOrDefault(p => p.Key == pickup).Value;
-            if (logic == null) return false;
+            LogicExpr logic = data.PickupsByScene.TryGetValue(scene, out var pickups) ? pickups.FirstOrDefault(p => p.Key == pickup).Value : null;
+            if (logic == null && data.RocksByScene.TryGetValue(scene, out var rocks)) logic = rocks.FirstOrDefault(r => r.Key == pickup).Value;
+            return logic != null && Leads(scene, gate, logic, gate, items);
+        }
 
+        /// <summary>Whether the Knight, in by this gate and gone to the spot with this logic, can then get to another gate.</summary>
+        private bool Leads(string scene, string gate, LogicExpr logic, string to, IReadOnlyDictionary<string, int> items)
+        {
+            string self = $"{scene}[{to}]";
             var terms = new List<string>();
             logic.CollectTerms(terms);
             var local = new HashSet<string>(data.RelevantWaypoints(scene).Select(w => w.Key)) { scene };

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using ItemChanger;
 using UnityEngine;
@@ -141,7 +140,7 @@ namespace BorrowedLight.Blessings
         /// <summary>How many charms can be taken from a shrine or guardian offer: the Excess takes 2 (0.9.23).</summary>
         public static int OfferPicks => Current?.Id == "Excess" ? 2 : 1;
 
-        /// <summary>The Shell's second weakness, for the Nailsmith once he's rescued: nail upgrades cost +50%.</summary>
+        /// <summary>The Shell's second weakness: the Nailsmith's upgrades cost it 50% more Geo (0.10.0: <see cref="Hub.Market"/>'s DearerNails).</summary>
         public static float NailUpgradeCostMultiplier => Current?.Id == "Shell" ? 1.5f : 1f;
 
         /// <summary>

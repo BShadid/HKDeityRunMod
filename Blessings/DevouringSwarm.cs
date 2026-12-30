@@ -92,13 +92,64 @@ namespace BorrowedLight.Blessings
 
         public static bool Active => BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && Tithes.IsOn(Tithes.DevouringSwarm);
         /// <summary>
+        /// 0.9.299 (user): no hunger while the Knight isn't the player's to move: talking, scenes, a bench, menus,
+        /// going through doors, set down after a hazard (one starved through the Snail Shaman's 16 seconds). What the
+        /// player does with the Knight still counts: focus, spells, nail arts, the Dream Nail, Crystal Heart, waking a child.
+        /// </summary>
+        internal static bool ControlTaken
+        {
+            get
+            {
+                if (takenFrame == Time.frameCount) return taken;   // every child asks, every frame
+                takenFrame = Time.frameCount;
+                return taken = LookTaken();
+            }
+        }
+
+        private static int takenFrame = -1;
+        private static bool taken;
+        private static HeroController machinesOf;
+        private static PlayMakerFSM[] ownMachines = new PlayMakerFSM[0];
+        private static readonly HashSet<string> OwnMachines = new HashSet<string> { "Spell Control", "Nail Arts", "Dream Nail", "Superdash" };
+
+        private static bool LookTaken()
+        {
+            HeroController hero = HeroController.instance;
+            GameManager gm = GameManager.instance;
+            if (hero == null || gm == null || gm.gameState != GlobalEnums.GameState.PLAYING) return true;
+            if (hero.cState.transitioning || hero.cState.dead || hero.cState.hazardDeath || hero.cState.hazardRespawning) return true;
+            if (PlayerData.instance != null && PlayerData.instance.atBench) return true;
+            if (hero.acceptingInput && !hero.controlReqlinquished) return false;
+            if (instance != null && instance.reviving) return false;
+            if (hero.cState.superDashing || hero.cState.superDashOnWall) return false;
+            if (machinesOf != hero) { machinesOf = hero; ownMachines = hero.GetComponents<PlayMakerFSM>().Where(f => OwnMachines.Contains(f.FsmName)).ToArray(); }
+            foreach (PlayMakerFSM f in ownMachines)
+                if (f != null && f.enabled && f.ActiveStateName != "Inactive" && f.ActiveStateName != "Init" && f.ActiveStateName != "Pause" && !string.IsNullOrEmpty(f.ActiveStateName)) return false;
+            return true;
+        }
+
+        private float heldFor;
+        private string heldIn;
+        private static int heldLogs;
+
+        /// <summary>How long hunger was held each time, for the log (2 s or more; the first 40 of a session).</summary>
+        private void NoteHeld()
+        {
+            string here = GameManager.instance != null ? GameManager.instance.sceneName : null;
+            if (InDescent && ControlTaken) { if (heldFor <= 0f) heldIn = here; heldFor += Time.deltaTime; return; }
+            if (heldFor >= 2f && heldLogs++ < 40) BorrowedLightMod.Instance.Log($"Swarm: hunger held for {heldFor:0.0} s in {heldIn} (the Knight wasn't the player's to move)");
+            heldFor = 0f;
+        }
+
+        /// <summary>
         /// Hunger grows only in a loop's rooms: from the drop down the well until the guardian falls;
         /// never in Dirtmouth, the plaza or its stalls (all between loops), nor on the walk home.
         /// </summary>
         /// <summary>A sleeping child's colour as it fades: the starved pale, going clear.</summary>
         internal static Color Asleep(float fade) => new Color(Pale.r, Pale.g, Pale.b, Pale.a * (1f - Mathf.Clamp01(fade)));
 
-        public static bool Hungering => Active && BorrowedLightMod.LoopIsRunning() && !BorrowedLightMod.LS.GuardianDefeated
+        public static bool Hungering => InDescent && !ControlTaken;
+        private static bool InDescent => Active && BorrowedLightMod.LoopIsRunning() && !BorrowedLightMod.LS.GuardianDefeated
             && GameManager.instance != null && GameManager.instance.sceneName != LoopChain.HubScene;
         public static float StarveTime => Mathf.Max(5f, BorrowedLightMod.GS.SwarmStarveTime);
 
@@ -198,6 +249,7 @@ namespace BorrowedLight.Blessings
             if (hero == null) return;
 
             if (Time.unscaledTime >= nextLook) { nextLook = Time.unscaledTime + 0.25f; Look(); }
+            NoteHeld();
             TickGrimm();
             TickRevive(hero);
         }
@@ -385,6 +437,7 @@ namespace BorrowedLight.Blessings
         {
             LocalSettings ls = BorrowedLightMod.LS;
             grimmHunger[slot] = 0f;
+            Run.RoomLog.ChildStarved();
             // The best it reached is kept, for its waking.
             ls.SwarmGrimmBest = Math.Max(ls.SwarmGrimmBest, level);
             string who = slot == 0 ? "Grimmchild" : "Grimmchild's Mitosis twin";
@@ -646,7 +699,7 @@ namespace BorrowedLight.Blessings
             return t;
         }
 
-        private static bool AnyStarved() =>
+        internal static bool AnyStarved() =>
             SwarmHatchling.All.Any(h => h != null && h.Starved) || SwarmWeaver.All.Any(w => w != null && w.Starved)
             || BorrowedLightMod.LS.SwarmGrimmLost > 0;
 
@@ -682,6 +735,7 @@ namespace BorrowedLight.Blessings
             ReviveProgress = 0f;
             hero.TakeMP(ReviveCost);
             string woke = WakeNext();
+            if (woke != null) WakePrompt.Woken();
             BorrowedLightMod.Instance.Log($"Swarm: woke {woke ?? "nobody"} ({ReviveCost} soul)");
             if (!AnyStarved() || PlayerData.instance.GetInt(nameof(PlayerData.MPCharge)) < ReviveCost)
                 StopRevive(hero, AnyStarved() ? "out of soul" : "all awake");
@@ -725,7 +779,7 @@ namespace BorrowedLight.Blessings
         {
             var q = Queue();
             if (q.Count == 0) return null;
-            var (charm, h) = q[0];
+            Component h = q[0].Child;
             JustWoke = true;
             if (h is SwarmHatchling sh) { sh.Wake(); return sh.IsTwin ? "a Mitosis twin hatchling" : "a hatchling"; }
             if (h is SwarmWeaver sw) { sw.Wake(); return sw.IsTwin ? "a Mitosis twin weaverling" : "a weaverling"; }
@@ -821,7 +875,11 @@ namespace BorrowedLight.Blessings
         // Going for a foe itself (0.9.111): one in reach and in sight that its own aim passed over.
         private GameObject quarry;
         private float huntLeft, lookFor, unaimed;
-        private static int hunts;
+        private static int hunts, givenUp;
+        // 0.9.300: on a foe without a bite landing, and the foe it gave up on for a moment.
+        private DamageEnemies bite;
+        private float touching, shunUntil;
+        private GameObject shunned;
 
         public float Hunger;
         /// <summary>Starved: asleep and fading, or gone to the queue.</summary>
@@ -836,6 +894,7 @@ namespace BorrowedLight.Blessings
             anim = GetComponent<tk2dSpriteAnimator>();
             voice = GetComponent<AudioSource>();
             damager = transform.Find("Damager")?.gameObject;
+            bite = damager != null ? damager.GetComponent<DamageEnemies>() : null;
             side = UnityEngine.Random.value < 0.5f ? -1f : 1f;
             try
             {
@@ -916,11 +975,17 @@ namespace BorrowedLight.Blessings
             }
             if (!settled) Settle();
 
-            if (mode == Mode.Free) LookForQuarry();
+            if (mode == Mode.Free)
+            {
+                LookForQuarry();
+                GameObject own = mode == Mode.Free ? Aimed() : null;
+                if (own != null && StuckOn(own)) GiveUp(own);
+            }
             if (mode == Mode.Hunting)
             {
                 huntLeft -= Time.deltaTime;
                 if (huntLeft <= 0f || !ChildAim.IsFoe(quarry)) Free();
+                else if (StuckOn(quarry)) GiveUp(quarry);
             }
             if (DevouringSwarm.Hungering && (mode == Mode.Free || mode == Mode.Resting || mode == Mode.Hunting))
             {
@@ -951,19 +1016,80 @@ namespace BorrowedLight.Blessings
             lookFor = 0.25f;
             GameObject aimed = null;
             try { if (kh != null) aimed = ReflectionHelper.GetField<KnightHatchling, GameObject>(kh, "target"); } catch (Exception) { }
-            if (aimed != null) { unaimed = 0f; return; }
+            if (aimed != null)
+            {
+                unaimed = 0f;
+                // Its own aim holds a foe for 2 s whatever becomes of it: one that's fallen, or that it just gave up on, is let go.
+                if (!ChildAim.IsFoe(aimed) || Shunned(aimed)) { Untarget(); touching = 0f; }
+                return;
+            }
             unaimed += 0.25f;
             if (unaimed < 0.5f) return;
-            GameObject foe = ChildAim.NearestFoe(transform.position, BorrowedLightMod.GS.SwarmHuntReach);
-            if (foe == null) return;
+            GameObject foe = ChildAim.NearestFoe(transform.position, BorrowedLightMod.GS.SwarmHuntReach * BroodKin.Sight);
+            if (foe == null || Shunned(foe)) return;
             quarry = foe;
             mode = Mode.Hunting;
             huntLeft = 1.6f;
             unaimed = 0f;
             if (kh != null) kh.enabled = false;
             if (damager != null && !damager.activeSelf) damager.SetActive(true);
+            // 0.9.300 (user: hatchlings stuck on foes, not biting): following the Knight, a hatchling's hit is set to
+            // nothing until its own mind attacks, and its mind is set aside here. So it reached the foe and sat on it
+            // for the rest of the hunt, over and over.
+            touching = 0f;
+            if (bite != null) bite.damageDealt = BiteDamage();
             Play(Clip("Attack"));
             if (hunts++ < 3) BorrowedLightMod.Instance.Log($"Swarm: a hatchling goes for {foe.name} itself (its own aim had passed it over)");
+        }
+
+        /// <summary>What its bite does: the hatchling's own number (9; 4 with Defender's Crest; more with Fury of the Fallen).</summary>
+        private int BiteDamage()
+        {
+            try
+            {
+                object details = typeof(KnightHatchling).GetField("details", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.GetValue(kh);
+                if (details?.GetType().GetField("damage")?.GetValue(details) is int d && d > 0) return d;
+            }
+            catch (Exception) { }
+            return Dung ? 4 : 9;
+        }
+
+        /// <summary>The foe its own mind is attacking, if any.</summary>
+        private GameObject Aimed()
+        {
+            try { return kh != null ? ReflectionHelper.GetField<KnightHatchling, GameObject>(kh, "target") : null; } catch (Exception) { return null; }
+        }
+
+        private void Untarget()
+        {
+            try { if (kh != null) ReflectionHelper.SetField<KnightHatchling, GameObject>(kh, "target", null); } catch (Exception) { }
+        }
+
+        private bool Shunned(GameObject foe) => foe == shunned && Time.time < shunUntil;
+
+        /// <summary>
+        /// 0.9.300: on the foe for more than half a second with no bite landing. A bite lands on the first physics step
+        /// that they touch, or a quarter second on if another child just bit it, so something is turning it away.
+        /// </summary>
+        private bool StuckOn(GameObject foe)
+        {
+            Collider2D body = foe != null ? ChildAim.Body(foe) : null;
+            bool on = body != null && body.bounds.SqrDistance(new Vector3(transform.position.x, transform.position.y, body.bounds.center.z)) < 0.16f;
+            touching = on ? touching + Time.deltaTime : 0f;
+            return touching > 0.6f;
+        }
+
+        /// <summary>Back to the Knight's side, unfed, and that foe left alone for 3 seconds.</summary>
+        private void GiveUp(GameObject foe)
+        {
+            shunned = foe;
+            shunUntil = Time.time + 3f;
+            touching = 0f;
+            quarry = null;
+            mode = Mode.Resting;
+            left = 1f;
+            Hold(Clip("Fly"), false);
+            if (givenUp++ < 8) BorrowedLightMod.Instance.Log($"Swarm: a hatchling couldn't bite {foe.name}; back to the Knight");
         }
 
         /// <summary>Asleep: once on the floor, a moment's rest and then a fade, and it's gone to the queue.</summary>
@@ -1050,10 +1176,32 @@ namespace BorrowedLight.Blessings
             mode = Mode.Resting;
             left = Mathf.Max(0.5f, BorrowedLightMod.GS.SwarmBiteRest);
             Hold(Clip("Fly"), true);
+            if (Dung) DungCloud();
             AudioClip eat = SwarmScout.EatClip;
             if (eat != null && voice != null) voice.PlayOneShot(eat, BorrowedLightMod.GS.SwarmBiteVolume);
             if (bites++ < 3) BorrowedLightMod.Instance.Log($"Swarm: a hatchling bit and fed{(eat == null ? " (no eating sound found)" : "")}; resting {left:0.#} s");
         }
+
+        /// <summary>
+        /// 0.9.301 (user): with Defender's Crest, the bite leaves the cloud these hatchlings burst into in the base game
+        /// (its own "Dung Explosion": 3 across each way, 1 damage about five times over a second), and the hatchling
+        /// lives. The bite is the crest's 4, not 9; the cloud brings a foe that stays in it back to about 9, and
+        /// reaches the ones around it. Only the bite feeds it. Each hatchling rests SwarmBiteRest after one, so the
+        /// clouds come no faster than the Womb makes hatchlings.
+        /// </summary>
+        private void DungCloud()
+        {
+            try
+            {
+                GameObject cloud = ReflectionHelper.GetField<KnightHatchling, GameObject>(kh, "dungExplosionPrefab");
+                if (cloud == null) { if (clouds++ == 0) BorrowedLightMod.Instance.LogWarn("Swarm: no dung cloud on this hatchling"); return; }
+                ObjectPoolExtensions.Spawn(cloud, transform.position);
+                if (clouds++ < 3) BorrowedLightMod.Instance.Log("Swarm: a dung hatchling's bite left its cloud");
+            }
+            catch (Exception e) { if (clouds++ == 0) BorrowedLightMod.Instance.LogWarn($"Swarm: no dung cloud: {e.Message}"); }
+        }
+
+        private static int clouds;
 
         /// <summary>
         /// Starving: fresh, it curls up ("Rest Start", as at a bench), drifts down to the floor and
@@ -1063,6 +1211,7 @@ namespace BorrowedLight.Blessings
         {
             if (fresh)
             {
+                Run.RoomLog.ChildStarved();
                 mode = Mode.Sleeping;
                 Hold(Clip("Rest Start"), false);
                 sleepFor = landedFor = 0f;
@@ -1175,7 +1324,9 @@ namespace BorrowedLight.Blessings
             mode = Mode.Free;
             quarry = null;
             damagerOffNextFrame = false;
-            try { if (kh != null) ReflectionHelper.SetField<KnightHatchling, GameObject>(kh, "target", null); } catch (Exception) { }
+            touching = 0f;
+            Untarget();
+            if (bite != null) bite.damageDealt = 0;   // its own mind sets it as it attacks
             if (damager != null && damagerWasActive) damager.SetActive(true);
             if (kh != null) kh.enabled = true;
             Play(Clip("Fly"));

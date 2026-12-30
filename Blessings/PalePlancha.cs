@@ -9,8 +9,7 @@ using UnityEngine.UI;
 namespace BorrowedLight.Blessings
 {
     /// <summary>
-    /// The Pale Plancha (0.9.251), the Shell's wrestling finisher (spec: the project doc
-    /// "shell-boss-moves").
+    /// The Pale Plancha (0.9.251), the Shell's wrestling finisher.
     ///
     /// Who: a Shell run that has the move (<see cref="LocalSettings.PlanchaOwned"/>; the Mask Maker
     /// will give it; until then the dev menu does), carrying at least PlanchaMasks (6) lifeblood masks.
@@ -367,15 +366,16 @@ namespace BorrowedLight.Blessings
                 return;
             }
             HealthManager foe = null;
+            Collider2D struck = null;
             foreach (RaycastHit2D hit in Physics2D.BoxCastAll(new Vector2(b.center.x, b.min.y + 0.2f), new Vector2(b.size.x * 1.2f, 0.3f), 0f, Vector2.down, reach))
             {
                 HealthManager hm = hit.collider != null ? LiveFoe(hit.collider, scene) : null;
                 // 0.9.278 (user: still bouncing well above him): held, his colliders (with Hornet's, the
                 // height of her head) aren't struck above his back; the Knight goes on down.
                 if (hm != null && heldNow && hm == held && b.min.y - reach > backY) continue;
-                if (hm != null) { foe = hm; break; }
+                if (hm != null) { foe = hm; struck = hit.collider; break; }
             }
-            if (foe != null) { Splash(h, foe, "under the Knight"); return; }
+            if (foe != null) { Splash(h, foe, $"under the Knight, its {(struck.gameObject == foe.gameObject ? "body" : struck.gameObject.name)}; the Knight's foot {b.min.y:0.00}, its top {struck.bounds.max.y:0.00}"); return; }
             RaycastHit2D floor = Physics2D.BoxCast(new Vector2(b.center.x, b.min.y + 0.2f), new Vector2(b.size.x * 0.9f, 0.3f), 0f, Vector2.down, reach, 1 << 8);
             if ((floor.collider != null && !floor.collider.isTrigger) || t > 4f)
             {
@@ -384,7 +384,7 @@ namespace BorrowedLight.Blessings
                 foreach (Collider2D c in Physics2D.OverlapBoxAll(new Vector2(b.center.x, b.min.y + 0.1f), new Vector2(b.size.x * Mathf.Max(1f, GS.PlanchaLandReach), b.size.y * 0.8f + 0.4f), 0f))
                 {
                     HealthManager hm = LiveFoe(c, scene);
-                    if (hm != null) { Splash(h, hm, "beside the Knight on landing"); return; }
+                    if (hm != null) { Splash(h, hm, $"beside the Knight on landing, its {(c.gameObject == hm.gameObject ? "body" : c.gameObject.name)}"); return; }
                 }
                 if (vignette != null) { vignette.Off(); vignette = null; }
                 if (finisher) FinisherCharge(false);
@@ -394,10 +394,20 @@ namespace BorrowedLight.Blessings
             }
         }
 
+        /// <summary>
+        /// 0.9.284 (user: bouncing off ordinary foes too soon, and too far to the sides): only the foe's body
+        /// counts, its own collider or one on the Enemies layer (11). Its sensing boxes (a Sentry's or Moss
+        /// Knight's "… Range", hero detectors), children bigger than the foe, were being landed on.
+        /// </summary>
         private static HealthManager LiveFoe(Collider2D c, string scene)
         {
             HealthManager hm = c.GetComponentInParent<HealthManager>();
-            return hm != null && !hm.isDead && hm.gameObject.activeInHierarchy && SceneObjects.IsLiveFoe(hm.gameObject, scene) ? hm : null;
+            if (hm == null || hm.isDead || !hm.gameObject.activeInHierarchy || !SceneObjects.IsLiveFoe(hm.gameObject, scene)) return null;
+            if (c.gameObject == hm.gameObject) return hm;
+            if (c.gameObject.layer != 11) return null;
+            string n = c.gameObject.name;
+            if (n.IndexOf("Range", System.StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Detect", System.StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Alert", System.StringComparison.OrdinalIgnoreCase) >= 0) return null;
+            return hm;
         }
 
         // ---------------------------------------------------------------- a hit

@@ -55,14 +55,14 @@ namespace BorrowedLight
         public override string GetVersion()
         {
             Version v = typeof(BorrowedLightMod).Assembly.GetName().Version;
-            string version = $"{v.Major}.{v.Minor}.{v.Build}-slice";
+            string version = $"{v.Major}.{v.Minor}.{v.Build}";
             if (!OldName.OldBuildLoaded) return version;
             LogError("Deity Run, this mod under its old name, is installed too: close the game and delete its folder, Mods/DeityRun");
             return version + " (DELETE THE OLD Mods/DeityRun FOLDER)";
         }
 
         /// <summary>The rescuable NPCs, loaded from their home rooms so they can stand in Dirtmouth.</summary>
-        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).Concat(Hub.ShellScouts.PreloadNames()).Concat(Challenges.HollowKnightBoss.PreloadNames()).Concat(Challenges.CellJobbers.PreloadNames()).Concat(Challenges.KnockoutPose.PreloadNames()).ToList();
+        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).Concat(Hub.ShellScouts.PreloadNames()).Concat(Challenges.HollowKnightBoss.PreloadNames()).Concat(Challenges.CellJobbers.PreloadNames()).Concat(Challenges.KnockoutPose.PreloadNames()).Concat(Hub.ShellPoster.PreloadNames()).ToList();
 
         public override void Initialize(Dictionary<string, Dictionary<string, UnityEngine.GameObject>> preloadedObjects)
         {
@@ -95,6 +95,8 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Jobbers: {e}"); }
             try { Challenges.KnockoutPose.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Knockout: {e}"); }
+            try { Hub.ShellPoster.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Poster: {e}"); }
             try { Hub.ShellScouts.Save(preloadedObjects); Modding.ModHooks.HeroUpdateHook += () => { Hub.ShellScouts.LogKnight(HeroController.instance); Hub.ClipDump.Maybe(HeroController.instance); }; }
             catch (Exception e) { LogError($"Scouts: {e}"); }
             try { CarapaceBench.Save(preloadedObjects); }
@@ -143,6 +145,9 @@ namespace BorrowedLight
                 catch (Exception e) { LogWarn($"Down the well: couldn't refresh the foes: {e.Message}"); }
                 return next;
             };
+            // 0.9.295: the HUD's masks wait 9.75 s to appear in a save that has never been in King's Pass (its
+            // opening), and no lifeblood can be added until they have. A run never goes there: no wait.
+            ModHooks.GetPlayerBoolHook += (name, orig) => orig || (name == nameof(PlayerData.enteredTutorialFirstTime) && LS != null && LS.IsBorrowedLight);
             // A new save must not inherit the loop state of the last one loaded.
             ModHooks.NewGameHook += () =>
             {
@@ -151,6 +156,7 @@ namespace BorrowedLight
                     IsBorrowedLight = BorrowedLightModeConstructor.Starting,
                     Deity = BorrowedLightModeConstructor.Starting ? BorrowedLightModeConstructor.ChosenDeity : null,
                 };
+                LS.ShellHatchDue = LS.IsBorrowedLight && LS.Deity == "Shell" && GS.ShellHatch;   // 0.9.285
                 if (LS.IsBorrowedLight && BorrowedLightModeConstructor.ChosenTithes != null)
                 {
                     LS.Tithes = new HashSet<string>(BorrowedLightModeConstructor.ChosenTithes);
@@ -193,11 +199,10 @@ namespace BorrowedLight
             BroodMitosis.Hook();
             Hitches.Hook();
             WombSoul.Hook();
-            // SwarmScout's look-and-log is no longer hooked (0.9.122): its findings are in, and logging a
-            // whole Grimmchild with its machines on first sight cost a stutter. Its Divine preload stays.
             DevouringSwarm.Hook();
             GuardianRewards.HookGrimmLevel();
             ChildAim.Hook();
+            BroodKin.Hook();
             ShadeAlly.Hook();
             ExcessFavors.Hook();
             AreaTitles.Hook();
@@ -207,6 +212,7 @@ namespace BorrowedLight
             RoomTweaks.Hook();
             SecretFound.Hook();
             ShellLifeblood.Hook();
+            ShellShed.Hook();   // 0.9.285: Focus + Up sheds lifeblood under Heavy Carapace
             ShellRiotShield.Hook();
             ShellGrenade.Hook();
             PalePlancha.Hook();
@@ -218,6 +224,7 @@ namespace BorrowedLight
             GrimmTent.Hook();
             Stags.Hook();
             Letters.Hook();
+            Hub.CharmHint.Hook();   // 0.9.295
             Hub.CorniferMap.Hook();   // 0.9.213: a read letter's map, on Quick Map in its descent
             Wanderers.Hook();
             Challenges.ChallengeRun.Hook();
@@ -429,6 +436,21 @@ namespace BorrowedLight
                 catch (Exception e) { LogError($"Missed abilities: {e}"); }
             }
 
+            try { AreaTitles.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Area titles: {e}"); }
+
+            // 0.9.295: the charm message, once a run, where the Knight first sits.
+            try { Hub.CharmHint.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Charm hint: {e}"); }
+
+            // 0.9.285: a new Shell run hatches from a lifeblood cocoon in the dark.
+            try { Hub.ShellHatch.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Hatch: {e}"); }
+
+            // 0.9.283: the Shell in a Cell poster, once won, hangs in Dirtmouth and the plaza.
+            try { Hub.ShellPoster.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Poster: {e}"); }
+
             // 0.9.221: the base game's Cornifer is away on the challenge courses too.
             if (!LS.LoopActive && Challenges.ChallengeRun.Active)
             {
@@ -469,8 +491,6 @@ namespace BorrowedLight
             try { GrimmTent.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Grimm's tent: {e.Message}"); }
             GuardianRewards.ApplyGrimmchild();
-            // TitheScout no longer runs (0.9.122): its findings are in the 0.9.118 log, and searching
-            // every loaded sound in each room for "step" cost time on every room change.
             try { GrimmNursery.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Nursery: {e.Message}"); }
             try { RoomTweaks.OnRoomEntered(scene); }
@@ -489,6 +509,7 @@ namespace BorrowedLight
             {
                 LS.RunSeed = GS.FixedSeed != 0 ? GS.FixedSeed : new Random().Next(1, int.MaxValue);
                 LS.DoorExits = GS.LoopDoors;   // 0.9.191: a run's rooms keep the rules it began with
+                LS.AbilityRocks = GS.AbilityOnRocks;   // 0.9.295
             }
         }
 
@@ -520,6 +541,7 @@ namespace BorrowedLight
             LS.Layout = layout;
             LS.Links = layout.AllLinks();
             LoopChain.SetLayout(layout);
+            LS.RoomsByLoop[loop] = Director.RoomsOf(layout, LoopChain.StartScene);   // 0.9.293: the next keeps clear of them
 
             LS.LoopActive = true;
             LS.GuardianDefeated = false;
@@ -597,6 +619,7 @@ namespace BorrowedLight
             {
                 LS.RunSeed = GS.FixedSeed != 0 ? GS.FixedSeed : new Random().Next(1, int.MaxValue);
                 LS.DoorExits = GS.LoopDoors;   // 0.9.191: a run's rooms keep the rules it began with
+                LS.AbilityRocks = GS.AbilityOnRocks;   // 0.9.295
             }
             LoopLayout layout = GenerateLayout(loop);
             LS.PendingLayout = layout;
@@ -656,6 +679,7 @@ namespace BorrowedLight
                     || before.TryGetValue("LEFTDASH", out int ld) && ld > 0;
                 LoopPlan plan = LoopPlans.For(loop, GS.LoopLength, guardian, route, leftWayOpen);
                 plan.AllowDoors = LS.DoorExits;
+                plan.AbilityOnRocks = LS.AbilityRocks;
                 // 0.9.262: a Shell run without the Pale Plancha keeps a way to the Mask Maker's own room
                 // ready off a side branch; it opens only in a descent that qualifies (MaskMakerVisit).
                 if (Blessings.BlessingRules.Current?.Id == "Shell" && !LS.PlanchaOwned)
@@ -669,6 +693,25 @@ namespace BorrowedLight
                 plan.NoFoes = s => RoomFoes.Empty(s, infected);
                 // Abilities the room logic leans on most can't be walked past (0.9.61).
                 plan.AbilityRequired = key != null && AbilitySchedule.Required(key);
+                // 0.9.293: the Director. The last descent's rooms are kept out where the way allows, the main path
+                // holds one huge, packed room at most, and the best-paced of the layouts tried is the one used.
+                bool directed = GS.DirectorOn;
+                List<string> lastRooms = RoomsOfLoop(loop - 1), olderRooms = RoomsOfLoop(loop - 2);
+                Func<string, int> heat = s => RoomLog.HeatOf(s, infected, data);
+                if (directed)
+                {
+                    plan.Avoid = new HashSet<string>(lastRooms);
+                    plan.IsHuge = s => heat(s) == Director.Huge;
+                    plan.ShrineOnRocks = GS.ShrineOnRocks;
+                }
+                // While the Brood's young can starve, a room with next to nothing to eat counts as empty: never two
+                // in a row on the main path, and few of them. The last tries go back to truly empty rooms.
+                bool feeding = directed && Tithes.IsOn(Tithes.DevouringSwarm);
+                Func<string, bool> lean = s => RoomFoes.Count(s, infected) is int foes && foes <= GS.DirectorLeanFoes;
+                if (feeding) plan.NoFoes = lean;
+                var othersSpots = new HashSet<string>(usedElsewhere);
+                othersSpots.ExceptWith(LS.SpentSpots);
+                Func<string, bool> canPlaceSpent = l => LoopPlacements.CanPlaceAt(l) && !othersSpots.Contains(l);
                 if (loop == 1 && leftWayOpen && GS.HornetLeadsTheWay)
                     Log("Loop 1: no Hornet's lead (the cloak isn't this loop's new ability, or claw or wings already get past Fungus1_02's left exit)");
 
@@ -681,10 +724,22 @@ namespace BorrowedLight
                 string sig = AbilitySignature();
                 int savedTry = LS.LayoutTryByLoop.TryGetValue(loop, out string saved) && saved.StartsWith(sig + "|")
                     && int.TryParse(saved.Substring(sig.Length + 1), out int st) ? st : -1;
-                LoopLayout best = null; int bestScore = int.MaxValue, bestTry = -1, tried = 0; string bestSummary = null;
+                LoopLayout best = null; double bestScore = double.MaxValue; int bestTry = -1, tried = 0; string bestSummary = null;
+                bool any = false, reused = false;
+                var choosing = Stopwatch.StartNew();
                 for (int attempt = 0; attempt < 20; attempt++)
                 {
+                    // The last tries are only for a descent that has found nothing yet.
+                    if (best != null && attempt >= Director.LastResort) break;
                     int seed = unchecked(LS.RunSeed * 31 + loop * 1009 + attempt);
+                    if (directed) Director.Relax(plan, attempt, GS.DirectorHugeLimit);
+                    if (feeding && attempt == Director.LastResort) plan.NoFoes = s => RoomFoes.Empty(s, infected);
+                    bool reuseSpent = Director.ReuseSpent(attempt, any);
+                    if (reuseSpent && !reused)
+                    {
+                        reused = true;
+                        Log($"Loop {loop}: nothing fits with the spots left; spots spent earlier in the run may be used again");
+                    }
                     if (attempt == 15 && plan.LateSideRoom != null)
                     {
                         // No late room could take it: back off the well, where it always fits.
@@ -711,7 +766,7 @@ namespace BorrowedLight
                     }
                     var timer = Stopwatch.StartNew();
                     LoopLayout layout = new LoopGenerator(data, plan, before, after, key?.Item,
-                        canPlace, seed).Generate();
+                        reuseSpent ? canPlaceSpent : canPlace, seed).Generate();
                     timer.Stop();
 
                     if (layout == null)
@@ -719,6 +774,7 @@ namespace BorrowedLight
                         Log($"No loop for seed {seed} ({timer.ElapsedMilliseconds} ms); retrying");
                         continue;
                     }
+                    any = true;
                     // A locked branch is still preferred over an open one (0.9.261) for a loop with an ability.
                     if (key != null && !layout.Branches.Any(b => !b.Open) && attempt < 9 && plan.RequiredScene == null)
                     {
@@ -726,28 +782,38 @@ namespace BorrowedLight
                         continue;
                     }
                     if (savedTry >= 0 && attempt < savedTry) continue;   // laid out before: the same try again
-                    int score = 0; string summary = null;
-                    if (savedTry < 0 && GS.MapTries > 1)
+                    if (savedTry >= 0)
                     {
-                        score = Hub.CorniferMap.Score(layout, out summary);
-                        tried++;
-                        if (score > 0 && score < bestScore) { best = layout; bestScore = score; bestTry = attempt; bestSummary = summary; }
-                        // Keep looking while the map's untidy, short of the tries allowed and of the tries that
-                        // start relaxing the loop's rules (12 on).
-                        if (score > 0 && tried < GS.MapTries && attempt < 11) continue;
-                        if (score > 0) { layout = best; attempt = bestTry; score = bestScore; summary = bestSummary; }
+                        LS.LayoutTryByLoop[loop] = sig + "|" + attempt;
+                        Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {attempt + 1}) in {timer.ElapsedMilliseconds} ms; the same try as before");
+                        return Dreamed(WithGuardian(layout, pick, guardian), dream);
                     }
-                    LS.LayoutTryByLoop[loop] = sig + "|" + attempt;
-                    Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {attempt + 1}) in {timer.ElapsedMilliseconds} ms" +
-                        (plan.AbilityRequired ? $"; {key.Item} is needed to finish it" : "") +
-                        (savedTry >= 0 ? "; the same try as before" : score < 0 ? "; the game's map isn't loaded, so its map wasn't checked" :
-                         GS.MapTries > 1 ? $"; Cornifer's map {(score == 0 ? "joins up cleanly" : $"scores {score}")} (best of {tried}: {summary})" : ""));
-                    return Dreamed(WithGuardian(layout, pick, guardian), dream);
+
+                    // How well this one does: its pace (the Director), and how cleanly its map joins up (0 clean; -1: no map loaded).
+                    string mapNote = "not checked", pace = null;
+                    int mapScore = GS.MapTries > 1 ? Hub.CorniferMap.Score(layout, out mapNote) : 0;
+                    double score = Math.Max(0, mapScore);
+                    if (directed)
+                        score = Director.Score(layout, loop, LoopChain.StartScene, heat, GS.DirectorHugeLimit, lastRooms, olderRooms,
+                                    feeding ? lean : null, GS.DirectorLeanLimit, GS.DirectorBenchWeight, out pace)
+                                + score * GS.DirectorMapWeight;
+                    tried++;
+                    if (score < bestScore)
+                    {
+                        best = layout; bestScore = score; bestTry = attempt;
+                        bestSummary = (pace != null ? $"Director: {pace}; " : "") +
+                            (mapScore < 0 ? "the game's map isn't loaded, so its map wasn't checked" : $"Cornifer's map scores {mapScore} ({mapNote})");
+                    }
+                    // Keep looking for a better one, short of the tries allowed and of the time.
+                    if (score > 0 && tried < GS.MapTries && (!directed || choosing.Elapsed.TotalSeconds < GS.DirectorSeconds)) continue;
+                    break;
                 }
                 if (best != null)
                 {
                     LS.LayoutTryByLoop[loop] = sig + "|" + bestTry;
-                    Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {bestTry + 1}); Cornifer's map scores {bestScore} (best of {tried}: {bestSummary})");
+                    Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {bestTry + 1}; best of {tried}, score {bestScore:0.0}) in {choosing.ElapsedMilliseconds} ms" +
+                        (plan.AbilityRequired ? $"; {key.Item} is needed to finish it" : "") + $". {bestSummary}");
+                    if (best.ShrineLocation == null) LogWarn($"Loop {loop}: no spot on the main path for a charm shrine, so it has none");
                     return Dreamed(WithGuardian(best, pick, guardian), dream);
                 }
                 if (fallback != null)
@@ -768,6 +834,18 @@ namespace BorrowedLight
             if (!Endless.IsDreamLoop(loop)) LS.GuardianByLoop[loop] = fk;   // a dream loop keeps its dream
             LoopLayout fkLayout = WithGuardian(new LoopLayout { MainPath = LoopChain.Fallback() }, fk, GuardianPool.Get(fk.Id));
             return Endless.IsDreamLoop(loop) ? Endless.IntoDream(fkLayout, Endless.ArenaFor(loop, LS.RunSeed)) : fkLayout;
+        }
+
+        /// <summary>
+        /// The rooms of an earlier descent (0.9.293), to keep the next clear of them: as noted when it began,
+        /// or, for a run begun before that was kept, the last descent's own layout. Empty if unknown.
+        /// </summary>
+        private List<string> RoomsOfLoop(int loop)
+        {
+            if (loop < 1) return new List<string>();
+            if (LS.RoomsByLoop.TryGetValue(loop, out List<string> rooms)) return rooms;
+            return loop == LS.LoopsCompleted && !LS.LoopActive && LS.Layout != null
+                ? Director.RoomsOf(LS.Layout, LoopChain.StartScene) : new List<string>();
         }
 
         private GuardianPick PickGuardian(int loop, LogicData data, IReadOnlyDictionary<string, int> items)
@@ -981,6 +1059,7 @@ namespace BorrowedLight
                     $"{report.Secrets}/{report.SecretTotal} secrets, {report.Grubs}/{report.GrubTotal} grubs, {report.Geo} Geo collected, " +
                     $"{report.MasksLost} masks lost in {report.Hits} hits, lost: {report.Lost ?? "nobody"}{(report.Lost != null ? (report.Rescued ? " (rescued)" : " (not rescued)") : "")}" +
                     (report.Missed.Count > 0 ? $", missed: {string.Join(", ", report.Missed)}" : ""));
+                RoomLog.Finish($"loop {report.Loop} cleared");
                 LoopReportScreen.Show(report);
             }
             catch (Exception e)

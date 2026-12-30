@@ -23,6 +23,42 @@ namespace BorrowedLight.Hub
     /// </summary>
     internal sealed class ChallengeCall : MonoBehaviour
     {
+        /// <summary>
+        /// 0.9.300 (user): the call in words too, "Medium challenge is now open", high in the middle of the screen from the
+        /// gate's sound on. If both open in one call, the second goes under the first.
+        /// </summary>
+        private sealed class ChallengeNote : MonoBehaviour
+        {
+            private static ChallengeNote instance;
+            private CanvasGroup group;
+            private UnityEngine.UI.Text text;
+            private float left;
+
+            public static void Say(string line)
+            {
+                if (string.IsNullOrEmpty(line)) return;
+                if (instance == null)
+                {
+                    GameObject go = Hud.Canvas("BorrowedLight Challenge Note", 70, out CanvasGroup g);
+                    instance = go.AddComponent<ChallengeNote>();
+                    instance.group = g;
+                    g.alpha = 0f;
+                    instance.text = Hud.Label(go.transform, "Note", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -230f), 44, TextAnchor.UpperCenter);
+                }
+                instance.text.text = instance.left > 0f ? instance.text.text + "\n" + line : line;
+                instance.left = Mathf.Max(1f, BorrowedLightMod.GS.ChallengeOpenTextTime);
+                BorrowedLightMod.Instance.Log($"Challenge call: the note, \"{line}\"");
+            }
+
+            private void Update()
+            {
+                bool show = left > 0f && Hud.Playing();
+                if (show) left -= Time.deltaTime;
+                group.alpha = Mathf.MoveTowards(group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * (show ? 2f : 1.2f));
+                if (left <= 0f && group.alpha <= 0f) { Destroy(gameObject); instance = null; }
+            }
+        }
+
         private float settled;
         private bool calling;
 
@@ -104,6 +140,7 @@ namespace BorrowedLight.Hub
                 if (open != null) Sfx.Play(open, Mathf.Clamp01(BorrowedLightMod.GS.ChallengeOpenVolume));
                 BorrowedLightMod.Instance.Log($"Challenge call: the {c.Side.ToLower()} course is open (needs {string.Join(", ", c.Needs)}); the Knight looks up {c.Side.ToLower()}" +
                     $" (clip {look ?? "none found"}; open sound {(open != null ? open.name : $"none (\"{BorrowedLightMod.GS.ChallengeOpenSound}\" not loaded)")})");
+                ChallengeNote.Say(c.Side == "Left" ? BorrowedLightMod.GS.ChallengeOpenTextLeft : BorrowedLightMod.GS.ChallengeOpenTextRight);
                 float hold = Mathf.Max(0.5f, BorrowedLightMod.GS.ChallengeCallHold);
                 float beckonAt = Mathf.Clamp(BorrowedLightMod.GS.ChallengeBeckonDelay, 0f, hold);
                 yield return new WaitForSeconds(beckonAt);

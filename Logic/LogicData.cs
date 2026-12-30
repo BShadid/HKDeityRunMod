@@ -35,6 +35,25 @@ namespace BorrowedLight.Logic
         /// <summary>Every location in each of the Randomizer's pools (Charm, Mask, ...), shops and NPCs included.</summary>
         public readonly Dictionary<string, List<string>> LocationsByPool = new Dictionary<string, List<string>>();
 
+        /// <summary>
+        /// 0.9.293: how many of each watched thing lie in a room, by pool ("Cocoon", "Soul" for soul totems,
+        /// "Egg" for rancid eggs), then by scene. For the room log only; no rule reads it.
+        /// </summary>
+        public readonly Dictionary<string, Dictionary<string, int>> Watched = new Dictionary<string, Dictionary<string, int>>();
+
+        /// <summary>
+        /// 0.9.293: geo rocks by room, with what it takes to reach them. Only a charm shrine may stand in a
+        /// rock's place, and only when the main path has no ordinary spot: abilities and caches never do.
+        /// </summary>
+        public readonly Dictionary<string, List<KeyValuePair<string, LogicExpr>>> RocksByScene =
+            new Dictionary<string, List<KeyValuePair<string, LogicExpr>>>();
+
+        /// <summary>0.9.293: what it takes to reach a room's bench, by room. Toll benches count: the Knight can pay.</summary>
+        public readonly Dictionary<string, List<LogicExpr>> BenchesByScene = new Dictionary<string, List<LogicExpr>>();
+
+        public int WatchedIn(string pool, string scene) =>
+            Watched.TryGetValue(pool, out var byScene) && byScene.TryGetValue(scene, out int n) ? n : 0;
+
         /// <summary>Rooms where a movement ability or spell sits in the base game. Never used in loops.</summary>
         public readonly HashSet<string> SkillScenes = new HashSet<string>();
 
@@ -94,6 +113,10 @@ namespace BorrowedLight.Logic
                 foreach (GateInfo g in gates) Walk(g.Logic);
             if (PickupsByScene.TryGetValue(scene, out var pickups))
                 foreach (var p in pickups) Walk(p.Value);
+            if (RocksByScene.TryGetValue(scene, out var rocks))
+                foreach (var r in rocks) Walk(r.Value);
+            if (BenchesByScene.TryGetValue(scene, out var benches))
+                foreach (LogicExpr b in benches) Walk(b);
 
             while (pending.Count > 0)
             {

@@ -41,8 +41,8 @@ namespace BorrowedLight
             new IMenuMod.MenuEntry(
                 name: "Give a Charm Token",
                 values: new[] { "-", "Give one" },
-                description: "Testing (0.9.231): one Charm Token for the loaded save, to copy a charm at the exchange machine",
-                saver: v => { if (v == 1 && BorrowedLightMod.LS != null) { BorrowedLightMod.LS.CharmTokens++; BorrowedLightMod.LS.CharmTokensEarned++; BorrowedLightMod.Instance.Log($"Dev: a Charm Token given ({BorrowedLightMod.LS.CharmTokens} held)"); } },
+                description: "Testing (0.9.231): one Charm Token for the loaded save, to copy a charm at the exchange machine; its pickup message shows once unpaused",
+                saver: v => { if (v == 1 && BorrowedLightMod.LS != null) { BorrowedLightMod.LS.CharmTokens++; BorrowedLightMod.LS.CharmTokensEarned++; BorrowedLightMod.Instance.Log($"Dev: a Charm Token given ({BorrowedLightMod.LS.CharmTokens} held)"); Blessings.TokenShine.ShowMessage(); } },
                 loader: () => 0),
 
             new IMenuMod.MenuEntry(
@@ -55,7 +55,7 @@ namespace BorrowedLight
             new IMenuMod.MenuEntry(
                 name: "Pocket Bench for any blessing",
                 values: new[] { "Off", "On" },
-                description: "Testing (0.9.242): the Shell's pocket bench (Super Dash + Dash, once a descent) whatever the blessing",
+                description: "Testing (0.9.242): the Shell's pocket bench (Focus + Down, once a descent) whatever the blessing",
                 saver: v => { BorrowedLightMod.GS.TestPocketBench = v == 1; BorrowedLightMod.Instance.Log($"Dev: pocket bench for any blessing {(v == 1 ? "on" : "off")}"); },
                 loader: () => BorrowedLightMod.GS.TestPocketBench ? 1 : 0),
 
@@ -86,6 +86,13 @@ namespace BorrowedLight
                 description: "Testing (0.9.256): any foe the Plancha finishes gets the bell and the KNOCKOUT! card, not just the loop's guardian",
                 saver: v => { BorrowedLightMod.GS.PlanchaKnockoutAnyFoe = v == 1; BorrowedLightMod.Instance.Log($"Dev: Plancha knockouts on any foe {(v == 1 ? "on" : "off")}"); },
                 loader: () => BorrowedLightMod.GS.PlanchaKnockoutAnyFoe ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Shell in a Cell poster without winning",
+                values: new[] { "Off", "On" },
+                description: "Testing (0.9.283): the poster hangs in Dirtmouth and the Market Plaza without a knockout (enter the room again to see it)",
+                saver: v => { BorrowedLightMod.GS.TestShellPoster = v == 1; BorrowedLightMod.Instance.Log($"Dev: Shell in a Cell poster without winning {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestShellPoster ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Mask Maker in every Shell descent",

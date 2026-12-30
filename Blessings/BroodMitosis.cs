@@ -22,7 +22,6 @@ namespace BorrowedLight.Blessings
     /// </summary>
     internal sealed class BroodMitosis : MonoBehaviour
     {
-        private static BroodMitosis instance;
 
         private HashSet<int> showing = new HashSet<int>();   // originals active at the last look
         private readonly HashSet<string> named = new HashSet<string>();
@@ -37,7 +36,7 @@ namespace BorrowedLight.Blessings
         {
             var go = new GameObject("BorrowedLight Mitosis");
             DontDestroyOnLoad(go);
-            instance = go.AddComponent<BroodMitosis>();
+            go.AddComponent<BroodMitosis>();
             // A hatchling's twin stays in the room it was made in (0.9.79): the next room's hatchlings
             // get twins of their own.
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) =>

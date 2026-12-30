@@ -6,7 +6,7 @@ using UnityEngine;
 namespace BorrowedLight.Hub
 {
     /// <summary>
-    /// The Mask Maker on the way down (0.9.259; spec: the project doc "shell-boss-moves"). On a Shell
+    /// The Mask Maker on the way down (0.9.259). On a Shell
     /// run, a descent that starts with the Knight carrying PlanchaMasks (6) lifeblood masks opens a way
     /// to his own room, Room_Mask_Maker, off a free exit of a side branch's room (0.9.262, the user's
     /// tweak: a copy of him was too wide to stand anywhere else; 0.9.260 put the copy at a branch's end,

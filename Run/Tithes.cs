@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using BorrowedLight.Rewards;
 using ItemChanger;
 using ItemChanger.UIDefs;
 
@@ -30,7 +29,7 @@ namespace BorrowedLight.Run
     /// menu beside the blessing cards for every run after. A death, as ever, ends the run.
     ///
     /// Built so far: Cracked Shell, Brittle, Infected, Ascended Dreams, Tithe, The Hunt, (0.9.103)
-    /// Devouring Swarm, (0.9.132) Heavy Carapace, (0.9.144) Hesitation, (0.9.197) Copper Nail and (0.9.233) Uncontrolled. The others are planned (README, Tithes) and show nowhere yet.
+    /// Devouring Swarm, (0.9.132) Heavy Carapace, (0.9.144) Hesitation, (0.9.197) Copper Nail and (0.9.233) Uncontrolled. The others are planned (docs/DEVELOPING.md, Tithes) and show nowhere yet.
     /// </summary>
     internal static class Tithes
     {

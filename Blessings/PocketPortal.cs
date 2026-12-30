@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -54,11 +53,15 @@ namespace BorrowedLight.Blessings
             {
                 ct.position = new Vector3(center.x, center.y, was.z);
                 cam.targetTexture = rt;
+                // 0.9.289 (user: the window's Dirtmouth wasn't always centred on the bench): the camera's projection
+                // is set as it renders (tk2dCamera resets it each time), so the bench is found on the picture after
+                // the render, with the projection actually used, not before it.
+                cam.Render();
                 Vector3 mid = cam.WorldToScreenPoint(center);
                 Vector3 left = cam.WorldToScreenPoint(center - new Vector3(diameter / 2f, 0f, 0f));
                 Vector3 right = cam.WorldToScreenPoint(center + new Vector3(diameter / 2f, 0f, 0f));
                 int size = Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(right.x - left.x)), 16, Mathf.Min(rt.width, rt.height));
-                cam.Render();
+                BorrowedLightMod.Instance.Log($"Pocket bench: {what} at ({mid.x:0}, {mid.y:0}) on a {rt.width}x{rt.height} picture (its middle {rt.width / 2}, {rt.height / 2})");
                 RenderTexture.active = rt;
                 int x0 = Mathf.Clamp(Mathf.RoundToInt(mid.x - size / 2f), 0, rt.width - size);
                 int y0 = Mathf.Clamp(Mathf.RoundToInt(mid.y - size / 2f), 0, rt.height - size);
@@ -273,8 +276,6 @@ namespace BorrowedLight.Blessings
         private float diameterPx, glideFromD, glideStart, glideLength;
         private bool placed;
         private Mode mode = Mode.Track;
-
-        public static bool Covering => instance != null && instance.outside != null && instance.outside.color.a > 0.01f;
 
         private static PocketFade Get()
         {

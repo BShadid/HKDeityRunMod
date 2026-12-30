@@ -43,7 +43,6 @@ namespace BorrowedLight.Challenges
         // from the floor to her hunched, panting stance, as at the end of her fights).
         private const string HornetBossScene = "GG_Hornet_1", HornetBossPath = "Boss Holder/Hornet Boss 1";
         internal static tk2dSpriteAnimation HornetBossLib;
-        private static GameObject hornetBoss;
 
         // 0.9.271: Hornet herself, standing, for after the knockout (in his Hornet scenes she's drawn in his own
         // pictures): the temple's Hornet, the one met at the door.
@@ -73,7 +72,6 @@ namespace BorrowedLight.Challenges
             {
                 UnityEngine.Object.DontDestroyOnLoad(hbo);
                 hbo.SetActive(false);
-                hornetBoss = hbo;
                 HornetBossLib = hbo.GetComponentInChildren<tk2dSpriteAnimator>(true)?.Library;
                 BorrowedLightMod.Instance.Log($"Hollow Knight: Hornet's boss pictures kept from {HornetBossScene}/{HornetBossPath} ({HornetBossLib?.name ?? "no library"}; Wounded {(HornetBossLib?.GetClipByName("Wounded") != null ? "found" : "missing")})");
             }

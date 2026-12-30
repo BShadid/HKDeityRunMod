@@ -1,0 +1,371 @@
+using System;using System.Collections;using System.Collections.Generic;using System.Diagnostics;using System.Linq;
+using BorrowedLight.Generation;using BorrowedLight.Logic;using BorrowedLight.Run;using UnityEngine;
+namespace UnityEngine{public static class Time{public static float time=0,deltaTime=0;} public static class Mathf{public static float Max(float a,float b)=>Math.Max(a,b);public static int RoundToInt(float f)=>(int)Math.Round(f);} public class WaitForSeconds{public WaitForSeconds(float f){}} public class MonoBehaviour{}}
+public class GameManager{public static GameManager instance=new GameManager();public string sceneName;public float sceneWidth=100,sceneHeight=40;public void StartCoroutine(IEnumerator e){while(e.MoveNext()){}}}
+public class CS{public bool focusing;} public class HeroController{public static HeroController instance=new HeroController();public CS cState=new CS();}
+public class PlayerData{public bool atBench;public int MPCharge=33,charmSlots=5,charmSlotsFilled=7;public static PlayerData instance=new PlayerData();public int hp=5;public int GetInt(string n)=>n=="health"?hp:0;}
+namespace BorrowedLight{
+    public sealed class RoomTally
+    {
+        public int Descents;         // descents it was entered in (the record across runs only)
+        public int Visits, Hits, Masks;
+        public int Close;            // blows that left the Knight on their last mask, or none
+        public float Seconds;
+        public int Width, Height;    // the room's size in tiles, 0 if not measured
+        public int Parryable;        // foes with an attack the nail can clash with, the most seen
+        public int Parries;          // clashes landed there
+        public int Kills;            // foes that died there
+        public int Returns, Refilled; // times come back to, and the most foes back beyond those left alive (a refuelling stop)
+        public int Rests;            // times the Knight sat at its bench
+        public int Starved;          // the Brood's young that starved there
+        public float StarvedSeconds; // with at least one of them starved
+        public float DrySeconds;     // past the Sage's Fade delay without gaining soul
+    }
+
+    /// <summary>What a whole descent showed about each deity's tithes and favors (0.9.293, Run/RoomLog.cs). Watched only.</summary>
+    public sealed class DescentWatch
+    {
+        public int SoulGains, DryGaps;             // gains of soul, and gaps between them longer than the Fade delay
+        public float LongestDry, DryPast, EmptySoul;  // longest gap; time past the delay in all; time with no soul at all
+        public int BankAtDrop = -1, Banked;        // the Shell's Bloodbank at the drop, and lifeblood put in since
+        public int MostOver, ExtraMasks;           // notches over the limit at most; masks the Excess's new rule would have added
+        public float Watched, Over, OverNotches, Bare;  // time watched; time over the limit, and notches over times time; time with notches empty
+    }
+
+public class GlobalSettings{public bool SpellFirst=true,HornetLeadsTheWay=true,DirectorOn=true;public int LoopLength=15,MapTries=10,DirectorHugeLimit=1;public float DirectorMapWeight=0.25f,DirectorSeconds=1.5f;public string ForceGuardian="";public int DirectorLeanFoes=2,DirectorLeanLimit=3;public float WatchFadeDelay=5f;public double DirectorBenchWeight=double.Parse(Environment.GetEnvironmentVariable("BW")??"8");public bool ShrineOnRocks=Environment.GetEnvironmentVariable("SR")!="0";public Dictionary<string,RoomTally> RoomHistory=new Dictionary<string,RoomTally>();}
+public class LocalSettings{public string Deity="Blade";public int RunSeed,LoopsCompleted,MapTier;public bool AbilityRocks=Environment.GetEnvironmentVariable("AR")!="0";public bool DoorExits=true,PlanchaOwned,LoopActive;public LoopLayout Layout;public bool GuardianDefeated;public int ShellBankedBlue;public DescentWatch Watch=new DescentWatch();public HashSet<string> SpentSpots=new HashSet<string>();
+ public Dictionary<int,string> LayoutTryByLoop=new Dictionary<int,string>();public Dictionary<int,GuardianPick> GuardianByLoop=new Dictionary<int,GuardianPick>();public Dictionary<int,List<string>> RoomsByLoop=new Dictionary<int,List<string>>();public Dictionary<string,RoomTally> RoomTallies=new Dictionary<string,RoomTally>();}
+public static class LoopChain{public const string StartScene="Crossroads_01";public static HashSet<string> S=new HashSet<string>();public static bool IsChainScene(string s)=>S.Contains(s);public static List<ChainLink> Fallback()=>new List<ChainLink>{new ChainLink{Exit="FALL[a]",Entry="FALLBACK[a]"}};}
+public class BorrowedLightMod{public static GlobalSettings GS=new GlobalSettings();public static LocalSettings LS=new LocalSettings();public static BorrowedLightMod Instance=new BorrowedLightMod();public static bool Print=false;public static int Fallbacks=0;public static List<long> Ms=new List<long>();
+ public void Log(string s){if(Print)Console.WriteLine(s);} public void LogError(string s){Console.WriteLine("ERROR "+s);} public void LogWarn(string s){if(s.Contains("fallback chain"))Fallbacks++; if(Print)Console.WriteLine("WARN "+s);}
+ public LoopLayout Gen(int l){var w=Stopwatch.StartNew();var r=GenerateLayout(l);Ms.Add(w.ElapsedMilliseconds);return r;} private GuardianPick ShapeFor(int l,LogicData d,IReadOnlyDictionary<string,int> i)=>null;
+        private static string AbilitySignature() =>
+            string.Join(",", Abilities.Current().OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"));
+
+        private LoopLayout GenerateLayout(int loop)
+        {
+            try
+            {
+                LogicData data = RandoDataLoader.Load();
+                Dictionary<string, int> before = Abilities.Current();
+                LoopPlans.Opening opening = LoopPlans.OpeningFor(loop);
+                if (opening != null)
+                {
+                    // The opening's spell is in hand by the first generated room (its gate needs it),
+                    // so the loop's scheduled ability, if it's that spell, is already had.
+                    foreach (var kv in opening.Gives)
+                        if (!before.TryGetValue(kv.Key, out int have) || have < kv.Value) before[kv.Key] = kv.Value;
+                    before["SPELLS"] = before["FIREBALL"] + before["QUAKE"] + before["SCREAM"];
+                }
+
+                // Spent spots (an ability's, or an opened shrine's or cache's) are off limits; a spot
+                // whose shrine or cache was left behind is free again (0.8.7). This loop's own (a
+                // replay) stay allowed, so the same seed reproduces the same loop.
+                var usedElsewhere = LoopPlacements.Unavailable(loop);
+                Func<string, bool> canPlace = l => LoopPlacements.CanPlaceAt(l) && !usedElsewhere.Contains(l);
+
+                // The loop's key ability, unless it has none or the player already has it
+                // (replaying an abandoned loop after picking it up).
+                KeyAbility key = AbilitySchedule.For(loop, LS.RunSeed);
+                if (key != null && AbilitySchedule.AlreadyHas(key, before)) key = null;
+                var after = new Dictionary<string, int>(before);
+                if (key != null) foreach (var kv in key.Terms) after[kv.Key] = kv.Value;
+                // A spell changes the logic's spell total too (SPELLS counts every spell level).
+                after["SPELLS"] = after["FIREBALL"] + after["QUAKE"] + after["SCREAM"];
+
+                // The guardian, fixed the first time the loop is generated: beatable with what the
+                // Knight has by the end of the loop, and not one already fought this run.
+                // Past the last loop in a won save (0.9.73), the loop ends in a Godhome dream instead; it's
+                // still shaped around a world guardian's way in, any one that fits.
+                GuardianInfo dream = Endless.IsDreamLoop(loop) ? Endless.ArenaFor(loop, LS.RunSeed) : null;
+                GuardianPick pick = dream != null ? ShapeFor(loop, data, after) : PickGuardian(loop, data, after);
+                GuardianInfo guardian = GuardianPool.Get(pick.Id);
+                GuardianRoute route = new GuardianRoute { Entry = pick.Entry, Exit = pick.Exit };
+                // Hornet's lead needs the cloak to be this loop's new ability, and left1 locked without it.
+                bool leftWayOpen = key == null || !key.Terms.ContainsKey("LEFTDASH")
+                    || before.TryGetValue("LEFTCLAW", out int lc) && lc > 0 || before.TryGetValue("WINGS", out int w) && w > 0
+                    || before.TryGetValue("LEFTDASH", out int ld) && ld > 0;
+                LoopPlan plan = LoopPlans.For(loop, GS.LoopLength, guardian, route, leftWayOpen);
+                plan.AllowDoors = LS.DoorExits;
+                plan.AbilityOnRocks = LS.AbilityRocks;
+                // 0.9.262: a Shell run without the Pale Plancha keeps a way to the Mask Maker's own room
+                // ready off a side branch; it opens only in a descent that qualifies (MaskMakerVisit).
+                if (Blessings.BlessingRules.Current?.Id == "Shell" && !LS.PlanchaOwned)
+                {
+                    plan.HangRoom = Hub.MaskMakerVisit.RoomDoor;
+                    plan.ExcludedScenes.Add(Hub.MaskMakerVisit.Room);
+                }
+                // 0.9.217: Cornifer's map at level 5 or more finds one more secret way in each descent.
+                if (LS.MapTier >= 5) plan.MaxBranches++;   // 0.9.191: doors in the paths, for runs begun with them
+                bool infected = RoomFoes.Infected;
+                plan.NoFoes = s => RoomFoes.Empty(s, infected);
+                // Abilities the room logic leans on most can't be walked past (0.9.61).
+                plan.AbilityRequired = key != null && AbilitySchedule.Required(key);
+                // 0.9.293: the Director. The last descent's rooms are kept out where the way allows, the main path
+                // holds one huge, packed room at most, and the best-paced of the layouts tried is the one used.
+                bool directed = GS.DirectorOn;
+                List<string> lastRooms = RoomsOfLoop(loop - 1), olderRooms = RoomsOfLoop(loop - 2);
+                Func<string, int> heat = s => RoomLog.HeatOf(s, infected, data);
+                if (directed)
+                {
+                    plan.Avoid = new HashSet<string>(lastRooms);
+                    plan.IsHuge = s => heat(s) == Director.Huge;
+                    plan.ShrineOnRocks = GS.ShrineOnRocks;
+                }
+                // While the Brood's young can starve, a room with next to nothing to eat counts as empty: never two
+                // in a row on the main path, and few of them. The last tries go back to truly empty rooms.
+                bool feeding = directed && Tithes.IsOn(Tithes.DevouringSwarm);
+                Func<string, bool> lean = s => RoomFoes.Count(s, infected) is int foes && foes <= GS.DirectorLeanFoes;
+                if (feeding) plan.NoFoes = lean;
+                var othersSpots = new HashSet<string>(usedElsewhere);
+                othersSpots.ExceptWith(LS.SpentSpots);
+                Func<string, bool> canPlaceSpent = l => LoopPlacements.CanPlaceAt(l) && !othersSpots.Contains(l);
+                if (loop == 1 && leftWayOpen && GS.HornetLeadsTheWay)
+                    Log("Loop 1: no Hornet's lead (the cloak isn't this loop's new ability, or claw or wings already get past Fungus1_02's left exit)");
+
+                // Each loop's seed comes from the run's seed, so a run can be replayed exactly.
+                // A loop with an ability retries until it has at least one locked branch.
+                LoopLayout fallback = null;
+                // 0.9.214: several layouts that work are scored by how cleanly Cornifer's map of them joins
+                // up, and the cleanest kept. The try chosen is saved, so laying the loop out again (a replay,
+                // or after Cornifer's letter) gives the same loop.
+                string sig = AbilitySignature();
+                int savedTry = LS.LayoutTryByLoop.TryGetValue(loop, out string saved) && saved.StartsWith(sig + "|")
+                    && int.TryParse(saved.Substring(sig.Length + 1), out int st) ? st : -1;
+                LoopLayout best = null; double bestScore = double.MaxValue; int bestTry = -1, tried = 0; string bestSummary = null;
+                bool any = false, reused = false;
+                var choosing = Stopwatch.StartNew();
+                for (int attempt = 0; attempt < 20; attempt++)
+                {
+                    // The last tries are only for a descent that has found nothing yet.
+                    if (best != null && attempt >= Director.LastResort) break;
+                    int seed = unchecked(LS.RunSeed * 31 + loop * 1009 + attempt);
+                    if (directed) Director.Relax(plan, attempt, GS.DirectorHugeLimit);
+                    if (feeding && attempt == Director.LastResort) plan.NoFoes = s => RoomFoes.Empty(s, infected);
+                    bool reuseSpent = Director.ReuseSpent(attempt, any);
+                    if (reuseSpent && !reused)
+                    {
+                        reused = true;
+                        Log($"Loop {loop}: nothing fits with the spots left; spots spent earlier in the run may be used again");
+                    }
+                    if (attempt == 15 && plan.LateSideRoom != null)
+                    {
+                        // No late room could take it: back off the well, where it always fits.
+                        Log($"Loop {loop}: couldn't hang {plan.LateSideRoom} off a room near the end; it's off the well instead");
+                        plan.LateSideRoom = null;
+                        if (plan.LateFallback != null) plan.SideRooms.Add(plan.LateFallback);
+                    }
+                    if (attempt == 16 && plan.AbilityRequired)
+                    {
+                        Log($"Loop {loop}: couldn't make {key.Item} needed to finish the loop; it can be walked past this time (it waits in Dirtmouth if it is)");
+                        plan.AbilityRequired = false;
+                    }
+                    if (attempt == 12 && plan.RequiredScene != null)
+                    {
+                        // Twelve tries couldn't fit the required room and its branch: do without.
+                        Log($"Loop {loop}: couldn't fit {plan.RequiredScene} with a branch behind {plan.RequiredLock}; going without");
+                        plan.RequiredScene = null;
+                        plan.RequiredLock = null;
+                    }
+                    if (attempt == 18 && !plan.BranchOptional)
+                    {
+                        Log($"Loop {loop}: no seed fitted a side branch; the last tries may go without");
+                        plan.BranchOptional = true;
+                    }
+                    var timer = Stopwatch.StartNew();
+                    LoopLayout layout = new LoopGenerator(data, plan, before, after, key?.Item,
+                        reuseSpent ? canPlaceSpent : canPlace, seed).Generate();
+                    timer.Stop();
+
+                    if (layout == null)
+                    {
+                        Log($"No loop for seed {seed} ({timer.ElapsedMilliseconds} ms); retrying");
+                        continue;
+                    }
+                    any = true;
+                    // A locked branch is still preferred over an open one (0.9.261) for a loop with an ability.
+                    if (key != null && !layout.Branches.Any(b => !b.Open) && attempt < 9 && plan.RequiredScene == null)
+                    {
+                        fallback = fallback ?? layout;
+                        continue;
+                    }
+                    if (savedTry >= 0 && attempt < savedTry) continue;   // laid out before: the same try again
+                    if (savedTry >= 0)
+                    {
+                        LS.LayoutTryByLoop[loop] = sig + "|" + attempt;
+                        Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {attempt + 1}) in {timer.ElapsedMilliseconds} ms; the same try as before");
+                        return Dreamed(WithGuardian(layout, pick, guardian), dream);
+                    }
+
+                    // How well this one does: its pace (the Director), and how cleanly its map joins up (0 clean; -1: no map loaded).
+                    string mapNote = "not checked", pace = null;
+                    int mapScore = GS.MapTries > 1 ? Hub.CorniferMap.Score(layout, out mapNote) : 0;
+                    double score = Math.Max(0, mapScore);
+                    if (directed)
+                        score = Director.Score(layout, loop, LoopChain.StartScene, heat, GS.DirectorHugeLimit, lastRooms, olderRooms,
+                                    feeding ? lean : null, GS.DirectorLeanLimit, GS.DirectorBenchWeight, out pace)
+                                + score * GS.DirectorMapWeight;
+                    tried++;
+                    if (score < bestScore)
+                    {
+                        best = layout; bestScore = score; bestTry = attempt;
+                        bestSummary = (pace != null ? $"Director: {pace}; " : "") +
+                            (mapScore < 0 ? "the game's map isn't loaded, so its map wasn't checked" : $"Cornifer's map scores {mapScore} ({mapNote})");
+                    }
+                    // Keep looking for a better one, short of the tries allowed and of the time.
+                    if (score > 0 && tried < GS.MapTries && (!directed || choosing.Elapsed.TotalSeconds < GS.DirectorSeconds)) continue;
+                    break;
+                }
+                if (best != null)
+                {
+                    LS.LayoutTryByLoop[loop] = sig + "|" + bestTry;
+                    Log($"Generated loop {loop} (run seed {LS.RunSeed}, attempt {bestTry + 1}; best of {tried}, score {bestScore:0.0}) in {choosing.ElapsedMilliseconds} ms" +
+                        (plan.AbilityRequired ? $"; {key.Item} is needed to finish it" : "") + $". {bestSummary}");
+                    if (best.ShrineLocation == null) LogWarn($"Loop {loop}: no spot on the main path for a charm shrine, so it has none");
+                    return Dreamed(WithGuardian(best, pick, guardian), dream);
+                }
+                if (fallback != null)
+                {
+                    Log($"Generated loop {loop} with no locked branch{(fallback.Branches.Count > 0 ? " (an open side branch instead)" : "")}");
+                    return Dreamed(WithGuardian(fallback, pick, guardian), dream);
+                }
+                LogError($"Couldn't generate loop {loop} in 20 attempts");
+            }
+            catch (Exception e)
+            {
+                LogError($"Loop generation failed: {e}");
+            }
+
+            // The fallback chain ends at False Knight.
+            LogWarn("Using the fallback chain (no ability or branches, False Knight as guardian)");
+            var fk = new GuardianPick { Id = "False_Knight", Entry = "right1", Exit = "left1" };
+            if (!Endless.IsDreamLoop(loop)) LS.GuardianByLoop[loop] = fk;   // a dream loop keeps its dream
+            LoopLayout fkLayout = WithGuardian(new LoopLayout { MainPath = LoopChain.Fallback() }, fk, GuardianPool.Get(fk.Id));
+            return Endless.IsDreamLoop(loop) ? Endless.IntoDream(fkLayout, Endless.ArenaFor(loop, LS.RunSeed)) : fkLayout;
+        }
+
+        /// <summary>
+        /// The rooms of an earlier descent (0.9.293), to keep the next clear of them: as noted when it began,
+        /// or, for a run begun before that was kept, the last descent's own layout. Empty if unknown.
+        /// </summary>
+        private List<string> RoomsOfLoop(int loop)
+        {
+            if (loop < 1) return new List<string>();
+            if (LS.RoomsByLoop.TryGetValue(loop, out List<string> rooms)) return rooms;
+            return loop == LS.LoopsCompleted && !LS.LoopActive && LS.Layout != null
+                ? Director.RoomsOf(LS.Layout, LoopChain.StartScene) : new List<string>();
+        }
+
+        private GuardianPick PickGuardian(int loop, LogicData data, IReadOnlyDictionary<string, int> items)
+        {
+            if (LS.GuardianByLoop.TryGetValue(loop, out GuardianPick saved) && GuardianPool.Get(saved.Id) != null && Endless.Get(saved.Id) == null)
+                return saved;
+
+            // Past the last loop (a won save going on, 0.9.70) the guardians not yet fought come first,
+            // from any tier (Choose falls back to lower tiers once a tier is used up).
+            var fought = LS.GuardianByLoop.Where(kv => kv.Key < loop).Select(kv => kv.Value.Id).ToList();
+            fought.AddRange(LoopPlans.OpeningGuardians());   // Soul Master opens loop 4
+            var chosen = GuardianPool.Choose(loop, LS.RunSeed, data, items, fought);
+
+            GuardianInfo forced = GuardianPool.Get(GS.ForceGuardian);
+            if (!string.IsNullOrEmpty(GS.ForceGuardian))
+            {
+                GuardianRoute r = forced?.Routes.FirstOrDefault(x => GuardianPool.Works(forced, x, data, items, fought));
+                if (r != null) chosen = (forced, r);
+                else LogWarn($"ForceGuardian \"{GS.ForceGuardian}\" isn't a guardian that can be beaten with what you have; ignoring it");
+            }
+            GuardianPick pick;
+            if (chosen.HasValue)
+            {
+                pick = new GuardianPick { Id = chosen.Value.guardian.Id, Entry = chosen.Value.route.Entry, Exit = chosen.Value.route.Exit };
+            }
+            else
+            {
+                LogWarn($"No guardian in tier {GuardianPool.TierFor(loop)} fits loop {loop}; using False Knight");
+                pick = new GuardianPick { Id = "False_Knight", Entry = "right1", Exit = "left1" };
+            }
+            LS.GuardianByLoop[loop] = pick;
+            return pick;
+        }
+
+        private static LoopLayout Dreamed(LoopLayout layout, GuardianInfo dream) =>
+            dream != null ? Endless.IntoDream(layout, dream) : layout;
+
+        private static LoopLayout WithGuardian(LoopLayout layout, GuardianPick pick, GuardianInfo guardian)
+        {
+            layout.GuardianId = pick.Id;
+            layout.GuardianScene = guardian.Scene;
+            layout.GuardianEntry = pick.Entry;
+            layout.GuardianExit = pick.Exit;
+            return layout;
+        }
+
+}
+}
+namespace BorrowedLight.Generation{public static class Abilities{public static Dictionary<string,int> Items;public static Dictionary<string,int> Current()=>new Dictionary<string,int>(Items);}
+ public static class LoopPlacements{public static bool? Opened(string s)=>true;public static bool CanPlaceAt(string l)=>l!="Hallownest_Seal-Greenpath"&&l!="Hallownest_Seal-Crossroads_Well";public static HashSet<string> Unavailable(int loop)=>new HashSet<string>(BorrowedLightMod.LS.SpentSpots);}}
+namespace BorrowedLight.Blessings{public class D{public string Id;} public static class DevouringSwarm{public static bool Active=>BorrowedLightMod.LS.Deity=="Brood";public static bool AnyStarved()=>BorrowedLightMod.LS.RoomTallies.Values.Any(t=>t.Starved>0);} public static class BlessingRules{public static D Current=>new D{Id=BorrowedLightMod.LS.Deity};}}
+namespace BorrowedLight.Hub{public static class Market{public static readonly string[] Scenes={"Ruins2_04","Room_Charm_Shop","Fungus2_26","Room_nailsmith","Ruins1_05b","Room_Jinn","Crossroads_38","Room_Mender_House","Fungus2_01","Room_nailmaster","Room_nailmaster_02","Room_nailmaster_03"};}
+ public static class MaskMakerVisit{public const string Room="Room_Mask_Maker",RoomDoor="Room_Mask_Maker[right1]";}
+ public static class CorniferMap{static Random r=new Random(3);public static int Score(LoopLayout l,out string s){s="stand-in";return r.Next(3)*10+r.Next(8);}}}
+namespace BorrowedLight.Challenges{public static class ChallengeCourses{public static readonly string[] Scenes={"Deepnest_East_06","Fungus2_17","Waterways_04b","Mines_30","Room_temple","Room_Colosseum_Bronze"};}}
+namespace BorrowedLight.Run{public static class Endless{public static GuardianInfo Get(string id)=>null;public static bool IsDreamLoop(int l)=>false;public static GuardianInfo ArenaFor(int l,int s)=>null;public static LoopLayout IntoDream(LoopLayout l,GuardianInfo g)=>l;}
+ public static class Tithes{public const string DevouringSwarm="S";public static bool IsOn(string s)=>BorrowedLightMod.LS.Deity=="Brood";} public static class RoomFoes{public static int CountNow(string s)=>4;public static string Note(string s,bool i)=>"";public static int ParryableNow(string s)=>s.Length%3;public static bool Infected=>false;static readonly Dictionary<string,int> Known = new Dictionary<string, int>
+        {
+            ["Abyss_01"] = 2, ["Abyss_02"] = 8, ["Abyss_03"] = 0, ["Abyss_03_b"] = 0, ["Abyss_03_c"] = 3, ["Abyss_04"] = 9,
+            ["Abyss_05"] = 0, ["Abyss_06_Core"] = 21, ["Abyss_08"] = 0, ["Abyss_09"] = 15, ["Abyss_15"] = 16, ["Abyss_16"] = 0,
+            ["Abyss_17"] = 15, ["Abyss_20"] = 12, ["Abyss_22"] = 0, ["Abyss_Lighthouse_room"] = 0, ["Cliffs_01"] = 21, ["Cliffs_02"] = 10,
+            ["Cliffs_03"] = 0, ["Cliffs_04"] = 13, ["Cliffs_05"] = 0, ["Cliffs_06"] = 0, ["Crossroads_01"] = 5, ["Crossroads_01|infected"] = 6,
+            ["Crossroads_02"] = 0, ["Crossroads_02|infected"] = 0, ["Crossroads_03"] = 7, ["Crossroads_03|infected"] = 8, ["Crossroads_05"] = 7, ["Crossroads_05|infected"] = 8,
+            ["Crossroads_06"] = 0, ["Crossroads_06|infected"] = 0, ["Crossroads_07"] = 17, ["Crossroads_07|infected"] = 14, ["Crossroads_08"] = 3, ["Crossroads_08|infected"] = 6,
+            ["Crossroads_11_alt"] = 1, ["Crossroads_11_alt|infected"] = 3, ["Crossroads_12"] = 0, ["Crossroads_12|infected"] = 1, ["Crossroads_13"] = 2, ["Crossroads_13|infected"] = 3,
+            ["Crossroads_14"] = 0, ["Crossroads_14|infected"] = 1, ["Crossroads_15"] = 2, ["Crossroads_15|infected"] = 4, ["Crossroads_16"] = 4, ["Crossroads_16|infected"] = 4,
+            ["Crossroads_18"] = 0, ["Crossroads_18|infected"] = 0, ["Crossroads_19"] = 18, ["Crossroads_19|infected"] = 18, ["Crossroads_21"] = 5, ["Crossroads_21|infected"] = 6,
+            ["Crossroads_22"] = 40, ["Crossroads_22|infected"] = 40, ["Crossroads_25"] = 3, ["Crossroads_25|infected"] = 3, ["Crossroads_27"] = 18, ["Crossroads_27|infected"] = 18,
+            ["Crossroads_30"] = 0, ["Crossroads_30|infected"] = 0, ["Crossroads_31"] = 0, ["Crossroads_31|infected"] = 0, ["Crossroads_33"] = 0, ["Crossroads_33|infected"] = 0,
+            ["Crossroads_35"] = 16, ["Crossroads_35|infected"] = 17, ["Crossroads_36"] = 0, ["Crossroads_36|infected"] = 0, ["Crossroads_37"] = 13, ["Crossroads_37|infected"] = 13,
+            ["Crossroads_39"] = 3, ["Crossroads_39|infected"] = 4, ["Crossroads_40"] = 4, ["Crossroads_40|infected"] = 5, ["Crossroads_42"] = 4, ["Crossroads_42|infected"] = 4,
+            ["Crossroads_43"] = 0, ["Crossroads_43|infected"] = 0, ["Crossroads_45"] = 0, ["Crossroads_45|infected"] = 0, ["Crossroads_46"] = 0, ["Crossroads_46|infected"] = 0,
+            ["Crossroads_46b"] = 0, ["Crossroads_46b|infected"] = 0, ["Crossroads_47"] = 0, ["Crossroads_47|infected"] = 0, ["Crossroads_48"] = 1, ["Crossroads_48|infected"] = 1,
+            ["Crossroads_49"] = 0, ["Crossroads_49|infected"] = 0, ["Crossroads_49b"] = 0, ["Crossroads_49b|infected"] = 0, ["Crossroads_50"] = 6, ["Crossroads_50|infected"] = 6,
+            ["Crossroads_52"] = 0, ["Crossroads_52|infected"] = 0, ["Deepnest_01b"] = 11, ["Deepnest_02"] = 7, ["Deepnest_03"] = 14, ["Deepnest_09"] = 0,
+            ["Deepnest_10"] = 0, ["Deepnest_14"] = 0, ["Deepnest_16"] = 14, ["Deepnest_17"] = 3, ["Deepnest_26"] = 8, ["Deepnest_26b"] = 10,
+            ["Deepnest_30"] = 3, ["Deepnest_31"] = 0, ["Deepnest_33"] = 19, ["Deepnest_34"] = 5, ["Deepnest_35"] = 9, ["Deepnest_36"] = 0,
+            ["Deepnest_37"] = 0, ["Deepnest_38"] = 1, ["Deepnest_39"] = 22, ["Deepnest_40"] = 0, ["Deepnest_41"] = 12, ["Deepnest_42"] = 14,
+            ["Deepnest_43"] = 6, ["Deepnest_44"] = 0, ["Deepnest_45_v02"] = 5, ["Deepnest_East_01"] = 11, ["Deepnest_East_02"] = 12, ["Deepnest_East_03"] = 6,
+            ["Deepnest_East_04"] = 8, ["Deepnest_East_07"] = 26, ["Deepnest_East_08"] = 13, ["Deepnest_East_09"] = 7, ["Deepnest_East_10"] = 0, ["Deepnest_East_11"] = 8,
+            ["Deepnest_East_12"] = 0, ["Deepnest_East_13"] = 0, ["Deepnest_East_14"] = 5, ["Deepnest_East_14b"] = 11, ["Deepnest_East_15"] = 0, ["Deepnest_East_16"] = 0,
+            ["Deepnest_East_17"] = 3, ["Deepnest_East_18"] = 7, ["Deepnest_Spider_Town"] = 22, ["Fungus1_01"] = 16, ["Fungus1_01b"] = 18, ["Fungus1_02"] = 2,
+            ["Fungus1_03"] = 14, ["Fungus1_05"] = 12, ["Fungus1_06"] = 6, ["Fungus1_07"] = 5, ["Fungus1_08"] = 0, ["Fungus1_09"] = 18,
+            ["Fungus1_10"] = 7, ["Fungus1_11"] = 6, ["Fungus1_12"] = 15, ["Fungus1_13"] = 14, ["Fungus1_14"] = 0, ["Fungus1_15"] = 0,
+            ["Fungus1_16_alt"] = 0, ["Fungus1_17"] = 3, ["Fungus1_19"] = 7, ["Fungus1_20_v02"] = 7, ["Fungus1_21"] = 7, ["Fungus1_22"] = 13,
+            ["Fungus1_23"] = 13, ["Fungus1_24"] = 7, ["Fungus1_25"] = 0, ["Fungus1_26"] = 8, ["Fungus1_28"] = 8, ["Fungus1_30"] = 0,
+            ["Fungus1_32"] = 2, ["Fungus1_34"] = 5, ["Fungus1_35"] = 0, ["Fungus1_36"] = 5, ["Fungus1_37"] = 0, ["Fungus1_Slug"] = 0,
+            ["Fungus2_02"] = 0, ["Fungus2_03"] = 13, ["Fungus2_04"] = 4, ["Fungus2_05"] = 10, ["Fungus2_06"] = 6, ["Fungus2_07"] = 5,
+            ["Fungus2_08"] = 4, ["Fungus2_09"] = 0, ["Fungus2_10"] = 2, ["Fungus2_11"] = 5, ["Fungus2_12"] = 7, ["Fungus2_13"] = 9,
+            ["Fungus2_18"] = 15, ["Fungus2_19"] = 2, ["Fungus2_20"] = 1, ["Fungus2_21"] = 1, ["Fungus2_23"] = 8, ["Fungus2_25"] = 0,
+            ["Fungus2_28"] = 17, ["Fungus2_29"] = 19, ["Fungus2_30"] = 29, ["Fungus2_31"] = 0, ["Fungus2_32"] = 0, ["Fungus2_33"] = 5,
+            ["Fungus2_34"] = 0, ["Fungus3_01"] = 13, ["Fungus3_02"] = 15, ["Fungus3_03"] = 0, ["Fungus3_04"] = 4, ["Fungus3_05"] = 8,
+            ["Fungus3_08"] = 8, ["Fungus3_10"] = 20, ["Fungus3_11"] = 5, ["Fungus3_13"] = 0, ["Fungus3_21"] = 0, ["Fungus3_22"] = 9,
+            ["Fungus3_24"] = 0, ["Fungus3_25"] = 19, ["Fungus3_25b"] = 15, ["Fungus3_26"] = 15, ["Fungus3_27"] = 13, ["Fungus3_28"] = 15,
+            ["Fungus3_30"] = 0, ["Fungus3_34"] = 7, ["Fungus3_35"] = 0, ["Fungus3_39"] = 11, ["Fungus3_40"] = 4, ["Fungus3_44"] = 5,
+            ["Fungus3_47"] = 11, ["Fungus3_48"] = 26, ["Fungus3_49"] = 0, ["Fungus3_archive"] = 0, ["Fungus3_archive_02"] = 41, ["GG_Lurker"] = 1,
+            ["GG_Pipeway"] = 25, ["GG_Waterways"] = 0, ["Hive_01"] = 15, ["Hive_02"] = 39, ["Hive_03"] = 14, ["Hive_03_c"] = 14,
+            ["Hive_04"] = 32, ["Mines_01"] = 1, ["Mines_02"] = 4, ["Mines_03"] = 5, ["Mines_04"] = 6, ["Mines_05"] = 11,
+            ["Mines_06"] = 0, ["Mines_07"] = 3, ["Mines_10"] = 0, ["Mines_11"] = 9, ["Mines_13"] = 0, ["Mines_16"] = 2,
+            ["Mines_17"] = 2, ["Mines_19"] = 0, ["Mines_20"] = 18, ["Mines_23"] = 8, ["Mines_24"] = 3, ["Mines_25"] = 13,
+            ["Mines_29"] = 0, ["Mines_33"] = 2, ["Mines_34"] = 6, ["Mines_36"] = 0, ["Mines_37"] = 8, ["RestingGrounds_02"] = 0,
+            ["RestingGrounds_05"] = 0, ["RestingGrounds_06"] = 2, ["RestingGrounds_08"] = 0, ["RestingGrounds_09"] = 0, ["RestingGrounds_10"] = 8, ["RestingGrounds_12"] = 0,
+            ["RestingGrounds_17"] = 0, ["Room_Colosseum_01"] = 0, ["Room_Colosseum_02"] = 0, ["Room_Colosseum_Spectate"] = 0, ["Room_GG_Shortcut"] = 5, ["Room_Mansion"] = 0,
+            ["Room_Mask_Maker"] = 0, ["Room_Mender_House"] = 0, ["Room_Queen"] = 0, ["Room_ruinhouse"] = 0, ["Room_Slug_Shrine"] = 0, ["Room_spider_small"] = 0,
+            ["Room_temple"] = 0, ["Room_Wyrm"] = 0, ["Ruins_Bathhouse"] = 0, ["Ruins_Elevator"] = 0, ["Ruins_House_01"] = 1, ["Ruins_House_02"] = 5,
+            ["Ruins_House_03"] = 0, ["Ruins1_01"] = 6, ["Ruins1_02"] = 2, ["Ruins1_03"] = 12, ["Ruins1_04"] = 6, ["Ruins1_05"] = 9,
+            ["Ruins1_05c"] = 11, ["Ruins1_06"] = 0, ["Ruins1_09"] = 1, ["Ruins1_17"] = 8, ["Ruins1_18"] = 0, ["Ruins1_23"] = 7,
+            ["Ruins1_25"] = 7, ["Ruins1_27"] = 4, ["Ruins1_28"] = 4, ["Ruins1_29"] = 0, ["Ruins1_30"] = 16, ["Ruins1_32"] = 28,
+            ["Ruins2_01"] = 13, ["Ruins2_01_b"] = 4, ["Ruins2_03b"] = 7, ["Ruins2_05"] = 14, ["Ruins2_06"] = 4, ["Ruins2_07"] = 5,
+            ["Ruins2_08"] = 0, ["Ruins2_09"] = 13, ["Ruins2_10"] = 0, ["Ruins2_10b"] = 0, ["Ruins2_11_b"] = 0, ["Ruins2_Watcher_Room"] = 1,
+            ["Waterways_01"] = 14, ["Waterways_02"] = 11, ["Waterways_03"] = 0, ["Waterways_04"] = 13, ["Waterways_06"] = 6, ["Waterways_07"] = 10,
+            ["Waterways_08"] = 104, ["Waterways_09"] = 8, ["Waterways_14"] = 3, ["Waterways_15"] = 0,
+        };
+ public static int? Count(string s,bool i)=>Known.TryGetValue(s,out int n)?n:(int?)null;public static bool Empty(string s,bool i)=>Count(s,i)==0;public static string Key(string s,bool i)=>s;}}
+namespace BorrowedLight.Blessings{static class WakePrompt{public static void ChildStarved(){}}}

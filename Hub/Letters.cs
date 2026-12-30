@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using BorrowedLight.Generation;
 using ItemChanger;
-using ItemChanger.Internal;
-using ItemChanger.Locations.SpecialLocations;
-using ItemChanger.Placements;
 using ItemChanger.UIDefs;
 using UnityEngine;
 

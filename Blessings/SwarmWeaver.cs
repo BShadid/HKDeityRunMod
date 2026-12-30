@@ -104,7 +104,7 @@ namespace BorrowedLight.Blessings
             public override void OnEnter()
             {
                 GameObject target = Fsm.Variables.GetFsmGameObject("Target")?.Value;
-                if (target != null && !ChildAim.CanSee(Fsm.GameObject.transform.position, target)) { Fsm.Event(FsmEvent.Finished); return; }
+                if (target != null && (!ChildAim.IsFoe(target) || !ChildAim.CanSee(Fsm.GameObject.transform.position, target))) { Fsm.Event(FsmEvent.Finished); return; }
                 Finish();
             }
         }
@@ -265,6 +265,7 @@ namespace BorrowedLight.Blessings
             if (damagerRenderer != null) damagerRenderer.enabled = false;
             if (fresh)
             {
+                Run.RoomLog.ChildStarved();
                 mode = Mode.Sleeping;
                 sleepFor = landedFor = 0f;
                 landed = false;

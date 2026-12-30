@@ -374,7 +374,6 @@ namespace BorrowedLight.Run
         private float shownAt = -100f;
         private const float In = 0.8f, Wait = 0.6f, Move = 1.1f, Hold = 3.2f, Out = 1.2f;
         private const float Spread = 230f, IconHeight = 84f, IconY = -30f;
-        private int a, b;
 
         public static IEnumerator Play(UncontrolledSwap s, float delay, bool trial, bool replay, bool bigTitle = false)
         {
@@ -459,8 +458,6 @@ namespace BorrowedLight.Run
                 instance.iconB = Uncontrolled.Icon(holder.transform, "Icon B", null, IconHeight);
             }
             int[] holds = Uncontrolled.Layout();
-            instance.a = a;
-            instance.b = b;
             instance.super.text = "UNCONTROLLED";
             instance.nameA.text = Uncontrolled.Names[a];
             instance.nameB.text = Uncontrolled.Names[b];

@@ -134,16 +134,6 @@ namespace BorrowedLight.Blessings
             catch (Exception) { }
         }
 
-        /// <summary>Held on the real clock, with the game's kept at 0 (other things, a hit-stop, may set it back).</summary>
-        private static IEnumerator Wait(float seconds)
-        {
-            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
-            {
-                if (!Paused()) Time.timeScale = 0f;
-                yield return null;
-            }
-        }
-
         private static bool Paused() => GameManager.instance != null && GameManager.instance.gameState == GlobalEnums.GameState.PAUSED;
 
         // ---- The impact frames ----

@@ -37,10 +37,35 @@ namespace BorrowedLight.Run
                 {
                     BorrowedLightMod.LS.LoopHits++;
                     BorrowedLightMod.LS.LoopMasksLost += damage;
+                    RoomLog.Hurt(damage);
                     Blessings.BladeFeats.OnHurtInDescent();
                 }
                 return damage;
             };
+            On.HeroController.NailParry += (orig, self) =>
+            {
+                orig(self);
+                if (Active) RoomLog.Parried();
+            };
+            // 0.9.293: the deity watch. Soul from the nail comes by the first, from anything else by the second.
+            Modding.ModHooks.SoulGainHook += amount =>
+            {
+                if (Active && amount > 0) RoomLog.SoulGained();
+                return amount;
+            };
+            On.HeroController.AddMPCharge += (orig, self, amount) =>
+            {
+                orig(self, amount);
+                if (Active && amount > 0) RoomLog.SoulGained();
+            };
+            On.HealthManager.Die += (orig, self, dir, type, ignoreEvasion) =>
+            {
+                orig(self, dir, type, ignoreEvasion);
+                if (Active) RoomLog.Killed();
+            };
+            var ticker = new UnityEngine.GameObject("BorrowedLight Room Log");
+            UnityEngine.Object.DontDestroyOnLoad(ticker);
+            ticker.AddComponent<RoomLogTicker>();
             Modding.ModHooks.LanguageGetHook += LoopTitle;
             Modding.ModHooks.SetPlayerIntHook += (name, value) =>
             {
@@ -90,11 +115,13 @@ namespace BorrowedLight.Run
             ls.LoopStartGrubs = PlayerData.instance.GetInt(nameof(PlayerData.grubsCollected));
             ls.LoopGrubsWaiting = -1;   // counted just after, with the layout (CountWaitingGrubs)
             ls.LoopRoomsSeen.Clear();
+            RoomLog.OnLoopStart();
         }
 
         public static void OnRoomEntered(string scene)
         {
             if (Active && LoopChain.IsChainScene(scene)) BorrowedLightMod.LS.LoopRoomsSeen.Add(scene);
+            RoomLog.Enter(scene);
         }
 
         /// <summary>

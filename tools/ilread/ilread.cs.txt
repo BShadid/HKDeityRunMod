@@ -1,0 +1,48 @@
+// Reads game code (Assembly-CSharp.dll and friends) without Mono.Cecil or NuGet. Build and run with ilread.sh.
+//   ilread.sh DLL types REGEX          type names, base type and fields
+//   ilread.sh DLL il TYPE_REGEX METHOD_REGEX   a method's IL, with names filled in (nested types too: coroutines live in <Name>d__N)
+//   ilread.sh DLL uses REGEX           which methods name a member or a string that matches
+using System; using System.Collections.Generic; using System.IO; using System.Linq; using System.Reflection; using System.Reflection.Emit;
+using System.Reflection.Metadata; using System.Reflection.Metadata.Ecma335; using System.Reflection.PortableExecutable; using System.Text.RegularExpressions;
+class Names : ISignatureTypeProvider<string, object> {
+  public string GetArrayType(string e, ArrayShape s) => e + "[,]"; public string GetByReferenceType(string e) => "ref " + e; public string GetFunctionPointerType(MethodSignature<string> s) => "fnptr";
+  public string GetGenericInstantiation(string g, System.Collections.Immutable.ImmutableArray<string> a) => g + "<" + string.Join(",", a) + ">";
+  public string GetGenericMethodParameter(object c, int i) => "!!" + i; public string GetGenericTypeParameter(object c, int i) => "!" + i; public string GetModifiedType(string m, string u, bool r) => u;
+  public string GetPinnedType(string e) => e; public string GetPointerType(string e) => e + "*"; public string GetPrimitiveType(PrimitiveTypeCode t) => t.ToString(); public string GetSZArrayType(string e) => e + "[]";
+  public string GetTypeFromDefinition(MetadataReader r, TypeDefinitionHandle h, byte k) => P.T(h); public string GetTypeFromReference(MetadataReader r, TypeReferenceHandle h, byte k) => r.GetString(r.GetTypeReference(h).Name);
+  public string GetTypeFromSpecification(MetadataReader r, object c, TypeSpecificationHandle h, byte k) => r.GetTypeSpecification(h).DecodeSignature(this, c);
+}
+class P {
+  static MetadataReader m; static PEReader pe; static readonly Names N = new Names(); static readonly Dictionary<int, OpCode> ops = new Dictionary<int, OpCode>();
+  public static string T(TypeDefinitionHandle h) { var t = m.GetTypeDefinition(h); var o = t.GetDeclaringType(); return (o.IsNil ? "" : T(o) + "/") + m.GetString(t.Name); }
+  static string Tok(int token) { try {
+    var h = MetadataTokens.EntityHandle(token);
+    switch (h.Kind) {
+      case HandleKind.TypeDefinition: return T((TypeDefinitionHandle)h); case HandleKind.TypeReference: return m.GetString(m.GetTypeReference((TypeReferenceHandle)h).Name);
+      case HandleKind.TypeSpecification: return m.GetTypeSpecification((TypeSpecificationHandle)h).DecodeSignature(N, null);
+      case HandleKind.MethodDefinition: { var d = m.GetMethodDefinition((MethodDefinitionHandle)h); return T(d.GetDeclaringType()) + "::" + m.GetString(d.Name) + "(" + string.Join(", ", d.DecodeSignature(N, null).ParameterTypes) + ")"; }
+      case HandleKind.FieldDefinition: { var d = m.GetFieldDefinition((FieldDefinitionHandle)h); return T(d.GetDeclaringType()) + "::" + m.GetString(d.Name); }
+      case HandleKind.MemberReference: { var d = m.GetMemberReference((MemberReferenceHandle)h); string a = ""; if (d.GetKind() == MemberReferenceKind.Method) a = "(" + string.Join(", ", d.DecodeMethodSignature(N, null).ParameterTypes) + ")"; return Tok(MetadataTokens.GetToken(d.Parent)) + "::" + m.GetString(d.Name) + a; }
+      case HandleKind.MethodSpecification: { var d = m.GetMethodSpecification((MethodSpecificationHandle)h); return Tok(MetadataTokens.GetToken(d.Method)) + "<" + string.Join(",", d.DecodeSignature(N, null)) + ">"; }
+      default: return h.Kind.ToString(); } } catch (Exception e) { return "?" + e.GetType().Name; } }
+  static IEnumerable<(int at, string op, string arg)> Body(MethodDefinition d) {
+    if (d.RelativeVirtualAddress == 0) yield break; var r = pe.GetMethodBody(d.RelativeVirtualAddress).GetILReader();
+    while (r.RemainingBytes > 0) { int at = r.Offset; int b = r.ReadByte(); if (b == 0xFE) b = 0xFE00 | r.ReadByte(); if (!ops.TryGetValue(b, out var o)) { yield return (at, "??", b.ToString("x")); yield break; }
+      string a = ""; switch (o.OperandType) {
+        case OperandType.InlineNone: break; case OperandType.ShortInlineBrTarget: { int x = r.ReadSByte(); a = $"-> {r.Offset + x:x4}"; break; } case OperandType.InlineBrTarget: { int x = r.ReadInt32(); a = $"-> {r.Offset + x:x4}"; break; }
+        case OperandType.ShortInlineI: a = r.ReadSByte().ToString(); break; case OperandType.InlineI: a = r.ReadInt32().ToString(); break; case OperandType.InlineI8: a = r.ReadInt64().ToString(); break;
+        case OperandType.ShortInlineR: a = r.ReadSingle().ToString("R"); break; case OperandType.InlineR: a = r.ReadDouble().ToString("R"); break; case OperandType.ShortInlineVar: a = r.ReadByte().ToString(); break; case OperandType.InlineVar: a = r.ReadUInt16().ToString(); break;
+        case OperandType.InlineString: a = "\"" + m.GetUserString(MetadataTokens.UserStringHandle(r.ReadInt32() & 0xFFFFFF)) + "\""; break;
+        case OperandType.InlineSwitch: { int n = r.ReadInt32(); var t = new int[n]; for (int i = 0; i < n; i++) t[i] = r.ReadInt32(); a = string.Join(" ", t.Select((x, i) => $"{i}->{r.Offset + x:x4}")); break; }
+        default: a = Tok(r.ReadInt32()); break; }
+      yield return (at, o.Name, a); } }
+  static void Main(string[] a) {
+    foreach (var f in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)) { var o = (OpCode)f.GetValue(null); ops[(ushort)o.Value] = o; }
+    pe = new PEReader(File.OpenRead(a[0])); m = pe.GetMetadataReader(); var rx = new Regex(a[2], RegexOptions.IgnoreCase);
+    foreach (var th in m.TypeDefinitions) { var t = m.GetTypeDefinition(th); string tn = T(th);
+      if (a[1] == "types") { if (!rx.IsMatch(tn)) continue; Console.WriteLine($"{tn} : {(t.BaseType.IsNil ? "" : Tok(MetadataTokens.GetToken(t.BaseType)))}"); foreach (var fh in t.GetFields()) { var f = m.GetFieldDefinition(fh); Console.WriteLine($"    {f.DecodeSignature(N, null)} {m.GetString(f.Name)}"); } Console.WriteLine("    methods: " + string.Join(", ", t.GetMethods().Select(x => m.GetString(m.GetMethodDefinition(x).Name)).Distinct())); continue; }
+      if (a[1] == "il" && !rx.IsMatch(tn)) continue;
+      foreach (var mh in t.GetMethods()) { var d = m.GetMethodDefinition(mh); string mn = m.GetString(d.Name);
+        if (a[1] == "il") { if (a.Length > 3 && !Regex.IsMatch(mn, a[3], RegexOptions.IgnoreCase)) continue; Console.WriteLine($"== {Tok(MetadataTokens.GetToken(mh))}"); foreach (var i in Body(d)) Console.WriteLine($"  {i.at:x4} {i.op,-12} {i.arg}"); }
+        else { var hit = Body(d).Where(i => i.arg.Length > 0 && rx.IsMatch(i.arg)).Select(i => i.arg).Distinct().ToList(); if (hit.Count > 0) Console.WriteLine($"{tn}::{mn}   {string.Join(" ; ", hit.Take(5))}"); } } } }
+}

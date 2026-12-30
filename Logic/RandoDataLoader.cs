@@ -48,7 +48,10 @@ namespace BorrowedLight.Logic
             }
 
             foreach (JObject w in (JArray)Read(rando, "Logic.waypoints.json"))
+            {
                 data.Waypoints[(string)w["name"]] = LogicExpr.Parse((string)w["logic"] ?? "FALSE");
+                AddBench(data, (string)w["name"], (string)w["logic"]);
+            }
 
             foreach (var kv in (JObject)Read(rando, "Logic.macros.json"))
                 data.AddMacro(kv.Key, kv.Value.Type == JTokenType.Null ? null : (string)kv.Value);
@@ -62,6 +65,27 @@ namespace BorrowedLight.Logic
             BorrowedLightMod.Instance.Log($"Loaded room logic: {data.Gates.Count} exits, {data.Waypoints.Count} waypoints, {pickups} pickup spots");
             cached = data;
             return data;
+        }
+
+        /// <summary>
+        /// 0.9.293: a bench's own logic, less the randomizer's resting and bench-warp terms, which the
+        /// mod's logic never grants. Its room is the one its gates name, or failing that its own term.
+        /// </summary>
+        private static void AddBench(LogicData data, string name, string logic)
+        {
+            if (name == null || logic == null || !name.StartsWith("Bench-")) return;
+            string reach = logic.Replace("| WARPSTARTTOBENCH", "").Replace("+ $BENCHRESET", "").Replace("+ Can_Replenish_Geo", "")
+                                .Replace("+ " + name + "/", "").Trim();
+            string scene = null;
+            foreach (string token in reach.Split(' ', '(', ')', '+', '|'))
+            {
+                int at = token.IndexOf('[');
+                string s = at > 0 ? token.Substring(0, at) : token;
+                if (s.Length > 0 && data.GatesByScene.ContainsKey(s)) { scene = s; break; }
+            }
+            if (scene == null) return;
+            if (!data.BenchesByScene.TryGetValue(scene, out var list)) data.BenchesByScene[scene] = list = new List<LogicExpr>();
+            list.Add(LogicExpr.Parse(reach));
         }
 
         // Pools whose locations are shinies or chests in the base game.
@@ -101,8 +125,21 @@ namespace BorrowedLight.Logic
             { "Waterways_06[right1]", "LEFTSUPERDASH | RIGHTSUPERDASH | (WINGS + ACID)" },
         };
 
+        /// <summary>
+        /// 0.9.299 (user, playing them): exits whose randomizer logic isn't used at all, one way across a room at a
+        /// time. Fungus1_15 from the right to Sheo's door: Mothwing Cloak, and Crystal Heart with either
+        /// claw or Monarch Wings with the right claw. Fungus1_09 from the right to the left: every movement ability
+        /// (cloak, both claws, Crystal Heart, wings). The other way across keeps the logic it had.
+        /// </summary>
+        public static readonly Dictionary<string, string> OwnGates = new Dictionary<string, string>
+        {
+            { "Fungus1_15[door1]", "Fungus1_15[door1] | Fungus1_15[right1] + LEFTDASH + RIGHTDASH + (LEFTSUPERDASH + RIGHTSUPERDASH + (LEFTCLAW | RIGHTCLAW) | WINGS + RIGHTCLAW)" },
+            { "Fungus1_09[left1]", "Fungus1_09[left1] | Fungus1_09[right1] + LEFTDASH + RIGHTDASH + LEFTCLAW + RIGHTCLAW + LEFTSUPERDASH + RIGHTSUPERDASH + WINGS" },
+        };
+
         private static string Stricter(string scene, string gate, string logic)
         {
+            if (gate != null && OwnGates.TryGetValue(gate, out string own)) return own;
             if (logic == null) return "FALSE";
             if (scene != null && StricterRooms.TryGetValue(scene, out string more)) logic = $"({logic}) + ({more})";
             if (gate != null && StricterGates.TryGetValue(gate, out string gateMore)) logic = $"({logic}) + ({gateMore})";
@@ -128,6 +165,33 @@ namespace BorrowedLight.Logic
 
                 if (!data.LocationsByPool.TryGetValue(poolName, out var all)) data.LocationsByPool[poolName] = all = new List<string>();
                 foreach (JToken n in names) all.Add((string)n);
+
+                if (poolName == "Cocoon" || poolName == "Soul" || poolName == "Egg")
+                {
+                    if (!data.Watched.TryGetValue(poolName, out var byScene)) data.Watched[poolName] = byScene = new Dictionary<string, int>();
+                    foreach (JToken n in names)
+                    {
+                        if (!(locationData[(string)n] is JObject w)) continue;
+                        string at = (string)w["SceneName"];
+                        if (at == null) continue;
+                        byScene.TryGetValue(at, out int had);
+                        byScene[at] = had + 1;
+                    }
+                }
+
+                if (poolName == "Rock")
+                {
+                    foreach (JToken n in names)
+                    {
+                        string rock = (string)n;
+                        if (!(locationData[rock] is JObject r) || !logicByName.TryGetValue(rock, out string needs) || needs == null) continue;
+                        string at = (string)r["SceneName"];
+                        if (at == null) continue;
+                        if (!data.RocksByScene.TryGetValue(at, out var list))
+                            data.RocksByScene[at] = list = new List<KeyValuePair<string, LogicExpr>>();
+                        list.Add(new KeyValuePair<string, LogicExpr>(rock, LogicExpr.Parse(needs)));
+                    }
+                }
 
                 if (!PickupPools.Contains(poolName)) continue;
 

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 using UnityEngine.UI;
@@ -53,16 +52,6 @@ namespace BorrowedLight.Blessings
 
         /// <summary>The attack-speed bonus the parry stacks give right now (0.03 a stack, up to 0.30).</summary>
         public static float SpeedBonus => !ParryActive ? 0f : Stacks * Mathf.Max(0f, BorrowedLightMod.GS.BladeParrySpeed);
-
-        /// <summary>The nail damage the blood meter adds right now: +1 per ninth of the meter, +9 when full.</summary>
-        public static int BloodDamage
-        {
-            get
-            {
-                // The wounds are each enemy's own from 0.9.151 (DeepCutWounds): no bonus that goes everywhere.
-                return 0;
-            }
-        }
 
         public static void Hook()
         {

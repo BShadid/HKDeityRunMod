@@ -125,6 +125,7 @@ namespace BorrowedLight.Blessings
             tithePage = new TithePage(Page, () => DeityAt(0).Id);
             tithesButton = new SmallButton(Page, "Tithes");
             tithesButton.MoveTo(new Vector2(740f, -370f));
+            tithesButton.OnClick += () => toTithes = true;
             tithesButton.AddHideAndShowEvent(Page, tithePage.Page);
 
             // Devout (pass 3): one switch for the blessings' own tithes, shown once any is found.
@@ -164,18 +165,29 @@ namespace BorrowedLight.Blessings
             Page.backButton.SetNeighbor(Neighbor.Right, about);
             Page.backButton.SetNeighbor(Neighbor.Left, goAlone);
 
+            // 0.9.298 (user: audio stutters here): the menu picks Back as the page shows and we pick another at once: two
+            // selection sounds on top of the button's own. What we or the menu pick, not the player, makes none.
+            Page.BeforeShow += () => { Page.backButton.Button.DontPlaySelectSound = true; };
             Page.AfterShow += () =>
             {
+                Run.Hitches.MenuPage("the blessing menu");
                 offset = 0f;
                 aboutAlpha = 0f;
                 mouseOpen = false;
                 held = false;
                 Refresh();
                 Layout();
-                focusButton.Button.Select();
+                // 0.9.295 (user): a new run's page opens on the logo, so what a Borrowed Light run is shows first;
+                // back from the Tithes, on the cards. The mouse takes over once it moves (MouseAbout).
+                bool back = toTithes;
+                toTithes = false;
+                mouseMode = false;
+                lastMouse = MousePosition();
+                if (back) Pick(focusButton.Button);
+                else { Pick(about.Button); openOnLogo = Time.unscaledTime + 0.25f; }
                 ShowModList(false);
             };
-            Page.BeforeHide += () => ShowModList(true);
+            Page.BeforeHide += () => { ShowModList(true); Run.Hitches.MenuPage(null); };
 
             Page.self.AddComponent<Carousel>().Owner = this;
             Refresh();
@@ -255,7 +267,7 @@ namespace BorrowedLight.Blessings
             "or Save and Quit to wake in Dirtmouth and start the descent over.";
 
         private const float AboutY = -77f;    // the panel's center: its foot just above the logo (0.9.60: 610 tall, was 520 at -122)
-        private RectTransform aboutBack;
+        private CanvasGroup aboutGroup;
         private Vector2 lastMouse;
 
         // ---- The About panel with the mouse (0.9.55) ----
@@ -264,6 +276,8 @@ namespace BorrowedLight.Blessings
         // The area the pointer may roam with the panel open, in the page's units: from the bottom of
         // the screen up to just over the panel's top, a little wider than it each side.
         private const float ZoneHalfWidth = 632f, ZoneTop = 340f;
+        private bool toTithes;           // the Tithes page was opened from here (0.9.295)
+        private float openOnLogo;        // until then, the menu's own first choice (Back) is moved to the logo (0.9.295)
         private bool mouseMode;          // the mouse was the last thing used; a controller press clears it
         private bool mouseOpen;          // the panel is open by the mouse
         private bool held, wasOpenAtPress;
@@ -301,6 +315,7 @@ namespace BorrowedLight.Blessings
                     // Taking up the mouse: the panel stays as it was if the pointer is in the area.
                     mouseMode = true;
                     mouseOpen = AboutSelected && PointerInZone();
+                    if (!mouseOpen && AboutSelected) focusButton.Button.Select();   // 0.9.295: the page opens on the logo
                 }
             }
             HeroActions a = InputHandler.Instance != null ? InputHandler.Instance.inputActions : null;
@@ -333,13 +348,12 @@ namespace BorrowedLight.Blessings
             aboutPanel.transform.SetParent(Page.self.transform, false);
             // Just above the logo it opens from (0.9.54; it stood over the cards before).
             aboutPanel.AddComponent<RectTransform>().localPosition = new Vector2(0f, AboutY);
-            CanvasGroup group = aboutPanel.AddComponent<CanvasGroup>();
+            CanvasGroup group = aboutGroup = aboutPanel.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.alpha = 0f;
 
             Image back = NewImage("Panel", aboutPanel.transform, "about_panel", new Vector2(1040f, 610f));
             back.raycastTarget = false;
-            aboutBack = back.rectTransform;
             MenuLabel title = Label(aboutPanel.transform, new Vector2(960f, 60f), 40, new Vector2(0f, 250f));
             title.Text.text = AboutTitle;
             MenuLabel body = Label(aboutPanel.transform, new Vector2(920f, 430f), 27, new Vector2(0f, -5f));
@@ -577,6 +591,7 @@ namespace BorrowedLight.Blessings
         public void Cycle(int steps)
         {
             if (steps == 0) return;
+            Run.Hitches.Did("sliding the cards");
             focus += steps;
             // Every slot now shows the deity |steps| places along; start the row that far back and slide it home.
             offset += steps * Spacing;
@@ -658,9 +673,25 @@ namespace BorrowedLight.Blessings
             }
         }
 
+        /// <summary>Selects a button for the player, without the selection sound (the flag clears itself as it's selected).</summary>
+        private static void Pick(MenuButton button)
+        {
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == button.gameObject) return;
+            button.DontPlaySelectSound = true;
+            button.Select();
+        }
+
+        private bool wasWanted;
+
         private void Tick()
         {
             if (!Page.isShowing) return;
+
+            if (Time.unscaledTime < openOnLogo && EventSystem.current != null)
+            {
+                GameObject chosen = EventSystem.current.currentSelectedGameObject;
+                if (chosen == null || chosen == Page.backButton.GameObject) Pick(about.Button);
+            }
 
             // Left and right on the centered card cycle the row.
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == focusButton.GameObject)
@@ -679,12 +710,18 @@ namespace BorrowedLight.Blessings
 
             MouseAbout();
 
+            // 0.9.297 (user: A on the logo closed the description and left nothing to move from): a menu button lets
+            // go of the selection when it's pressed, for the page it opens. One that opens none (the logo, a locked
+            // deity) left nothing selected, and a controller can't move from nothing. The cards take it, unless the mouse is in use.
+            if (!mouseMode && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null) Pick(focusButton.Button);
+
             // The logo selected (a controller), or the mouse's rules (MouseAbout): what a Borrowed Light run is.
+            if (AboutWanted != wasWanted) { wasWanted = !wasWanted; Run.Hitches.Did(wasWanted ? "the description opening" : "the description closing"); }
             float target = AboutWanted ? 1f : 0f;
             if (aboutAlpha != target)
             {
                 aboutAlpha = Mathf.MoveTowards(aboutAlpha, target, Time.unscaledDeltaTime * 6f);
-                aboutPanel.GetComponent<CanvasGroup>().alpha = aboutAlpha;
+                aboutGroup.alpha = aboutAlpha;
                 if (detailsGroup != null) detailsGroup.alpha = 1f - aboutAlpha;
                 Layout();
             }

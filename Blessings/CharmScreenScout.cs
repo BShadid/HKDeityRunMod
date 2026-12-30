@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -75,53 +74,6 @@ namespace BorrowedLight.Blessings
             var types = charms.GetComponentsInChildren<MonoBehaviour>(true).Where(m => m != null && !(m is PlayMakerFSM))
                 .Select(m => m.GetType().Name).Distinct().OrderBy(n => n);
             BorrowedLightMod.Instance.Log($"Charm screen: behaviours: {string.Join(", ", types)}");
-        }
-
-        private static void DumpHud()
-        {
-            Transform hud = GameCameras.instance?.hudCamera?.transform;
-            if (hud == null) { BorrowedLightMod.Instance.LogWarn("HUD overcharm: no HUD camera"); return; }
-            PlayerData pd = PlayerData.instance;
-            BorrowedLightMod.Instance.Log($"HUD overcharm: overcharmed {pd.overcharmed}, {pd.charmSlotsFilled} of {pd.charmSlots} notches filled, in {GameManager.instance?.sceneName}");
-            foreach (Transform t in hud.GetComponentsInChildren<Transform>(true))
-            {
-                if (InInventory(t)) continue;
-                if (t.name.IndexOf("overcharm", StringComparison.OrdinalIgnoreCase) >= 0 || t.name.IndexOf("charm", StringComparison.OrdinalIgnoreCase) >= 0 && t.parent != null && t.parent.name.IndexOf("overcharm", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    string comps = string.Join(", ", t.GetComponents<Component>().Where(c => c != null).Select(c => c.GetType().Name));
-                    string color = t.GetComponent<SpriteRenderer>() is SpriteRenderer r ? $" colour {r.color}, sprite {r.sprite?.name}" : t.GetComponent<tk2dSprite>() is tk2dSprite s ? $" colour {s.color}" : "";
-                    BorrowedLightMod.Instance.Log($"HUD overcharm: object {Path(t)} (active {t.gameObject.activeSelf}, in hierarchy {t.gameObject.activeInHierarchy}) [{comps}]{color}");
-                }
-            }
-            foreach (PlayMakerFSM fsm in hud.GetComponentsInChildren<PlayMakerFSM>(true))
-            {
-                if (InInventory(fsm.transform)) continue;
-                bool mentions = false;
-                foreach (FsmState state in fsm.FsmStates)
-                {
-                    FsmStateAction[] actions;
-                    try { actions = state.Actions; } catch { continue; }
-                    if (actions == null) continue;
-                    for (int i = 0; i < actions.Length; i++)
-                    {
-                        if (actions[i] == null) continue;
-                        string desc = Describe(actions[i]);
-                        if (desc.IndexOf("overcharm", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        if (!mentions)
-                        {
-                            mentions = true;
-                            BorrowedLightMod.Instance.Log($"HUD overcharm: FSM {Path(fsm.transform)} \"{fsm.FsmName}\" now in {fsm.ActiveStateName}: {string.Join(", ", fsm.FsmStates.Select(s => s.Name))}");
-                        }
-                        BorrowedLightMod.Instance.Log($"HUD overcharm:   {state.Name} #{i}: {desc} (goes on by: {string.Join(", ", state.Transitions.Select(tr => $"{tr.EventName}->{tr.ToState}"))})");
-                    }
-                }
-            }
-        }
-
-        private static bool InInventory(Transform t)
-        {
-            for (; t != null; t = t.parent) if (t.name == "Inventory") return true;
-            return false;
         }
 
         internal static string Describe(FsmStateAction a)

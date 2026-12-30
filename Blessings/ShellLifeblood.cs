@@ -50,20 +50,41 @@ namespace BorrowedLight.Blessings
             ModHooks.HeroUpdateHook += Watch;
             ModHooks.SavegameLoadHook += _ => Forget();
             ModHooks.NewGameHook += Forget;
+            // 0.9.287 (user): the bench's first "charms can be changed here" hint (its "Charm Prompt?" state reads
+            // charmBenchMsg) waits until the Bloodbank notice has faded, then is shown by putting the bench back
+            // in that state.
+            ModHooks.GetPlayerBoolHook += (name, orig) =>
+            {
+                if (name != nameof(PlayerData.charmBenchMsg) || orig || !IsShell || !BorrowedLightMod.GS.ShellCharmHintAfterBank) return orig;
+                if (toAnnounce > 0 || noticeShowing || refilling)
+                {
+                    if (!charmHintHeld) BorrowedLightMod.Instance.Log("Shell: the bench's charm hint waits for the Bloodbank notice");
+                    charmHintHeld = true;
+                    return true;
+                }
+                return orig;
+            };
             ModHooks.SetPlayerBoolHook += (name, value) =>
             {
                 if (name == nameof(PlayerData.atBench) && value) hiveGrowing = false;
                 if (name == nameof(PlayerData.atBench) && value && IsShell) { ReleaseWaiting("a bench"); BankAtBench(); }
-                if (name == nameof(PlayerData.atBench) && value && IsShell && !refilling)
+                if (name == nameof(PlayerData.atBench) && value && IsShell && (!refilling || Time.time - refillSince > 15f))
                     GameManager.instance.StartCoroutine(Refill());
                 return value;
             };
             On.HeroController.TakeDamage += OnTakeDamage;
+            On.PlayerData.UpdateBlueHealth += (orig, self) => { orig(self); redrawnUntil = Time.time + 0.3f; };
         }
 
         private static void Forget()
         {
             wildHeld = 0; lastBlue = -1; hiveGrowing = false; waitingReturns.Clear();
+            // 0.9.292: a quit mid-refill killed the refill (its coroutine dies with the GameManager) and left
+            // "refilling" set for good: in the next save no pickup counted as wild and no bench refilled.
+            refilling = false; releasing = false; noticeShowing = false; charmHintHeld = false;
+            toAnnounce = 0; wildGrace = 0; underSince = -1f; redrawnUntil = 0f;
+            Run.LifebloodBar.TakeOwn();
+            ShedSeeds.Clear("a save was loaded");
         }
 
         // ---- Bloodbank ----
@@ -73,13 +94,48 @@ namespace BorrowedLight.Blessings
             PlayerData pd = PlayerData.instance;
             if (pd == null || !IsShell) { lastBlue = -1; return; }
             int blue = pd.healthBlue;
-            if (lastBlue < 0 || refilling || pd.atBench) { lastBlue = blue; return; }
+            if (refilling && Time.time - refillSince > 15f)
+            {
+                refilling = false;   // 0.9.292: a refill that never finished (its coroutine was stopped)
+                BorrowedLightMod.Instance.LogWarn("Shell: a bench refill never finished; let go");
+            }
+            // 0.9.297: charms changed at the bench after its refill: the game redraws the bar without the bank. Filled again.
+            if (pd.atBench && !refilling && blue < BenchTarget(pd))
+            {
+                if (underSince < 0f) underSince = Time.time;
+                else if (Time.time - underSince > 0.5f) { underSince = -1f; GameManager.instance.StartCoroutine(Refill()); }
+            }
+            else underSince = -1f;
+            int own = Run.LifebloodBar.TakeOwn();
+            if (lastBlue < 0) { lastBlue = blue; return; }
+            // 0.9.298 (user: wild masks sometimes in the bank's shade): lifeblood gained is wild wherever it's gained, in
+            // Dirtmouth, at a bench or while a refill still runs; it went uncounted there, and a refill swallowed it. Not wild:
+            // the refill's own masks, and the game setting the bar anew to what the charms give (a charm change, a rest).
+            if (blue - own > lastBlue && Time.time < redrawnUntil && (blue - own == CharmBlue(pd) || blue - own == CharmBlue(pd, false))) { lastBlue = blue; return; }
+            if (refilling || pd.atBench)
+            {
+                int gained = blue - own - lastBlue;
+                if (gained > 0 && returning > 0 && Time.time < returningUntil)
+                {
+                    // A lifeseed's mask put back: counted as it was thrown (PutBackNow).
+                    int back = Mathf.Min(returning, gained);
+                    returning -= back;
+                    gained -= back;
+                }
+                if (gained > 0 && !HiveJoni(pd))   // Hiveblood's own growth isn't wild
+                {
+                    wildHeld += gained;
+                    BorrowedLightMod.Instance.Log($"Shell: wild lifeblood picked up at a bench ({wildHeld} held)");
+                }
+                lastBlue = blue;
+                return;
+            }
             if (blue > lastBlue && returning > 0 && Time.time < returningUntil)
             {
                 int back = Mathf.Min(returning, blue - lastBlue);
                 returning -= back;
                 int rest = blue - lastBlue - back;
-                if (rest > 0 && BorrowedLightMod.LS.LoopActive) wildHeld += rest;
+                if (rest > 0) wildHeld += rest;
             }
             else if (blue > lastBlue && hiveGrowing)
             {
@@ -87,14 +143,15 @@ namespace BorrowedLight.Blessings
                 // to be put back goes on now, after it.
                 hiveGrowing = false;
                 int rest = blue - lastBlue - 1;
-                if (rest > 0 && BorrowedLightMod.LS.LoopActive) wildHeld += rest;
+                if (rest > 0) wildHeld += rest;
                 BorrowedLightMod.Instance.Log($"Shell: Hiveblood grew a Joni mask back after {Time.time - hiveSince:0.0}s");
                 if (waitingReturns.Count > 0) GameManager.instance.StartCoroutine(ReleaseSoon());
             }
-            else if (blue > lastBlue && BorrowedLightMod.LS.LoopActive)
+            else if (blue > lastBlue)
             {
+                if (wildGrace > 0) wildGrace = Mathf.Max(0, wildGrace - (blue - lastBlue));
                 wildHeld += blue - lastBlue;
-                BorrowedLightMod.Instance.Log($"Shell: wild lifeblood picked up ({wildHeld} held this loop)");
+                BorrowedLightMod.Instance.Log($"Shell: wild lifeblood picked up ({wildHeld} held {(BorrowedLightMod.LS.LoopActive ? "this loop" : "in Dirtmouth")})");
             }
             else if (blue < lastBlue && wildHeld > 0)
             {
@@ -145,6 +202,40 @@ namespace BorrowedLight.Blessings
             if (joniMask) { hiveGrowing = true; hiveSince = Time.time; }
             return wild;
         }
+
+        /// <summary>
+        /// 0.9.285: shedding weight (ShellShed). One lifeblood mask off the bar: a wild one first, banked for
+        /// good (as resting at a bench would bank it); any other is put back by the next bench. True if wild.
+        /// </summary>
+        internal static int WildHeld => wildHeld;
+        internal static int CharmMasks(PlayerData pd) => CharmBlue(pd);
+
+        private static int wildGrace;
+
+        /// <summary>0.9.291: a shed lifeseed struck back into a mask: the next rise in lifeblood counts as wild, wherever it happens.</summary>
+        internal static void ExpectWild(int n)
+        {
+            wildGrace += n;
+        }
+
+        internal static bool Shed()
+        {
+            PlayerData pd = PlayerData.instance;
+            if (pd == null || pd.healthBlue <= 0) return false;
+            bool wild = wildHeld > 0;
+            if (wild) wildHeld--;
+            pd.healthBlue = Mathf.Max(0, pd.healthBlue - 1);
+            lastBlue = pd.healthBlue;
+            EventRegister.SendEvent("HERO DAMAGED");   // the HUD redraws its masks, as for the grenade
+            // 0.9.291 (user): a shed wild mask isn't banked; it becomes a lifeseed that follows the Knight (ShedSeeds).
+            return wild;
+        }
+
+        /// <summary>
+        /// 0.9.285: the Shell's hatching (Hub/ShellHatch): the cocoon's lifeseeds count as wild in Dirtmouth,
+        /// before any descent, until the Knight leaves the room.
+        /// </summary>
+        internal static bool WildInTown;
 
         /// <summary>
         /// A lifeseed put back: its mask returns to the bar, wild again if it was. While Hiveblood is
@@ -209,17 +300,18 @@ namespace BorrowedLight.Blessings
             BorrowedLightMod.LS.ShellBankedBlue = max > 0 ? Mathf.Min(max, before + masks) : before + masks;
             int added = BorrowedLightMod.LS.ShellBankedBlue - before;
             toAnnounce += added;
+            if (BorrowedLightMod.LS.Watch != null) BorrowedLightMod.LS.Watch.Banked += added;   // 0.9.293: for the room log
             BorrowedLightMod.Instance.Log($"Shell: {masks} wild lifeblood {how}; bank {before} -> {BorrowedLightMod.LS.ShellBankedBlue}" +
                 (added < masks ? $" (the bank holds {max} at most)" : ""));
         }
 
         /// <summary>What the charms give at a bench, as the game counts it.</summary>
-        private static int CharmBlue(PlayerData pd)
+        private static int CharmBlue(PlayerData pd, bool joni = true)
         {
             int blue = 0;
             if (pd.GetBool("equippedCharm_8")) blue += 2;    // Lifeblood Heart
             if (pd.GetBool("equippedCharm_9")) blue += 4;    // Lifeblood Core
-            if (pd.GetBool("equippedCharm_27")) blue += pd.joniHealthBlue;   // Joni's Blessing
+            if (joni && pd.GetBool("equippedCharm_27")) blue += pd.joniHealthBlue;   // Joni's Blessing
             return blue;
         }
 
@@ -228,35 +320,61 @@ namespace BorrowedLight.Blessings
         /// bank (plus, mid-loop, the wild masks still held). Masks are added the way a lifeblood
         /// cocoon adds them, so the HUD shows them.
         /// </summary>
+        private static float refillSince;
+
+        internal static bool Refilling => refilling;
+
+        /// <summary>What a bench fills lifeblood up to: the charms' and the bank, and the wild masks still held.</summary>
+        private static int BenchTarget(PlayerData pd) =>
+            CharmBlue(pd) + BorrowedLightMod.LS.ShellBankedBlue + wildHeld;
+
+        private static float underSince = -1f, redrawnUntil;
+
+        /// <summary>
+        /// 0.9.297 (user: a gap in the masks): the target is worked out again before each mask, since a charm put on
+        /// or taken off meanwhile has the game redraw the bar at what the charms give. A mask counts only once the
+        /// HUD has drawn it; the refill waits for a HUD that's still busy rather than setting the lifeblood unseen.
+        /// </summary>
         private static IEnumerator Refill()
         {
             refilling = true;
+            refillSince = Time.time;
             yield return new WaitForSeconds(1f);
             PlayerData pd = PlayerData.instance;
             if (pd == null || !IsShell) { refilling = false; yield break; }
 
-            int bank = BorrowedLightMod.LS.ShellBankedBlue;
-            int keep = BorrowedLightMod.LS.LoopActive ? wildHeld : 0;
-            int target = CharmBlue(pd) + bank + keep;
-            int missing = target - pd.healthBlue;
-            if (missing > 0)
+            int before = pd.healthBlue, seen = pd.healthBlue;
+            float stuck = 0f;
+            while (true)
             {
-                int before = pd.healthBlue;
-                for (int i = 0; i < missing; i++)
+                pd = PlayerData.instance;
+                if (pd == null || !IsShell) { refilling = false; yield break; }
+                refillSince = Time.time;
+                if (!pd.atBench && pd.healthBlue < seen) break;   // up again, and struck since
+                if (pd.healthBlue >= BenchTarget(pd)) break;
+                if (Run.LifebloodBar.AddOne())
                 {
-                    EventRegister.SendEvent("ADD BLUE HEALTH");
+                    stuck = 0f;
+                    seen = pd.healthBlue;
                     yield return new WaitForSeconds(0.08f);
+                    continue;
                 }
-                yield return new WaitForSeconds(0.3f);
-                if (pd.healthBlue < target)
+                seen = pd.healthBlue;
+                stuck += Time.deltaTime;
+                if (stuck > 10f)
                 {
-                    BorrowedLightMod.Instance.Log($"Shell: the HUD added {pd.healthBlue - before} of {missing}; setting the rest directly");
-                    pd.healthBlue = target;
+                    BorrowedLightMod.Instance.LogWarn($"Shell: the HUD took no lifeblood for 10s (its machine: {Run.LifebloodBar.State}); set to {BenchTarget(pd)} from {pd.healthBlue}, to be drawn when it can");
+                    pd.healthBlue = BenchTarget(pd);
+                    lastBlue = pd.healthBlue;
+                    break;
                 }
-                BorrowedLightMod.Instance.Log($"Shell: bench lifeblood {before} -> {pd.healthBlue} (charms {CharmBlue(pd)}, bank {bank}{(keep > 0 ? $", {keep} wild kept" : "")})");
+                yield return null;
             }
+            if (pd.healthBlue != before)
+                BorrowedLightMod.Instance.Log($"Shell: bench lifeblood {before} -> {pd.healthBlue} (charms {CharmBlue(pd)}, bank {BorrowedLightMod.LS.ShellBankedBlue}{(wildHeld > 0 ? $", {wildHeld} wild kept" : "")})");
             lastBlue = pd.healthBlue;
             refilling = false;
+            if (toAnnounce <= 0 && charmHintHeld) GameManager.instance.StartCoroutine(CharmHintNow());
             if (toAnnounce > 0)
             {
                 int added = toAnnounce;
@@ -269,17 +387,42 @@ namespace BorrowedLight.Blessings
         /// "Bloodbank +2" in lifeblood blue in the middle of the screen, and under it what that
         /// means: every bench now gives that much more lifeblood. Rises a little and fades.
         /// </summary>
+        private static bool noticeShowing, charmHintHeld;
+
+        private static IEnumerator CharmHintNow()
+        {
+            charmHintHeld = false;
+            // 0.9.295: the bench may still be settling ("Resting Init"): given a moment, not left for the next bench.
+            for (float t = 0f; t < 3f; t += 0.3f)
+            {
+                yield return new WaitForSeconds(0.3f);
+                PlayerData pd = PlayerData.instance;
+                if (pd == null || !pd.atBench || pd.charmBenchMsg) break;
+                if (Hub.CharmHint.ShowNow("after the Bloodbank notice")) yield break;
+            }
+            BorrowedLightMod.Instance.Log("Shell: the charm hint left for the next bench (the Knight got up, or it's been seen)");
+        }
+
         private static IEnumerator BloodbankNotice(int added, int total)
         {
-            BorrowedLightMod.Instance.Log($"Shell: notice: Bloodbank +{total} ({added} just banked)");
+            noticeShowing = true;
+            try { yield return BloodbankNoticeShown(added, total); }
+            finally
+            {
+                noticeShowing = false;
+            }
+            if (charmHintHeld) GameManager.instance.StartCoroutine(CharmHintNow());
+        }
+
+        private static IEnumerator BloodbankNoticeShown(int added, int total)
+        {
+            BorrowedLightMod.Instance.Log($"Shell: notice: Bloodbank +{added} ({total} in all)");
             GameObject canvas = Hud.Canvas("BorrowedLight Bloodbank", 70, out CanvasGroup group);
             UnityEngine.UI.Text big = Hud.Label(canvas.transform, "Bank", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 200f), 54, TextAnchor.MiddleCenter);
-            big.text = $"Bloodbank +{total}";
+            big.text = $"Bloodbank +{added}";   // 0.9.298 (user): what was just banked; the line under it has the total
             big.color = new Color(0.55f, 0.85f, 1f);
             UnityEngine.UI.Text small = Hud.Label(canvas.transform, "Means", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 140f), 30, TextAnchor.MiddleCenter);
-            small.text = added >= total
-                ? $"Banked for good: every bench now gives {total} more lifeblood"
-                : $"{added} more banked: every bench now gives {total} more lifeblood";
+            small.text = $"Banked for good: every bench now gives {total} more lifeblood";
             small.rectTransform.sizeDelta = new Vector2(1400f, 60f);
             big.rectTransform.sizeDelta = new Vector2(1000f, 80f);
             Vector2 bigStart = big.rectTransform.anchoredPosition, smallStart = small.rectTransform.anchoredPosition;

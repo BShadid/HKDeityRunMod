@@ -47,7 +47,10 @@ namespace BorrowedLight.Blessings
         private static readonly Dictionary<int, int> originalById = new Dictionary<int, int>();
         private static Sprite tokenSprite;
 
-        public static Sprite TokenSprite => tokenSprite != null ? tokenSprite : (tokenSprite = LoadEmbedded("charm_token"));
+        public static Sprite TokenSprite => tokenSprite != null ? tokenSprite : (tokenSprite = LoadToken("charm_token"));
+
+        /// <summary>0.9.294: the token's pictures (Godhome's charm binding icon), as wide on the pickup message as an 87.5-pixel picture (0.9.295, the user: 30% smaller; the Blessing page sizes its own).</summary>
+        internal static Sprite LoadToken(string name) => LoadEmbedded(name, 87.5f);
 
         /// <summary>From the mod's constructor: SFCore must have every custom charm before the charm screen is built.</summary>
         public static void Register()
@@ -67,8 +70,6 @@ namespace BorrowedLight.Blessings
 
         /// <summary>The original a copy's charm number stands for, or 0 if it isn't a copy.</summary>
         public static int OriginalOf(int id) => originalById.TryGetValue(id, out int n) ? n : 0;
-        public static int CopyIdOf(int original) => byOriginal.TryGetValue(original, out CopyCharm c) ? c.Id : 0;
-        public static IEnumerable<int> CopyIds => originalById.Keys;
 
         private static LocalSettings LS => BorrowedLightMod.LS;
         public static bool Owns(int original) => LS != null && LS.CharmCopies.Contains(original);
@@ -303,6 +304,7 @@ namespace BorrowedLight.Blessings
                 if (now && (!was || Time.unscaledTime >= next))
                 {
                     next = Time.unscaledTime + 0.5f;
+                    try { CharmScreenRows.Refresh(); } catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Charm screen: its rows: {e.Message}"); }
                     try { RefreshSprites(); } catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Charm copies: the charm screen: {e.Message}"); }
                 }
                 else if (now && grid.Count > 0)
@@ -313,7 +315,7 @@ namespace BorrowedLight.Blessings
             }
         }
 
-        private static Sprite LoadEmbedded(string name)
+        private static Sprite LoadEmbedded(string name, float asWide)
         {
             try
             {
@@ -325,7 +327,7 @@ namespace BorrowedLight.Blessings
                     var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                     tex.LoadImage(bytes, true);
                     tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                    Sprite sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 64f);
+                    Sprite sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 64f * tex.width / asWide);
                     sp.hideFlags = HideFlags.DontUnloadUnusedAsset;
                     return sp;
                 }
@@ -607,6 +609,7 @@ namespace BorrowedLight.Blessings
             BorrowedLightMod.LS.CharmTokens++;
             BorrowedLightMod.LS.CharmTokensEarned++;
             BorrowedLightMod.Instance.Log($"Charm copies: a Charm Token received ({BorrowedLightMod.LS.CharmTokens} held)");
+            TokenShine.Arm();
         }
     }
 

@@ -229,7 +229,7 @@ namespace BorrowedLight.Run
                 if (all.Count > 0) line += "<page>And heed this, one of my precepts:<br>" + all[rng.Next(all.Count)];
             }
             BorrowedLightMod.Instance.Log($"Wanderers: {id} gives the Knight a gift in {scene}");
-            Hub.Talk.Say(line, TextType.Lore, figure != null ? figure.transform.position : (Vector3?)null, () => Give(id, scene));
+            Hub.Talk.Say(line, TextType.LeftLore, figure != null ? figure.transform.position : (Vector3?)null, () => Give(id, scene));
         }
 
         private static void Give(string id, string scene)
@@ -269,7 +269,7 @@ namespace BorrowedLight.Run
                         if (charms.Count == 0)
                         {
                             BorrowedLightMod.Instance.Log("Wanderers: the Fluke Hermit has nothing the Knight doesn't already own");
-                            Hub.Talk.Say("...The Mother has nothing for you. Not yet.", TextType.Lore);
+                            Hub.Talk.Say("...The Mother has nothing for you. Not yet.", TextType.LeftLore);
                             break;
                         }
                         int geo = PlayerData.instance != null ? PlayerData.instance.geo : 0;

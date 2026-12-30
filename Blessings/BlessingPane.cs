@@ -43,7 +43,8 @@ namespace BorrowedLight.Blessings
             { "Sage",   new[] { ("Spell_Twister", "<b>Prodigy</b>: spells arrive fully grown: Shade Soul, Descending Dark, Abyss Shriek") } },
             { "Shell",  new[] { ("Lifeblood_Core", "<b>Bloodbank</b>: lifeblood you rest at a bench with is kept, topped up at every bench"),
                                 ("Thorns_of_Agony", "<b>Bloodburst</b>: each lifeblood mask that breaks bursts, hurting foes nearby") } },
-            { "Brood",  new[] { ("Grimmchild2", "<b>Firstborn</b>: Grimmchild from the start, free; the Troupe comes to Dirtmouth") } },
+            { "Brood",  new[] { ("Grimmchild2", "<b>Firstborn</b>: Grimmchild from the start, free; the Troupe comes to Dirtmouth"),
+                                ("Glowing_Womb", "<b>Glowing Womb</b>: its hatchlings cost no soul") } },
             { "Excess", new[] { ("Fragile_Heart", "<b>Thick Skin</b>: overcharming doesn't double damage taken"),
                                 ("Fragile_Greed", "<b>Second Helping</b>: take two charms from every shrine and guardian offer") } },
             { "Many",   new[] { ("Grubsong", "1-notch charms cost 0") } },
@@ -357,22 +358,6 @@ namespace BorrowedLight.Blessings
             }
 
             public void SetRichText(bool on) => Set("richText", on);
-
-            /// <summary>Places the text's top center at a point, whichever edge the original hung from.</summary>
-            public void CenterOn(Vector3 localPoint)
-            {
-                if (Transform is RectTransform rt) rt.pivot = new Vector2(0.5f, 1f);
-                // Old TextMeshPro sizes world text with a TextContainer, which has its own anchor.
-                foreach (Component c in Transform.GetComponents<Component>())
-                {
-                    if (c == null || c.GetType().Name != "TextContainer") continue;
-                    var prop = c.GetType().GetProperty("anchorPosition");
-                    if (prop == null) continue;
-                    try { prop.SetValue(c, System.Enum.Parse(prop.PropertyType, "Top"), null); }
-                    catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Blessing page: text anchor: {e.Message}"); }
-                }
-                Transform.localPosition = localPoint;
-            }
 
             /// <summary>Places the text's top center at a point, wrapping at this width, lines centered (0.9.150: on the card).</summary>
             public void CenterWrap(Vector3 localPoint, float width) => Place(localPoint, width, new Vector2(0.5f, 1f), "Top", "Top");
@@ -830,6 +815,8 @@ namespace BorrowedLight.Blessings
                 // Tithe's fee and The Hunt's clock (0.9.90).
                 if (ls.LoopActive && Run.Tithes.IsOn(Run.Tithes.Quota))
                     sb.Append($"\nTithe: {Run.Tithes.Fee(done + 1)} Geo due when this descent ends");
+                string kin = BroodKin.Summary();
+                if (kin != null) sb.Append($"\n<color=#f0dc8c>{kin}</color>");
                 string swarm = DevouringSwarm.Summary();
                 if (swarm != null) sb.Append($"\n<color=#e8c860>{swarm}</color>");
                 string carapace = Run.HeavyCarapace.Summary();

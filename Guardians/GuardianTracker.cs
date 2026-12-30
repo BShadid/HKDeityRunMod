@@ -35,6 +35,10 @@ namespace BorrowedLight.Guardians
         /// <summary>One of the guardian's own bodies (by name), in its arena.</summary>
         public static bool IsBoss(HealthManager h) =>
             h != null && current != null && InArena(h.gameObject, arenaScene) && current.BossObjects.Any(b => h.name.StartsWith(b));
+        /// <summary>0.9.300: one of this arena's guardian's bodies, once the guardian is counted as beaten.</summary>
+        public static bool IsFallen(HealthManager h) =>
+            h != null && current != null && BorrowedLightMod.LS != null && BorrowedLightMod.LS.GuardianDefeated
+            && current.BossObjects.Any(b => h.name.StartsWith(b) || h.transform.parent != null && h.transform.parent.name.StartsWith(b));
         private static string arenaScene;
 
         /// <summary>
@@ -219,6 +223,7 @@ namespace BorrowedLight.Guardians
             if (current == null || !InArena(self.gameObject, arenaScene)) return;
             string name = self.gameObject.name;
             BorrowedLightMod.Instance.Log($"  {name} died in {current.Name}'s arena ({self.gameObject.scene.name})");
+            if (BorrowedLightMod.LS.GuardianDefeated && !current.BossObjects.Any(b => name.StartsWith(b))) diedSinceFall.Add(self);
             if (BorrowedLightMod.LS.GuardianDefeated || !current.BossObjects.Any(b => name.StartsWith(b))) return;
             bossDeaths++;
             if (bossDeaths >= Mathf.Max(1, current.BossCount))
@@ -290,10 +295,18 @@ namespace BorrowedLight.Guardians
             Rewiring.RetargetAll(arenaScene, LoopChain.Home);
 
             GuardianRewards.SpawnInArena(loop);
+            diedSinceFall.Clear();
             var alreadyThere = new HashSet<HealthManager>(Object.FindObjectsOfType<HealthManager>()
                 .Where(h => InArena(h.gameObject, arenaScene) && !h.isDead));
             // The guardian itself is fallen, dead or not (Mantis Lords bow, Hornet kneels).
             alreadyThere.RemoveWhere(h => current.BossObjects.Any(b => h.name.StartsWith(b)));
+            // 0.9.300: Gruz Mother's young wait, awake, some 25 below the room until they burst from her, so they
+            // counted as there before the fall, and the gates sat out the 20 s looking for them (0.9.295's log on).
+            if (current.SpawnsAfterFall)
+            {
+                int parked = alreadyThere.RemoveWhere(h => h.transform.position.y < 0f);
+                BorrowedLightMod.Instance.Log($"{current.Name}'s brood: {parked} waiting under the room; the gates open once they've come and been dealt with");
+            }
             bossNames = current.BossObjects;
             GameManager.instance.StartCoroutine(OpenGates(arenaScene, current, alreadyThere));
         }
@@ -309,6 +322,9 @@ namespace BorrowedLight.Guardians
         /// game the gates open only once those are dead too; 0.6.10 opened Gruz Mother's at her fall.
         /// </summary>
         private static string[] bossNames = new string[0];
+
+        /// <summary>0.9.295: foes (not the guardian) that died in the arena after its fall.</summary>
+        private static readonly HashSet<HealthManager> diedSinceFall = new HashSet<HealthManager>();
 
         private static List<HealthManager> BattleLeft(string scene, HashSet<HealthManager> alreadyThere) =>
             Object.FindObjectsOfType<HealthManager>()
@@ -328,7 +344,8 @@ namespace BorrowedLight.Guardians
             if (guardian.SpawnsAfterFall)
             {
                 float spawnWait = 0f;
-                while (BattleLeft(scene, alreadyThere).Count == 0 && spawnWait < 20f)
+                // 0.9.295: a brood struck down before this looked had appeared all the same (it waited the 20 s out).
+                while (BattleLeft(scene, alreadyThere).Count == 0 && !diedSinceFall.Any(h => !alreadyThere.Contains(h)) && spawnWait < 20f)
                 {
                     yield return new WaitForSeconds(0.25f);
                     spawnWait += 0.25f;

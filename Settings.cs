@@ -83,6 +83,9 @@ namespace BorrowedLight
         public string CopperNailColor = "F59A5E";
         public bool CopperNailOverSkins = false;      // (0.9.198) the copper wins over a Custom Knight skin's own slash colours (options page)
         public float ChallengeCallSettle = 1.5f;      // (0.9.203) the challenges' call: seconds the Knight must be free in Dirtmouth first
+        public string ChallengeOpenTextLeft = "Medium challenge is now open";   // 0.9.300 (user): shown with the call ("" for none)
+        public string ChallengeOpenTextRight = "Hard challenge is now open";
+        public float ChallengeOpenTextTime = 4.5f;    // ... for this many seconds
         public float ChallengeCallHold = 2f;          // how long they look up at the sky, a side
         public string ChallengeCallSound = "";        // the beckon after the gate's sound, a loaded clip's name ("" for none, still to be chosen)
         public float ChallengeCallVolume = 0.9f;
@@ -115,6 +118,49 @@ namespace BorrowedLight
         public float ShellCellZoomScale = 0.85f;                 // 0.9.278 (user): the view narrows to this share of itself on the Knight for the finisher's slow motion ...
         public float ShellCellZoomTime = 0.8f;                   // ... zooming in (as the slow motion starts) and out (as it ends) over this many seconds
         public bool ShellCellSkipWaves = false;                  // 0.9.278 (user, for testing): no jobbers' waves; the Hollow Knight at once
+        public bool MenuQuiet = true;                            // 0.9.290: the mod's in-game scripts switched off while the title screen is up (the save menu ran at ~30 fps)
+        public bool PlazaAfterFirstDescent = true;               // 0.9.289: Jiji's door (to the Market Plaza) locked until the first descent is done
+        public float MenuHitchMs = 25f;                          // 0.9.288: a title-menu frame this slow counts as a hitch (logged on leaving the menu)
+        public string PocketBenchClip = "DG Set Charge";       // 0.9.288: the Pocket Bench's pose on Focus + Down (the Dream Gate's placing)
+        public float PocketBenchChannel = 0f;                    // ... how long it's held before the bench opens (0: the pose's own length)
+        public bool ShellShed = true;                            // 0.9.285: under Heavy Carapace, Focus + Up channels and sheds lifeblood into the Bloodbank (wild first)
+        public float ShellShedTime = 0.9f;                       // ... one mask's time: a focus's (Quick Focus and Deep Focus as below)
+        public int ShellShedSoul = 33;                           // ... its soul; with less, the mask takes ShellShedNoSoul times as long and costs nothing
+        public float ShellShedNoSoul = 2f;
+        public float ShellShedQuickFocus = 0.66f;
+        public float ShellShedDeepFocus = 1.65f;
+        public float ShellShedHold = 0.3f;                       // ... with too little soul for the game's Focus, held this long starts it (a tap still casts)
+        public string ShellShedClip = "DG Warp Charge";          // ... the pose: the Dream Gate's use channel
+        public float ShellShedVolume = 0.7f;                     // ... each mask's burst
+        public bool ShellHatch = true;                           // 0.9.285: a new Shell run opens dark, a lifeblood cocoon at the bench; nail it to hatch
+        public string ShellHatchSpot = "132.4 10.7";             // ... where the new save starts (Dirtmouth's bench), standing
+        public int ShellHatchHits = 3;                           // ... strikes to break it
+        public int ShellHatchSeeds = 2;                          // ... lifeseeds it flings (struck, they're wild lifeblood)
+        public float ShellHatchSink = 0f;                        // ... the cocoon this far above (+) or into (-) the floor (only without a camera to hang it from)
+        public float ShellHatchTopOffset = 0f;                   // 0.9.286: ... its top this far above (+) or below (-) the top of the view
+        public float ShellHatchFade = 1.0f;                      // ... Dirtmouth fading into view
+        public float ShellHatchMusicFade = 2.5f;                 // ... the music coming back after the rise
+        public string ShellHatchRiseClip = "Prostrate Rise";     // ... the Knight rising from kneeling
+        public float ShellHatchStrikeVolume = 0.55f;            // 0.9.287: each strike's pop (the lifeseed burst sound, higher)
+        public float ShellHatchStrikePitch = 1.35f;
+        public bool ShellHatchControlAtOnce = true;              // 0.9.298: the HUD and control come as the cocoon bursts (off: after the Knight has landed and risen)
+        public float ShellHatchLookUp = 2.55f;                   // 0.9.288: how far the camera rises when the Knight looks up (from the user's screenshots); the cocoon's top goes there
+        public float ShellHatchFloorTime = 0.8f;                 // 0.9.288: lying flat after dropping out of the cocoon
+        public string ShellHatchSeedRange = "121.5 142";         // 0.9.288: the lifeseeds wander between Sly's door (120.9) and the Stag Station's (142.5)
+        public float ShellHatchSeedSpeed = 0.5f;                 // 0.9.287: the hatching's lifeseeds run this fast
+        public bool CharmHintOnce = true;                       // 0.9.295: the message about equipping charms shows once a run (off: the charm screen repeats it away from a bench, as in the game)
+        public bool ShellCharmHintAfterBank = true;              // 0.9.287: the bench's first charm hint waits for the Bloodbank notice to fade
+        public bool ShellPoster = true;                          // 0.9.283 (piece 4): the poster (Bretta's bretta_0004_poster_02): a big card after the first knockout, then hung in Dirtmouth and the plaza
+        public bool TestShellPoster = false;                     // ... testing: hang it without winning it
+        public string ShellPosterTownSpot = "162.4 2.4 1.65";   // ... Dirtmouth, on Bretta's house left of her door: "x lift z" (its middle this far above the floor below x; depth: the house is 1.70)
+        public float ShellPosterTownScale = 0.6f;                // ... its size there (1 = as in Bretta's room, as tall as her door)
+        public string ShellPosterPlazaSpot = "43.2 2.8 0.6";    // ... the Market Plaza, between the two lamps past the way in from Dirtmouth (the plaza's banners are at depth 0.42-0.68)
+        public float ShellPosterPlazaScale = 0.75f;
+        public string ShellPosterName = "Shell in a Cell Poster";   // ... its card and its Inspect text (Claude's drafts; the user edits)
+        public string ShellPosterTake = "The crowd remembers";
+        public string ShellPosterDescOne = "One night only, beneath the Black Egg: the masked champion lays out the Vessel.";
+        public string ShellPosterDescTwo = "Copies now hang in Dirtmouth and in the Market Plaza.";
+        public string ShellPosterInspect = "SHELL IN A CELL<page>One night only, beneath the Black Egg.<br>The masked champion. The Pale Plancha. The Vessel laid out cold.";
         public string ShellCellHornetLeapClip = "Evade";         // 0.9.278 (user): Hornet's take-off clip as she springs off him (her hop backward)
         public float ShellCellSlowLead = 0.2f;                   // 0.9.276 (user): the finisher's slow motion starts this much of the fall (seconds) before the impact
         public float ShellCellHornetFrontTime = 1.2f;            // 0.9.276 (user): Hornet over the burst this long, then back behind the Knight
@@ -163,8 +209,19 @@ namespace BorrowedLight
         public string RarityUncommonColor = "7AB8FF"; // blue
         public string RarityRareColor = "D08CFF";     // purple
         // Heavy Carapace (0.9.132), the Shell's tithe: per lifeblood mask on the HUD.
-        public float CarapaceRunPerMask = 0.04f;    // running (and air control) this much slower a mask
-        public float CarapaceRunMax = 0.24f;        // ...at most
+        public int CarapaceFreeMasks = 4;           // 0.9.291: lifeblood masks that weigh nothing
+        public float CarapaceSlowPerMask = 0.04f;   // ... each one past them, this much slower
+        public float CarapaceSlowMax = 0.32f;       // ... at most (min(0.32, max(n-4,0)*0.04))
+        public string CarapaceClasses = "0:Featherweight,3:Lightweight,5:Middleweight,6:Heavyweight,12:Super Heavyweight";   // 0.9.291: weight classes on the HUD (masks:name)
+        // 0.9.291: the HUD's lifeblood masks by kind (a multiply). 0.9.296 (user): new shades, under new names so they reach saved settings.
+        public string ShellTintFromCharms = "9A78FF";   // ... from charms: indigo
+        public string ShellTintFromBank = "B4C3E6";     // ... from the Bloodbank: the charms' shade until 0.9.296
+        public bool ShellMasksOverSkins = true;         // 0.10.1: the Shell's lifeblood masks keep the game's own picture under a Custom Knight skin, so the shades show
+        public string ShellTintWild = "7DFFD0";     // ... wild, not yet banked (and it breathes)
+        public float ShellTintWildPulse = 0.25f;    // ... how much the wild ones breathe
+        public float ShedSeedFollow = 0.18f;        // 0.9.291: shed lifeseeds' follow lag (seconds to close most of the gap)
+        public float ShedSeedRadius = 0.5f;         // ... how close a blow must come to strike one
+        public float ShedSplatScale = 0.6f;         // ... the cocoon's burst on the Knight as each mask is shed
         public float CarapaceJumpPerMask = 0.015f;  // jump take-off speed this much lower a mask
         public float CarapaceJumpMax = 0.06f;       // ...at most (kept small: rooms weren't built for a lower jump)
         public bool CarapaceJumpLowers = false;     // 0.9.247 (user): off, the jump stays full height whatever the load, until room logic accounts for it
@@ -204,6 +261,22 @@ namespace BorrowedLight
         // 0.9.214: Cornifer's map. Loop generation tries up to this many layouts that work and keeps the one
         // whose map joins up cleanest (1: the first that works, as before).
         public int MapTries = 10;
+
+        // 0.9.293: the Director (Generation/Director.cs) picks the best-paced of those layouts, the map's tidiness counting too.
+        public bool DirectorOn = true;
+        public int DirectorHugeLimit = 1;         // huge, packed rooms (heat 3) allowed on the main path (0: no limit); side branches are free
+        public float DirectorMapWeight = 0.25f;   // how much an untidy map counts against a layout, beside its pace
+        public float DirectorSeconds = 1.5f;      // stop comparing layouts after this long, once one works
+        // The Brood's young starve (Devouring Swarm): rooms with this many foes or fewer count as lean. Never two in a
+        // row on the main path, and no more than DirectorLeanLimit where the way allows.
+        public int DirectorLeanFoes = 2;
+        public int DirectorLeanLimit = 3;
+        public float DirectorBenchWeight = 8f;    // what a descent with no bench on its main path costs in the choosing (0: benches aren't considered)
+        public bool AbilityOnRocks = true;        // 0.9.295: a descent's ability may lie in a geo rock's place too (runs begun with it)
+        public bool ShrineOnRocks = true;         // with no ordinary spot on the main path, the charm shrine takes a geo rock's place
+        public float WatchFadeDelay = 5f;         // the Sage's Fade delay, for the watch only (the tithe isn't built)
+        // What each room has cost across every run, by scene ("scene|infected" for an infected Crossroads): Run/RoomLog.cs.
+        public Dictionary<string, RoomTally> RoomHistory = new Dictionary<string, RoomTally>();
         // 0.9.217: Cornifer is met every this many descents, from the first (2: descents 1, 3, 5 …).
         public int CorniferEvery = 2;
         // His letters' prices, one after another in a run (the last repeats).
@@ -232,10 +305,12 @@ namespace BorrowedLight
 
         /// <summary>
         /// Area titles (Greenpath, Dirtmouth…) show as on a revisit, small at the bottom left, never
-        /// the big first-visit card in the middle. The Forgotten Crossroads' title is left alone: it
-        /// says "Loop N of 12" (0.9.24).
+        /// the big first-visit card in the middle. The Forgotten Crossroads' title under the well is left
+        /// alone: it says "Descent N of 12" (0.9.24).
         /// </summary>
         public bool QuietAreaTitles = true;
+
+        public float LoopMusicFade = 1.2f;   // 0.9.299 (user): out of the well, the descent's music fades over this many seconds
 
         /// <summary>For testing: every loop wears this area's style (e.g. "Greenpath", "City of Tears"); empty for the run's own draw.</summary>
         public string ForceLoopStyle = "";
@@ -414,6 +489,7 @@ namespace BorrowedLight
         /// <summary>The Excess's right favor: extra damage for each notch over the limit (0.10 = +10%).</summary>
         public float ExcessDamagePerNotch = 0.10f;
         public bool ExcessCharmTokens = true;         // (0.9.231) the Excess's Pale Ore guardians (loops 3, 7, 11) give a Charm Token instead
+        public float TokenShineFps = 12f;            // (0.9.294) the Charm Token's glimmer on its pickup message: pictures a second; 0: none
         public float CopyQuickFocusFactor = 0.66f;    // a doubled Quick Focus: the focus drain's time, times this again
         public float CopyShamanExtra = 1.33f;         // a doubled Shaman Stone: spell damage, times this again
         public float CopyHeavyBlowExtra = 1.5f;       // a doubled Heavy Blow: the nail's knockback, times this again
@@ -479,11 +555,9 @@ namespace BorrowedLight
         public float BladeWoundPerHit = 12f;          // a hit worth the nail's damage fills a foe's wound by this (of 100)
         public float BladeWoundDrain = 4f;            // a shallow wound closes this much a second
         public float BladeWoundDrainDeep = 16f;       // and this much more a second when full (20 in all; 0.9.159, tuned in play)
-        public float FeatHudLeft = 380f;              // the Untouched and Hesitation trackers (0.9.151): left edge, 1920x1080...
         public float HesitationHudLeft = 180f;        // Hesitation's red "+x% focus cost" (0.9.165): left edge, 1920x1080, by the soul vessel's lower corner
         public float HesitationHudTop = -226f;        // and top (negative: down from the top of the screen)
         public int HesitationHudFont = 24;
-        public float FeatHudTop = -262f;              // ...and top, right of the Blade's nail (Hesitation's; Untouched's is under the nail from 0.9.152)
         public float UntouchedHudBelow = 100f;        // Untouched's tracker: this far under the top of the Blade's HUD (under its nail and damage)
         public string BladeWoundSound = "";           // Deep Cut: the deeper hits' sound, pitched down (0.9.157; empty = enemy_damage)
         public float BladeWoundSoundVolume = 1f;      // its volume (0 = silent)
@@ -519,7 +593,6 @@ namespace BorrowedLight
         // Tithes (0.9.80): harder runs, by choice (Run/Tithes.cs).
         public HashSet<string> FoundTithes = new HashSet<string>();   // found for good: on the menu for every run
         public HashSet<string> ChosenTithes = new HashSet<string>();  // switched on last time, kept for the next run's menu
-        public bool ScoutSwarm = true;        // log the hatchlings', Grimmchild's and weaverlings' machines once, for Devouring Swarm (0.9.101)
         public bool Devout;                   // the blessing menu's Devout switch: each blessing brings its own tithe, if found (pass 3)
         // Devouring Swarm (0.9.103)
         public float SwarmStarveTime = 45f;   // seconds a child goes unfed in a descent before it starves
@@ -527,6 +600,13 @@ namespace BorrowedLight
         public float SwarmBiteVolume = 0.35f; // Divine's eating, quietly
         public float SwarmHuntReach = 7f;      // Devouring Swarm: a hatchling goes for a foe its own aim passed over within this (0.9.111)
         public float SwarmHuntSpeed = 15f;     // ...flying at it this fast
+        public string SwarmWakePromptText = "Wake the starved ({soul} Soul)";   // 0.9.299 (user): the first time one starves in a run: Hold [Dream Nail] + [Down]  this ("" for none)
+        public float SwarmWakePromptTime = 15f; // ... for this many seconds of play, or until one is woken
+        // The Brood's young together (0.9.299): for each other child about, up to KinMost of them
+        public float KinSight = 0.05f;         // ... +5% to how far each looks for foes
+        public float KinBite = 0.025f;         // ... +2.5% to how far each hatchling's and weaverling's bite reaches
+        public int KinMost = 15;
+        public float KinSightFarthest = 15f;   // sight never grows past this (the screen's edge is about 14.6 away)
         public float SwarmQueueLeft = 95f;     // Devouring Swarm's starved queue: left edge, 1920x1080 (0.9.104)
         public float SwarmQueueTop = -400f;    // ...and its top, under the deity's HUD icon
         public float SwarmReviveTime = 0.9f;  // waking one starved child, at Focus's pace (Quick and Deep Focus change it)
@@ -711,6 +791,10 @@ namespace BorrowedLight
         /// <summary>0.9.269: Shell in a Cell won by the Pale Plancha's knockout (for the Pure Vessel ending to come), and how often.</summary>
         public bool ShellCellKnockout = false;
         public int ShellCellKnockouts = 0;
+        /// <summary>0.9.283: the Shell in a Cell poster, won by the first knockout; it hangs in Dirtmouth and the plaza.</summary>
+        public bool ShellCellPoster = false;
+        /// <summary>0.9.285: a new Shell run that still has to hatch (Hub/ShellHatch).</summary>
+        public bool ShellHatchDue = false;
 
         /// <summary>True between dropping down the well and arriving back in Dirtmouth.</summary>
         public bool LoopActive = false;
@@ -732,6 +816,9 @@ namespace BorrowedLight
         /// <summary>The run's seed. Each loop's rooms come from it and the loop number.</summary>
         public int RunSeed = 0;
         public bool DoorExits;
+        public bool AbilityRocks;        // 0.9.295: this run's abilities may lie where geo rocks are (set as the run begins, from AbilityOnRocks)
+        public bool CharmHintShown;      // 0.9.295: the game's message about equipping charms at a bench has been shown this run
+        public bool WakeHintShown;       // 0.9.299: how to wake a starved child has been shown this run
         public int JapaneseReportLoop;   // 0.9.192: the descent whose guardian fell to the finisher: its report and voucher prompt are in Japanese   // 0.9.191: this run's descents use doors too (set as the run begins, from LoopDoors)
 
         /// <summary>The current loop's rooms, so a reload mid-loop keeps the same chain: main path and branches.</summary>
@@ -908,6 +995,14 @@ namespace BorrowedLight
         public int LoopGrubsWaiting = -1;
         public HashSet<string> LoopRoomsSeen = new HashSet<string>();
 
+        /// <summary>What each room of this descent has cost so far (0.9.293, Run/RoomLog.cs).</summary>
+        public Dictionary<string, RoomTally> RoomTallies = new Dictionary<string, RoomTally>();
+
+        public DescentWatch Watch = new DescentWatch();   // 0.9.293: the deity watch of this descent
+
+        /// <summary>The rooms of each descent begun (0.9.293), so the next keeps clear of them.</summary>
+        public Dictionary<int, List<string>> RoomsByLoop = new Dictionary<int, List<string>>();
+
         /// <summary>The City of Tears plaza (Hub/Market.cs) has been cleared of enemies: rescued vendors trade there.</summary>
         public bool MarketOpen = false;
 
@@ -971,6 +1066,34 @@ namespace BorrowedLight
         public string FellIn;      // where a lost run ended
         public int Rescued;        // folk sent home
         public int Seed;
+    }
+
+    /// <summary>What a room cost: in one descent, or added up across them (0.9.293).</summary>
+    public sealed class RoomTally
+    {
+        public int Descents;         // descents it was entered in (the record across runs only)
+        public int Visits, Hits, Masks;
+        public int Close;            // blows that left the Knight on their last mask, or none
+        public float Seconds;
+        public int Width, Height;    // the room's size in tiles, 0 if not measured
+        public int Parryable;        // foes with an attack the nail can clash with, the most seen
+        public int Parries;          // clashes landed there
+        public int Kills;            // foes that died there
+        public int Returns, Refilled; // times come back to, and the most foes back beyond those left alive (a refuelling stop)
+        public int Rests;            // times the Knight sat at its bench
+        public int Starved;          // the Brood's young that starved there
+        public float StarvedSeconds; // with at least one of them starved
+        public float DrySeconds;     // past the Sage's Fade delay without gaining soul
+    }
+
+    /// <summary>What a whole descent showed about each deity's tithes and favors (0.9.293, Run/RoomLog.cs). Watched only.</summary>
+    public sealed class DescentWatch
+    {
+        public int SoulGains, DryGaps;             // gains of soul, and gaps between them longer than the Fade delay
+        public float LongestDry, DryPast, EmptySoul;  // longest gap; time past the delay in all; time with no soul at all
+        public int BankAtDrop = -1, Banked;        // the Shell's Bloodbank at the drop, and lifeblood put in since
+        public int MostOver, ExtraMasks;           // notches over the limit at most; masks the Excess's new rule would have added
+        public float Watched, Over, OverNotches, Bare;  // time watched; time over the limit, and notches over times time; time with notches empty
     }
 
     public sealed class LoopReport

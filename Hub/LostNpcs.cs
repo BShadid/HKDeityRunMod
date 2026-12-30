@@ -3,11 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using BorrowedLight.Generation;
-using HutongGames.PlayMaker;
-using ItemChanger;
-using ItemChanger.Extensions;
-using ItemChanger.FsmStateActions;
-using ItemChanger.Internal;
 using UnityEngine;
 using Random = System.Random;
 
@@ -317,6 +312,28 @@ namespace BorrowedLight.Hub
         /// <summary>Clear height over a floor found elsewhere in the room: the tallest figure (Cornifer, ~3) and some.</summary>
         private const float PlatformHeadroom = 3.75f;
 
+        /// <summary>
+        /// What hides a secret area until it's found: the game's masks (objects named for a mask or a roof,
+        /// drawn in front of the room, often with an Unmasker or Remasker; and the "Secret Mask"/"Hidden" covers).
+        /// </summary>
+        private static List<(string name, UnityEngine.Bounds b)> Covers()
+        {
+            var list = new List<(string, UnityEngine.Bounds)>();
+            foreach (Renderer r in UnityEngine.Object.FindObjectsOfType<Renderer>())
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                string n = r.gameObject.name.ToLowerInvariant();
+                string p = r.transform.parent != null ? r.transform.parent.name.ToLowerInvariant() : "";
+                bool named = n.Contains("mask") || n.Contains("roof") || n.Contains("secret") || n.Contains("hidden") || p.Contains("mask") || p.Contains("secret") || p.Contains("roof");
+                if (!named || n.Contains("masker")) continue;
+                if (r.transform.position.z > 0.5f) continue;   // in front of the play, not a backdrop
+                UnityEngine.Bounds b = r.bounds;
+                if (b.size.x < 1f || b.size.y < 1f) continue;
+                list.Add((r.gameObject.name, b));
+            }
+            return list;
+        }
+
         private static Vector3? Platform(float left, float right, Vector2 near, out string found)
         {
             found = null;
@@ -326,10 +343,15 @@ namespace BorrowedLight.Hub
             const float Step = 0.25f, Spare = 0.4f;
             var doors = UnityEngine.Object.FindObjectsOfType<TransitionPoint>()
                 .Select(t => t.GetComponent<Collider2D>()).Where(c => c != null).Select(c => c.bounds).ToList();
+            // 0.9.288 (user: Cornifer stood in Fungus2_06's hidden room, inside the black): a secret area's cover
+            // (a mask drawn in front of it until the Knight finds the way in) rules out any floor under it.
+            var covers = Covers();
+            int hidden = 0;
 
             Vector3? best = null;
             float bestScore = float.MaxValue;
-            int tried = 0;
+            int tried = 0, sealedOff = 0;
+            HashSet<int> open = null;   // worked out for the first floor that passes everything else
             for (float x = Step; x < width; x += Step)
             {
                 foreach (RaycastHit2D h in Physics2D.RaycastAll(new Vector2(x, height + 2f), Vector2.down, height + 4f, Terrain))
@@ -353,14 +375,75 @@ namespace BorrowedLight.Hub
                     if (y > height - 3f) continue;
                     if (Physics2D.Raycast(new Vector2(x, y + 0.5f), Vector2.up, height - y + 2f, Terrain).collider == null && y > near.y + 6f) continue;
                     if (doors.Any(b => b.min.x - 2f < x + right && b.max.x + 2f > x + left && b.min.y - 2f < y + 3f && b.max.y + 2f > y)) continue;
+                    if (covers.Any(c => c.b.min.x < x + right && c.b.max.x > x + left && c.b.min.y < y + 2.5f && c.b.max.y > y + 0.5f)) { hidden++; continue; }
+                    open = open ?? OpenAir(near, width, height);
+                    if (open.Count > 0 && !InOpenAir(open, new Vector2(x, y + 1f), Mathf.CeilToInt(width))) { sealedOff++; continue; }
                     best = spot;
                     bestScore = score;
                 }
             }
+            if (hidden > 0 || covers.Count > 0)
+                BorrowedLightMod.Instance.Log($"Wanderers: {covers.Count} secret cover(s) in the room ({string.Join(", ", covers.Select(c => c.name).Distinct().Take(6))}); {hidden} floor(s) under them passed over");
+            if (sealedOff > 0) BorrowedLightMod.Instance.Log($"Wanderers: {sealedOff} floor(s) inside the walls passed over (no open way to them from the door)");
             if (best.HasValue)
                 found = $"the floor by the door was too short for all {right - left:0.0} of them; moved to a wider floor at ({best.Value.x:0.0}, {best.Value.y:0.0}), " +
                     $"{best.Value.x - near.x:+0.0;-0.0} across and {best.Value.y - near.y:+0.0;-0.0} up from where the Knight comes in ({PlatformHeadroom} clear overhead)";
             return best;
+        }
+
+        /// <summary>
+        /// 0.9.299 (user: Cornifer stood in Fungus2_06's wall again): the air that joins up with the way in. The
+        /// rooms' walls are outlines with nothing in them, so a roof's back inside the rock looked like a wide,
+        /// clear floor. From where the Knight comes in, a cell at a time (the rooms are built on a grid of 1),
+        /// wherever no ground stands between two cells. What a breakable wall or a shut gate closes off counts as closed.
+        /// </summary>
+        private static HashSet<int> OpenAir(Vector2 near, float width, float height)
+        {
+            var open = new HashSet<int>();
+            int w = Mathf.CeilToInt(width), h = Mathf.CeilToInt(height);
+            Vector2 from = near + Vector2.up;
+            var next = new Queue<int>();
+            Vector2 Middle(int i, int j) => new Vector2(i + 0.5f, j + 0.5f);
+            void Try(int i, int j, Vector2 at)
+            {
+                if (i < 0 || j < 0 || i >= w || j >= h || open.Contains(j * w + i)) return;
+                if (SolidBetween(at, Middle(i, j))) return;
+                open.Add(j * w + i);
+                next.Enqueue(j * w + i);
+            }
+            for (int i = Mathf.FloorToInt(from.x) - 2; i <= Mathf.FloorToInt(from.x) + 2; i++)
+                for (int j = Mathf.FloorToInt(from.y) - 2; j <= Mathf.FloorToInt(from.y) + 2; j++)
+                    Try(i, j, from);
+            while (next.Count > 0)
+            {
+                int c = next.Dequeue(), i = c % w, j = c / w;
+                Vector2 at = Middle(i, j);
+                Try(i + 1, j, at); Try(i - 1, j, at); Try(i, j + 1, at); Try(i, j - 1, at);
+            }
+            // Next to nothing reached: the way in itself is odd (a door over a drop); no use as a rule then.
+            if (open.Count < 20)
+            {
+                BorrowedLightMod.Instance.Log($"Wanderers: only {open.Count} cells of open air by the door; floors aren't checked for a way to them");
+                open.Clear();
+            }
+            return open;
+        }
+
+        private static bool InOpenAir(HashSet<int> open, Vector2 at, int w)
+        {
+            for (int i = Mathf.FloorToInt(at.x) - 1; i <= Mathf.FloorToInt(at.x) + 1; i++)
+                for (int j = Mathf.FloorToInt(at.y); j <= Mathf.FloorToInt(at.y) + 1; j++)
+                    if (i >= 0 && i < w && open.Contains(j * w + i) && !SolidBetween(at, new Vector2(i + 0.5f, j + 0.5f))) return true;
+            return false;
+        }
+
+        private static readonly RaycastHit2D[] between = new RaycastHit2D[8];
+
+        private static bool SolidBetween(Vector2 a, Vector2 b)
+        {
+            int n = Physics2D.LinecastNonAlloc(a, b, between, Terrain);
+            for (int k = 0; k < n; k++) if (between[k].collider != null && !between[k].collider.isTrigger) return true;
+            return false;
         }
 
         /// <summary>Floor at about this height all the way from one x to the other, with room above it.</summary>

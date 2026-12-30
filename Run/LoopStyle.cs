@@ -150,7 +150,14 @@ namespace BorrowedLight.Run
             {
                 LocalSettings ls = BorrowedLightMod.LS;
                 if (ls == null || !ls.IsBorrowedLight || !BorrowedLightMod.GS.LoopStyles) return;
-                if (scene.name == LoopChain.HubScene && IsAlone()) { HushTown(scene); return; }
+                if (scene.name == LoopChain.HubScene)
+                {
+                    bool fromDescent = wearing;
+                    wearing = false;
+                    if (IsAlone()) HushTown(scene);
+                    else if (fromDescent) GameManager.instance.StartCoroutine(EndTheme());
+                    return;
+                }
                 bool inLoop = ls.LoopActive && LoopChain.IsChainScene(scene.name);
                 bool startingLoop = !ls.LoopActive && scene.name == LoopChain.StartScene && BorrowedLightMod.LastRoom == LoopChain.HubScene;
                 if (!inLoop && !startingLoop) return;
@@ -175,12 +182,41 @@ namespace BorrowedLight.Run
                     BorrowedLightMod.Instance.Log($"Loop style: {scene.name}'s scene manager is at {PathOf(target.transform)}, not at the top");
                 }
                 Apply(style, donor, target, scene.name);
+                wearing = true;
                 QuietRegions(scene);
             }
             catch (Exception e)
             {
                 BorrowedLightMod.Instance.LogError($"Loop style: {e.Message}");
             }
+        }
+
+        private static bool wearing;   // the last room entered wore a descent's style
+
+        /// <summary>
+        /// 0.9.299 (user): out of the well, the descent's music ends. Dirtmouth has none of its own until the
+        /// Knight walks into its street (its "Music Region", 95 to 166 across; the well is at 185), so the theme
+        /// played on until then. This is what the region does as the Knight walks out of it: down to
+        /// silence, with the town's music waiting beneath for the walk back in.
+        /// </summary>
+        private static System.Collections.IEnumerator EndTheme()
+        {
+            yield return null;   // the room's own start, first
+            MusicRegion region = UnityEngine.Object.FindObjectsOfType<MusicRegion>().FirstOrDefault(r => r.dirtmouth);
+            if (region == null || region.exitMusicSnapshot == null) { BorrowedLightMod.Instance.LogWarn("Loop style: Dirtmouth's music region wasn't found; the descent's music plays on to the street"); yield break; }
+            Collider2D street = region.GetComponent<Collider2D>();
+            bool InStreet()
+            {
+                HeroController hero = HeroController.instance;
+                return hero != null && street != null && street.bounds.min.x <= hero.transform.position.x && street.bounds.max.x >= hero.transform.position.x;
+            }
+            if (InStreet()) yield break;   // its own music has begun
+            float fade = Mathf.Max(0.05f, BorrowedLightMod.GS.LoopMusicFade);
+            region.exitMusicSnapshot.TransitionTo(fade);
+            BorrowedLightMod.Instance.Log($"Loop style: out of the well; the descent's music fades over {fade:0.0} s");
+            yield return new WaitForSeconds(fade + 0.1f);
+            if (region == null || InStreet() || GameManager.instance.sceneName != LoopChain.HubScene) yield break;
+            if (region.exitMusicCue != null) GameManager.instance.AudioManager.ApplyMusicCue(region.exitMusicCue, 0f, 0f, false);
         }
 
         /// <summary>

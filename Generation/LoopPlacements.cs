@@ -50,6 +50,21 @@ namespace BorrowedLight.Generation
             return ok;
         }
 
+        /// <summary>
+        /// 0.9.293, for the room log: whether what this descent put at a spot was opened. Null if unknown.
+        /// Once a descent's leftovers are sorted (ExpireLeftovers), only the spent list can tell.
+        /// </summary>
+        public static bool? Opened(string spot)
+        {
+            LocalSettings ls = BorrowedLightMod.LS;
+            // The last descent to use the spot: a spot left behind may be used again.
+            int loop = ls.LocationsByLoop.Where(kv => kv.Value.Contains(spot)).Select(kv => kv.Key).DefaultIfEmpty(0).Max();
+            if (loop == 0) return null;
+            if (loop <= ls.SpotsSettledThrough) return ls.SpentSpots.Contains(spot);
+            AbstractPlacement p = ItemChanger.Internal.Ref.Settings?.GetPlacements().FirstOrDefault(x => x.Name == spot);
+            return p == null ? (bool?)null : p.Items.Any(i => i.WasEverObtained());
+        }
+
         public static void Place(LoopLayout layout, int loop, int runSeed)
         {
             LocalSettings ls = BorrowedLightMod.LS;

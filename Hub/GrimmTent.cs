@@ -1,7 +1,5 @@
-using System.Collections;
 using System.Linq;
 using HutongGames.PlayMaker;
-using UnityEngine;
 
 namespace BorrowedLight.Hub
 {
@@ -17,6 +15,12 @@ namespace BorrowedLight.Hub
         private const string TownDoor = "room_grimm";
 
         /// <summary>
+        /// 0.9.299 (user: it came back to the Knight already grown): from his fall until he snaps his fingers in
+        /// the talk after, Grimmchild keeps the level it had. Not saved: a run picked up again has it grown.
+        /// </summary>
+        internal static bool AwaitingSnap { get; private set; }
+
+        /// <summary>
         /// Troupe Master Grimm only comes out for his fight while Grimmchild is level 2 (his tent's
         /// "Initial Scene" checks it: 1 for the first ritual, 2 for the battle, anything else and he
         /// stays away). A run's Grimmchild can reach 3 before the fight (loop 2's guardian), and then
@@ -26,6 +30,7 @@ namespace BorrowedLight.Hub
         public static void OnRoomEntered(string scene)
         {
             LocalSettings ls = BorrowedLightMod.LS;
+            AwaitingSnap = false;   // the tent left without his snap: grown by the next room
             if (ls == null || !ls.IsBorrowedLight) return;
             // A save from before 0.9.120 that beat him: the game's own mark (set at the end of his talk
             // after the fight, so on entering any room it means a fight already won).
@@ -60,6 +65,7 @@ namespace BorrowedLight.Hub
                 if (appear.Actions.OfType<TroupeMasterFallen>().Any()) return;
                 var actions = appear.Actions.ToList();
                 var mine = new TroupeMasterFallen();
+                mine.SnapFound = WaitForSnap(convo);
                 actions.Insert(0, mine);
                 appear.Actions = actions.ToArray();
                 mine.Init(appear);
@@ -76,14 +82,49 @@ namespace BorrowedLight.Hub
         /// </summary>
         private sealed class TroupeMasterFallen : FsmStateAction
         {
+            public bool SnapFound;
+
             public override void OnEnter()
             {
                 LocalSettings ls = BorrowedLightMod.LS;
                 if (ls != null && ls.IsBorrowedLight && !ls.TroupeMasterBeaten)
                 {
                     ls.TroupeMasterBeaten = true;
-                    BorrowedLightMod.Instance.Log("Grimm's tent: Troupe Master Grimm has fallen");
-                    Guardians.GuardianRewards.TroupeMasterFell();
+                    AwaitingSnap = SnapFound && PlayerData.instance.GetBool(nameof(PlayerData.equippedCharm_40));
+                    BorrowedLightMod.Instance.Log($"Grimm's tent: Troupe Master Grimm has fallen{(AwaitingSnap ? "; Grimmchild grows when he snaps his fingers" : "")}");
+                    if (!AwaitingSnap) Guardians.GuardianRewards.TroupeMasterFell();
+                }
+                Finish();
+            }
+        }
+
+        /// <summary>
+        /// His talk after the fight: "Hand Out", "Click" (the snap), "Flame Ring", then "Level Up To 3", where the
+        /// game writes the level and tells Grimmchild. Ours goes just ahead of the writing.
+        /// </summary>
+        private static bool WaitForSnap(PlayMakerFSM convo)
+        {
+            FsmState grow = convo.FsmStates.FirstOrDefault(s => s.Name == "Level Up To 3");
+            if (grow == null) { BorrowedLightMod.Instance.LogWarn("Grimm's tent: no \"Level Up To 3\" in his talk; Grimmchild grows as he falls"); return false; }
+            var actions = grow.Actions.ToList();
+            int at = actions.FindIndex(a => a is HutongGames.PlayMaker.Actions.SetPlayerDataInt set && set.intName.Value == nameof(PlayerData.grimmChildLevel));
+            if (at < 0) { BorrowedLightMod.Instance.LogWarn("Grimm's tent: his talk sets no level; Grimmchild grows as he falls"); return false; }
+            var mine = new Snapped();
+            actions.Insert(at, mine);
+            grow.Actions = actions.ToArray();
+            mine.Init(grow);
+            return true;
+        }
+
+        private sealed class Snapped : FsmStateAction
+        {
+            public override void OnEnter()
+            {
+                if (AwaitingSnap)
+                {
+                    AwaitingSnap = false;
+                    try { Guardians.GuardianRewards.TroupeMasterSnapped(); }
+                    catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Grimm's tent: {e.Message}"); }
                 }
                 Finish();
             }

@@ -1,10 +1,10 @@
 #!/bin/bash
 # Compiles the mod outside Windows, to catch build errors (0.9.223). Needs dotnet-sdk-8.0.
-#   tools/compile_check.sh <source dir> <output dll> [Managed folder]
+#   tools/compile_check.sh <source dir> <output dll> <Managed folder>
 # The Managed folder holds the DLLs BorrowedLight.csproj names, with Mods/ItemChanger, MenuChanger and SFCore,
 # and the game's own mscorlib, System, System.Core, System.Xml, netstandard and Mono/MonoMod ones.
 set -e
-M=${3:-/mnt/user-data/uploads/Managed}
+M=${3:?the Managed folder}
 VER=$(mktemp --suffix=.cs)
 CSC=$(ls -d /usr/lib/dotnet/sdk/*/Roslyn/bincore/csc.dll | head -1)
 SRC=$(realpath "$1"); V=$(grep -oP '(?<=<Version>)[^<]+' $SRC/*.csproj); N=$(grep -oP '(?<=<RootNamespace>)[^<]+' $SRC/*.csproj)

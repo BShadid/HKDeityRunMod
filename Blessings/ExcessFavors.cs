@@ -114,6 +114,7 @@ namespace BorrowedLight.Blessings
 
         private static void InstallOnCharmScreen()
         {
+            if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return;   // 0.9.298: another save's charm screen is left alone
             try
             {
                 Transform charms = GameCameras.instance?.GetComponentsInChildren<Transform>(true)

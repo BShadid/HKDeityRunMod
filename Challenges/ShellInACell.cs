@@ -10,8 +10,8 @@ using UnityEngine.SceneManagement;
 namespace BorrowedLight.Challenges
 {
     /// <summary>
-    /// Shell in a Cell, the Shell's hard course (0.9.261, piece 1 of the user's design in
-    /// claude/shell-boss-moves.md). Dirtmouth's right exit leads into the Black Egg Temple
+    /// Shell in a Cell, the Shell's hard course (0.9.261, piece 1 of the user's
+    /// design). Dirtmouth's right exit leads into the Black Egg Temple
     /// (Room_temple). Its sealed door ("Final Boss Door") stands open for the visit: its own "Control"
     /// machine is put in its "Opened" state, the look it has once the Dreamers are gone, and no
     /// Dreamer flag is touched. The door's way through ("door1", whose "Door Control" sends the Knight
@@ -266,7 +266,7 @@ namespace BorrowedLight.Challenges
         /// He's knocked out, not killed: he stays slumped in her hold, still (his machines stopped, nothing
         /// hurts him), while the bell rings and the crowd roars. The run remembers it
         /// (<c>ShellCellKnockout</c>, for the Pure Vessel ending to come), and Hornet has her word.
-        /// The poster and the real reward are the next steps.
+        /// Then the poster's card (0.9.283, Hub.ShellPoster); the real reward is the next step.
         /// </summary>
         internal static void KnockedOut(GameObject hk)
         {
@@ -330,7 +330,13 @@ namespace BorrowedLight.Challenges
             Crowd(arena, "CROWD CHEER");
             yield return new WaitForSeconds(2.5f);
             Vector3 at = standing != null ? standing.transform.position : hk != null ? hk.transform.position : HeroController.instance.transform.position;
-            yield return HornetSays(BorrowedLightMod.GS.ShellCellHornetKnockoutLine, at);
+            // 0.9.283: the poster's card once Hornet has said her piece (the first knockout in a save only).
+            bool said = false, carded = false;
+            yield return HornetSays(BorrowedLightMod.GS.ShellCellHornetKnockoutLine, at, () => said = true);
+            for (float t = 0f; !said && t < 30f; t += 0.1f) yield return new WaitForSeconds(0.1f);
+            yield return new WaitForSeconds(0.4f);
+            Hub.ShellPoster.Give(() => carded = true);
+            for (float t = 0f; !carded && t < 30f; t += 0.1f) yield return new WaitForSeconds(0.1f);
             Gates(arena, "GATE OPEN");
             if (arenaToken != null)
             {

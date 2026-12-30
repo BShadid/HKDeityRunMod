@@ -141,6 +141,24 @@ namespace BorrowedLight.Run
             return n;
         }
 
+        /// <summary>
+        /// 0.9.293: foes here with an attack the nail can clash with, for the room log only: those carrying
+        /// one of the game's nail clash machines ("nail_clash_tink"), asleep or awake.
+        /// </summary>
+        public static int ParryableNow(string scene)
+        {
+            int n = 0;
+            UnityEngine.SceneManagement.Scene here = UnityEngine.SceneManagement.SceneManager.GetSceneByName(scene);
+            foreach (HealthManager h in UnityEngine.Object.FindObjectsOfType<HealthManager>(true))
+            {
+                if (h == null || h.gameObject.scene != here || h.isDead || h.hp <= 0) continue;
+                if (!h.gameObject.activeInHierarchy && !InBattle(h.transform)) continue;
+                foreach (PlayMakerFSM fsm in h.GetComponentsInChildren<PlayMakerFSM>(true))
+                    if (fsm != null && fsm.FsmName != null && fsm.FsmName.IndexOf("clash", StringComparison.OrdinalIgnoreCase) >= 0) { n++; break; }
+            }
+            return n;
+        }
+
         private static bool InBattle(Transform t)
         {
             for (Transform p = t.parent; p != null; p = p.parent)

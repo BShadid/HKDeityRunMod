@@ -35,6 +35,8 @@ namespace BorrowedLight
 
         private static float lastStartSound = -100f;
 
+        private static bool HatchStart => BorrowedLightModeConstructor.ChosenDeity == "Shell" && BorrowedLightMod.GS.ShellHatch;
+
         /// <summary>
         /// A Borrowed Light run starts in Dirtmouth, skipping the opening and King's Pass. ItemChanger's start
         /// location loads the new save straight into Town through GameManager.ContinueGame; this
@@ -42,7 +44,14 @@ namespace BorrowedLight
         /// </summary>
         private static void OnContinueGame(On.GameManager.orig_ContinueGame orig, GameManager self)
         {
-            if (BorrowedLightModeConstructor.BenchStart)
+            if (BorrowedLightModeConstructor.BenchStart && HatchStart)
+            {
+                // 0.9.285: a Shell run hatches first (Hub/ShellHatch), standing at ItemChanger's start by the bench;
+                // the bench becomes the respawn once hatched.
+                BorrowedLightModeConstructor.BenchStart = false;
+                BorrowedLightMod.Instance.Log("New Borrowed Light run (the Shell): starting by the Dirtmouth bench, to hatch");
+            }
+            else if (BorrowedLightModeConstructor.BenchStart)
             {
                 BorrowedLightModeConstructor.BenchStart = false;
                 PlayerData pd = self.playerData ?? PlayerData.instance;
@@ -121,11 +130,12 @@ namespace BorrowedLight
                 ResetRoomFixCheck();   // a new profile: an earlier save's check doesn't count
                 EnsureRoomFixes();
                 // Start in Dirtmouth (see OnContinueGame for the bench).
+                UnityEngine.Vector2 start = HatchStart ? Hub.ShellHatch.Spot : UnityEngine.Vector2.zero;
                 ItemChangerMod.ChangeStartGame(new StartDef
                 {
                     SceneName = LoopChain.HubScene,
-                    X = 0f,
-                    Y = 0f,
+                    X = start.x,
+                    Y = start.y,
                     MapZone = (int)GlobalEnums.MapZone.TOWN,
                 });
                 BorrowedLightMod.Instance.Log("ItemChanger profile ready with TransitionFixes, ElevatorPass (no pass) and NotchCostUI");

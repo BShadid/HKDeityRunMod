@@ -341,7 +341,15 @@ namespace BorrowedLight.Challenges
                 Object.Destroy(g);
                 n++;
             }
-            BorrowedLightMod.Instance.Log($"Challenge: the way out of {last.Scene} ({last.Entry}) leads home now ({n}); walk out when ready");
+            // 0.9.284 (user: still stuck in the arena's hallway): the Colosseum has an "Exit Blocker" (terrain, just
+            // inside left1) that its own trial removes once won; with the trial switched off it stayed.
+            int blockers = 0;
+            foreach (GameObject g in Object.FindObjectsOfType<GameObject>().Where(o => o.scene.name == last.Scene && o.name.StartsWith("Exit Blocker")).ToList())
+            {
+                g.SetActive(false);
+                blockers++;
+            }
+            BorrowedLightMod.Instance.Log($"Challenge: the way out of {last.Scene} ({last.Entry}) leads home now ({n}); {(blockers > 0 ? $"{blockers} exit blocker(s) taken away; " : "")}walk out when ready");
             if (n == 0) GameManager.instance.StartCoroutine(SendHomeSoon(c, 0.2f));
         }
 

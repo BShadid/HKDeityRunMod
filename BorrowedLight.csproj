@@ -5,7 +5,7 @@
     <AssemblyName>BorrowedLight</AssemblyName>
     <RootNamespace>BorrowedLight</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>0.9.282</Version>
+    <Version>0.10.1</Version>
     <Nullable>disable</Nullable>
     <!-- Your Hollow Knight Managed folder. Override without editing this file:
          dotnet build -p:HollowKnightRefs="D:\Games\Hollow Knight\hollow_knight_Data\Managed" -->
@@ -57,7 +57,7 @@
       <HintPath>$(HollowKnightRefs)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <!-- ImageConversion.EncodeToPNG: writing out sprite frames for scouting (Run/SpriteExport.cs). -->
+    <!-- ImageConversion.EncodeToPNG: the Knight clip pictures (Hub/ClipDump.cs, a dev setting). -->
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>$(HollowKnightRefs)\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>

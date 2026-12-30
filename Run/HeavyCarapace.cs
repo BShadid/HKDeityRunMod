@@ -13,8 +13,8 @@ namespace BorrowedLight.Run
     /// lifeseed in hand is off the bar, so spending lifeblood (grenades, bursts) lightens the load.
     ///
     /// - **Running** (and air control, which runs off the same speed; Sprintmaster's and Dashmaster's
-    ///   speeds too): <see cref="GlobalSettings.CarapaceRunPerMask"/> slower a mask, up to
-    ///   <see cref="GlobalSettings.CarapaceRunMax"/>.
+    ///   speeds too): past the first <see cref="GlobalSettings.CarapaceFreeMasks"/> masks,
+    ///   <see cref="GlobalSettings.CarapaceSlowPerMask"/> slower a mask, up to <see cref="GlobalSettings.CarapaceSlowMax"/>.
     /// - **Jumping**: off since 0.9.247 (<see cref="GlobalSettings.CarapaceJumpLowers"/>; the user:
     ///   keep the jump until room logic allows for the load). On, the take-off speed, a little (<see cref="GlobalSettings.CarapaceJumpPerMask"/>,
     ///   up to <see cref="GlobalSettings.CarapaceJumpMax"/>): kept small, since a loop's rooms
@@ -60,6 +60,8 @@ namespace BorrowedLight.Run
             DontDestroyOnLoad(go);
             go.AddComponent<HeavyCarapace>();
             go.AddComponent<CarapaceHud>();
+            go.AddComponent<LifebloodTint>();   // 0.9.291
+            go.AddComponent<LifebloodBar>();   // 0.9.297
         }
 
         /// <summary>Lifeblood masks weighing on the Knight now (0 with the tithe off).</summary>
@@ -72,7 +74,15 @@ namespace BorrowedLight.Run
             }
         }
 
-        public static float RunFactor(int masks) => 1f - Mathf.Min(BorrowedLightMod.GS.CarapaceRunMax, BorrowedLightMod.GS.CarapaceRunPerMask * masks);
+        /// <summary>
+        /// 0.9.291 (the user's recalibration; lifeblood is a core combat tool): the first
+        /// <see cref="GlobalSettings.CarapaceFreeMasks"/> weigh nothing, each one past them slows by
+        /// <see cref="GlobalSettings.CarapaceSlowPerMask"/>, at most <see cref="GlobalSettings.CarapaceSlowMax"/>:
+        /// min(0.32, max(masks - 4, 0) * 0.04).
+        /// </summary>
+        public static float Penalty(int masks) => Mathf.Min(BorrowedLightMod.GS.CarapaceSlowMax, Mathf.Max(masks - BorrowedLightMod.GS.CarapaceFreeMasks, 0) * BorrowedLightMod.GS.CarapaceSlowPerMask);
+        public static int Weighing(int masks) => Mathf.Max(masks - BorrowedLightMod.GS.CarapaceFreeMasks, 0);
+        public static float RunFactor(int masks) => 1f - Penalty(masks);
         public static float JumpFactor(int masks) => !BorrowedLightMod.GS.CarapaceJumpLowers ? 1f : 1f - Mathf.Min(BorrowedLightMod.GS.CarapaceJumpMax, BorrowedLightMod.GS.CarapaceJumpPerMask * masks);
 
         /// <summary>
@@ -83,7 +93,7 @@ namespace BorrowedLight.Run
         public static float Pitch(int masks) => masks <= 0 ? 1f : RunFactor(masks);
 
         private static float StepLouder(int n) =>
-            n <= 0 ? 0f : Mathf.Min(BorrowedLightMod.GS.CarapaceStepLouderMax, BorrowedLightMod.GS.CarapaceStepLouderPerMask * n);
+            Weighing(n) <= 0 ? 0f : Mathf.Min(BorrowedLightMod.GS.CarapaceStepLouderMax, BorrowedLightMod.GS.CarapaceStepLouderPerMask * Weighing(n));
 
         /// <summary>For the Blessing page: the load now.</summary>
         public static string Summary()

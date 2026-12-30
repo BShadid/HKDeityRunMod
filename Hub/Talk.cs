@@ -366,17 +366,42 @@ namespace BorrowedLight.Hub
 
         private bool ControlAnswering() => Control != null && Control.ActiveStateName != "Idle" && Control.ActiveStateName != "Init";
 
+        private bool answered;     // its own machine has raised its prompt here: it can be left to it
+        private float idleFor;
+        private Collider2D zone;
+        private bool zoneSought;
+
+        /// <summary>
+        /// 0.9.299 (user: a second Listen on Divine, only at one exact distance): this watcher's reach (2.5 either
+        /// side) runs a little past the zone where Divine's own machine answers (2.1 to her left), so between the
+        /// two it raised an arrow of its own. A figure with a zone of its own is only stood in for with the Knight
+        /// inside that zone, after its machine has had time to start (it waits a second in "Init"), and
+        /// never once it has been seen to answer.
+        /// </summary>
+        private bool OwnPromptOverdue(HeroController hero)
+        {
+            if (answered) return false;
+            if (Control == null || !Control.enabled) return true;
+            if (!zoneSought) { zoneSought = true; zone = GetComponents<Collider2D>().FirstOrDefault(c => c.isTrigger && c.bounds.size.x >= 2f); }
+            if (zone == null || !zone.enabled) return true;
+            Collider2D knight = hero.GetComponent<Collider2D>();
+            bool inside = knight != null && zone.bounds.min.x <= knight.bounds.max.x && zone.bounds.max.x >= knight.bounds.min.x;
+            idleFor = inside ? idleFor + Time.deltaTime : 0f;
+            return idleFor > (Control.ActiveStateName == "Idle" ? 0.3f : 2.5f);
+        }
+
         private void OnDisable() => Prompt(false);
 
         private void Update()
         {
+            if (Control != null && Control.ActiveStateName == "In Range") answered = true;
             if (Talking || waiting || spent) { nearFor = 0f; Prompt(false); return; }
             HeroController hero = HeroController.instance;
             if (hero == null || InputHandler.Instance == null) return;
             Vector3 d = hero.transform.position - transform.position;
             if (Mathf.Abs(d.x) > 2.5f || Mathf.Abs(d.y) > 3f) { nearFor = 0f; Prompt(false); return; }
             nearFor += Time.deltaTime;
-            if (nearFor > 0.3f) Prompt((Arrow || !ControlAnswering()) && hero.CanInput());
+            if (nearFor > 0.3f) Prompt((Arrow || (!ControlAnswering() && OwnPromptOverdue(hero))) && hero.CanInput());
 
             if (!reported)
             {

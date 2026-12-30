@@ -32,9 +32,6 @@ namespace BorrowedLight.Blessings
         /// <summary>An overcharged art let go: Cyclone, Great or Dash, and whether it's trained.</summary>
         public static event Action<string, bool> Released;
 
-        /// <summary>The second charge is complete and held right now.</summary>
-        public static bool Overcharged => instance != null && instance.level2;
-
         /// <summary>When the second charge was last let go (0.9.174): an art's first strike can land before the art is seen.</summary>
         public static float Level2ReleasedAt { get; private set; } = -10f;
 

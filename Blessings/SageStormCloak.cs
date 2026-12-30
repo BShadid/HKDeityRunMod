@@ -280,7 +280,6 @@ namespace BorrowedLight.Blessings
         }
 
         private Image back, front;
-        private TkUiAnim frontAnim;
         private static readonly Color BackTint = new Color(0.55f, 0.8f, 1f, 0.55f);
         private static readonly Color FrontTint = new Color(0.8f, 0.95f, 1f, 0.8f);
 
@@ -319,7 +318,7 @@ namespace BorrowedLight.Blessings
             anim.Fps = clip.fps > 0 ? clip.fps : 12f;
             anim.Playing = animated;
             anim.ShowFrame(animated ? 0 : Mathf.Clamp(BorrowedLightMod.GS.StormCloakHudBackFrame, 0, frames.Count - 1));
-            if (animated) { frontAnim = anim; go.SetActive(false); }
+            if (animated) go.SetActive(false);
             return img;
         }
         private static bool loggedLightning;

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 
@@ -60,6 +59,10 @@ namespace BorrowedLight.Blessings
             if (preloaded != null && preloaded.TryGetValue(CocoonScene, out var objects) && objects.TryGetValue(CocoonPath, out GameObject cocoon) && cocoon != null)
             {
                 Scout(cocoon, "the preloaded cocoon");
+                // 0.9.285: the whole cocoon kept too, for the Shell's hatching in Dirtmouth.
+                DontDestroyOnLoad(cocoon);
+                cocoon.SetActive(false);
+                CocoonTemplate = cocoon;
                 KeepSound(cocoon);
                 KeepSplash(cocoon);
                 Transform seed = FindSeed(cocoon.transform);
@@ -170,6 +173,10 @@ namespace BorrowedLight.Blessings
 
         /// <summary>The cocoon's breaking sound (from its script), for the grenade's burst.</summary>
         internal static AudioClip BurstSound;
+
+        /// <summary>0.9.285: the preloaded lifeblood cocoon (Crossroads_ShamanTemple), kept asleep, for the hatching.</summary>
+        internal static GameObject CocoonTemplate;
+        internal static GameObject SeedTemplate => template;   // 0.9.291: for the shed lifeseeds (ShedSeeds)
 
         private static void KeepSound(GameObject cocoon)
         {

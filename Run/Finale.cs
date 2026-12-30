@@ -648,6 +648,7 @@ namespace BorrowedLight.Run
         {
             if (LS.RunRecorded) return;
             LS.RunRecorded = true;
+            if (!won) RoomLog.Finish("the Knight fell");   // 0.9.293: before the record is saved below
             var r = new RunRecord
             {
                 When = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),

@@ -136,18 +136,6 @@ namespace BorrowedLight
             }
         }
 
-        /// <summary>Points one exit of the current room somewhere new, e.g. an arena's way in once its guardian falls.</summary>
-        public static void Retarget(string scene, string gate, Gate target)
-        {
-            foreach (TransitionPoint tp in ExitsIn(scene))
-            {
-                if (tp.gameObject.name != gate) continue;
-                Reopen(scene, tp, target);
-                return;
-            }
-            BorrowedLightMod.Instance.LogWarn($"Couldn't find {scene}[{gate}] to point at {target}");
-        }
-
         /// <summary>
         /// Points every exit of the room (not its doors) at one place, sealed ones included: a
         /// fallen guardian's room, so no exit is a softlock (Gruz Mother's way in, 0.8.1, was a drop

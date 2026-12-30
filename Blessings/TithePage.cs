@@ -6,7 +6,6 @@ using MenuChanger;
 using MenuChanger.MenuElements;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace BorrowedLight.Blessings
 {
@@ -49,8 +48,10 @@ namespace BorrowedLight.Blessings
             total.Text.color = new Color(1f, 0.82f, 0.35f);
             Page.backButton.MoveTo(new Vector2(-740f, -440f));   // bottom left, as on the blessing page (0.9.169)
 
+            Page.BeforeHide += () => Run.Hitches.MenuPage(null);
             Page.AfterShow += () =>
             {
+                Run.Hitches.MenuPage("the Tithes page");
                 Lay();
                 SmallButton first = Visible().FirstOrDefault().Button;
                 (first?.Button ?? Page.backButton.Button).Select();

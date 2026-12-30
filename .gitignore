@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+*.dll
+*.pdb
+
+# Editors
+*.user
+.vs/
+.vscode/
+.idea/
+
+# Python, and zipped builds
+__pycache__/
+*.pyc
+*.zip

@@ -1,8 +1,6 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
-using HutongGames.PlayMaker;
 using Modding;
 using UnityEngine;
 
@@ -11,11 +9,11 @@ namespace BorrowedLight.Blessings
     /// <summary>
     /// The Shell's pocket bench (0.9.242; designed in the "Shell pocket portal" handoff, Dec 17).
     ///
-    /// Once a descent, in any descent room but the guardian's: hold Super Dash on the ground, and press
-    /// Dash while still holding it. A bench like Dirtmouth's appears where the Knight stands, inside a
-    /// round window onto the Dirtmouth bench. The charge doesn't fire. Before Crystal Heart the Knight
-    /// still plants into the charge pose, with no crystals and nothing on release. Under Uncontrolled the
-    /// combo follows wherever Super Dash and Dash have moved (the actions are read, not the buttons).
+    /// Once a descent, in any descent room but the guardian's: hold Focus with Down on the ground (0.9.288;
+    /// until then Super Dash + Dash). The Knight takes the Dream Gate's placing pose ("DG Set Charge"), and
+    /// once it has run, a bench like Dirtmouth's appears where they stand, inside a round window onto the
+    /// Dirtmouth bench. A tap of the buttons still casts Desolate Dive. Under Uncontrolled the combo follows
+    /// wherever Focus and Down have moved (the actions are read, not the buttons).
     ///
     /// Sitting on it carries the Knight to Dirtmouth: outside the circle the room fades through black
     /// into town, inside it Dirtmouth fades through white into the room they left, and they're sitting
@@ -66,10 +64,10 @@ namespace BorrowedLight.Blessings
 
         public static bool Visiting => LS != null && LS.IsBorrowedLight && LS.PocketVisit;
 
-        /// <summary>Holding the Knight on purpose: a trip, or the charge pose before Crystal Heart.</summary>
-        public static bool Busy => Travelling || fakeCharge;
+        /// <summary>Holding the Knight on purpose: a trip.</summary>
+        public static bool Busy => Travelling;
 
-        private static bool fakeCharge, armed, wellRefused, loggedWhy;
+        private static bool armed, wellRefused, loggedWhy;
         private static float departedAt;
         private static int soulKept;
 
@@ -141,12 +139,11 @@ namespace BorrowedLight.Blessings
 
         private static void Forget(string why)
         {
-            if (Travelling || fakeCharge) BorrowedLightMod.Instance.Log($"Pocket bench: {why} mid-trip; the trip is dropped");
+            if (Travelling) BorrowedLightMod.Instance.Log($"Pocket bench: {why} mid-trip; the trip is dropped");
             if (Travelling) Hold(false);
             Travelling = false;
             HoldRespawn = false;
             Arriving = false;
-            fakeCharge = false;
             armed = false;
             PocketFade.Clear();
             if (instance != null) instance.StopAllCoroutines();
@@ -204,8 +201,6 @@ namespace BorrowedLight.Blessings
 
         // ---- The combo ----
 
-        private static PlayMakerFSM superdash;
-
         private void Update()
         {
             HeroController hero = HeroController.instance;
@@ -224,86 +219,69 @@ namespace BorrowedLight.Blessings
 
             if (gm.isPaused) return;
             HeroActions a = ih.inputActions;
-            if (fakeCharge) { HoldPose(hero, a); return; }
-            if (!a.superDash.IsPressed && !a.superDash.WasPressed) return;
+            if (channel) { Channel(hero, a); return; }
+
+            // 0.9.288 (user): Focus + Down, in the Dream Gate's placing pose (was Super Dash + Dash). A tap still dives.
+            if (!a.cast.IsPressed || !a.down.IsPressed) { focus.Reset(); return; }
             if (!Allowed(out string why))
             {
-                if (a.dash.WasPressed && a.superDash.IsPressed && ForThisRun && !loggedWhy)
+                if (ForThisRun && !loggedWhy && hero.cState.onGround)
                 {
                     loggedWhy = true;
-                    BorrowedLightMod.Instance.Log($"Pocket bench: Super Dash + Dash, but it can't open here ({why})");
+                    BorrowedLightMod.Instance.Log($"Pocket bench: Focus + Down, but it can't open here ({why})");
                 }
+                focus.Reset();
                 return;
             }
-
-            if (pd.GetBool(nameof(PlayerData.hasSuperDash)))
+            if (hero.cState.dead || hero.cState.transitioning || hero.cState.recoiling) return;
+            if (focus.Ready(hero, pd, a, false, 33, out string from))
             {
-                if (superdash == null || superdash.gameObject != hero.gameObject)
-                    superdash = hero.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Superdash");
-                string state = superdash != null ? superdash.ActiveStateName : null;
-                if ((state == "Ground Charge" || state == "Ground Charged") && a.dash.WasPressed)
-                {
-                    // Let go early, as releasing before the charge does: no launch on release.
-                    superdash.SetState("Charge Cancel Ground");
-                    Open(hero, $"Crystal Heart's charge ({state})");
-                }
+                focus.Begin(hero);
+                channel = true;
+                channelT = 0f;
+                float t = FocusTakeover.Play(hero, BorrowedLightMod.GS.PocketBenchClip, "DG Set Charge", "Focus");
+                channelTime = Mathf.Max(0.2f, BorrowedLightMod.GS.PocketBenchChannel > 0f ? BorrowedLightMod.GS.PocketBenchChannel : t);
+                BorrowedLightMod.Instance.Log($"Pocket bench: Focus + Down held (from {from}); placing it ({channelTime:0.00}s)");
             }
-            else if (a.superDash.WasPressed && hero.cState.onGround && hero.acceptingInput && !hero.controlReqlinquished
-                && !hero.cState.dashing && !hero.cState.attacking && !hero.cState.recoiling && !hero.cState.transitioning)
-                StartPose(hero);
         }
 
-        // Before Crystal Heart: the planted charge pose, no crystals, nothing on release.
-        private static void StartPose(HeroController hero)
+        private readonly FocusTakeover focus = new FocusTakeover("Pocket bench");
+        private bool channel;
+        private float channelT, channelTime;
+
+        /// <summary>The placing pose held; opened once it's run its time, called off if let go, struck or knocked off the ground.</summary>
+        private void Channel(HeroController hero, HeroActions a)
         {
-            fakeCharge = true;
-            hero.RelinquishControl();
-            hero.StopAnimationControl();
             Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
-            if (rb != null) rb.velocity = Vector2.zero;
-            Play(hero, "SD Charge Ground");
-        }
-
-        private static void HoldPose(HeroController hero, HeroActions a)
-        {
+            if (rb != null) rb.velocity = new Vector2(0f, rb.velocity.y);
+            channelT += Time.deltaTime;
+            if (channelT < 0.6f) focus.Hush(hero, false);
             bool gone = hero.cState.dead || hero.cState.transitioning || hero.cState.recoiling || !hero.cState.onGround;
-            if (!gone && a.superDash.IsPressed && a.dash.WasPressed && Allowed(out _))
+            if (gone || !a.cast.IsPressed)
             {
-                EndPose(hero);
-                Open(hero, "the charge pose (no Crystal Heart)");
+                channel = false;
+                focus.Reset();
+                BorrowedLightMod.Instance.Log($"Pocket bench: placing called off ({(gone ? "interrupted" : "let go")} after {channelT:0.00}s)");
+                if (!hero.cState.dead) { hero.StartAnimationControl(); hero.RegainControl(); }
                 return;
             }
-            if (gone || !a.superDash.IsPressed) EndPose(hero);
+            if (channelT < channelTime) return;
+            channel = false;
+            focus.Reset();
+            if (Allowed(out string why)) Open(hero, "Focus + Down");
+            else BorrowedLightMod.Instance.Log($"Pocket bench: placed, but it can't open now ({why})");
+            instance.StartCoroutine(SetDown(hero));
         }
 
-        private static void EndPose(HeroController hero)
+        private static IEnumerator SetDown(HeroController hero)
         {
-            fakeCharge = false;
-            instance.StartCoroutine(GetUp(hero));
-        }
-
-        private static IEnumerator GetUp(HeroController hero)
-        {
-            float t = Play(hero, "SD Charge Ground End");
-            if (t > 0f) yield return new WaitForSeconds(Mathf.Min(t, 0.5f));
+            float t = FocusTakeover.Play(hero, "DG Set End");
+            if (t > 0f) yield return new WaitForSeconds(Mathf.Min(t, 0.8f));
             if (hero == null || hero.cState.dead) yield break;
             hero.StartAnimationControl();
             hero.RegainControl();
         }
 
-        private static bool loggedClip;
-        private static float Play(HeroController hero, string clip)
-        {
-            tk2dSpriteAnimator anim = hero.GetComponent<tk2dSpriteAnimator>();
-            tk2dSpriteAnimationClip c = anim != null ? anim.GetClipByName(clip) : null;
-            if (c == null)
-            {
-                if (!loggedClip) { loggedClip = true; BorrowedLightMod.Instance.LogWarn($"Pocket bench: the Knight has no \"{clip}\" animation"); }
-                return 0f;
-            }
-            anim.Play(c);
-            return c.fps > 0f ? c.frames.Length / c.fps : 0f;
-        }
 
         // ---- Opening ----
 
