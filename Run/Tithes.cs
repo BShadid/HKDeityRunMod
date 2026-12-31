@@ -11,7 +11,6 @@ namespace BorrowedLight.Run
     {
         public string Id;
         public string Name;
-        public int Weight;
         public string Text;        // what it does, short, for the menu and the tablet
         public string Hint;        // where its tablet is found, while it's locked
         public string Prompt;      // the tablet's Yes/No prompt, before "Take it up?" (0.9.188: the box fits one short line)
@@ -47,44 +46,44 @@ namespace BorrowedLight.Run
 
         public static readonly List<TitheDef> All = new List<TitheDef>
         {
-            new TitheDef { Id = CrackedShell, Prompt = "Double damage", Name = "Cracked Shell", Weight = 2, Built = true,
+            new TitheDef { Id = CrackedShell, Prompt = "Double damage", Name = "Cracked Shell", Built = true,
                 Text = "Every hit takes twice the masks.",
                 Hint = "Its tablet lies deep in a descent." },
-            new TitheDef { Id = Brittle, Prompt = "Charms crack", Name = "Brittle", Weight = 1, MinLoop = 3, Built = true,
+            new TitheDef { Id = Brittle, Prompt = "Charms crack", Name = "Brittle", MinLoop = 3, Built = true,
                 Text = "Each descent, one worn charm cracks: dead weight until the guardian falls.",
                 Hint = "Its tablet lies deep in a descent, from the third." },
-            new TitheDef { Id = Infected, Prompt = "Foes swell", Name = "Infected", Weight = 2, MinLoop = 4, Built = true,
+            new TitheDef { Id = Infected, Prompt = "Foes swell", Name = "Infected", MinLoop = 4, Built = true,
                 Text = "One or two foes a room swell and glow orange: twice the health, twice the Geo.",
                 Hint = "Its tablet lies deep in a descent, from the fourth." },
-            new TitheDef { Id = AscendedDreams, Prompt = "Ascended dreams", Name = "Ascended Dreams", Weight = 2, DreamOnly = true, Built = true,
+            new TitheDef { Id = AscendedDreams, Prompt = "Ascended dreams", Name = "Ascended Dreams", DreamOnly = true, Built = true,
                 Text = "The Pure Vessel and the dreams are fought at Ascended.",
                 Hint = "Its tablet lies in a dream, once a run is won." },
-            new TitheDef { Id = Quota, Prompt = "Geo fees", Name = "Tithe", Weight = 2, Built = true,
+            new TitheDef { Id = Quota, Prompt = "Geo fees", Name = "Tithe", Built = true,
                 Text = "Each descent ends with a Geo fee, 30 more each time. Can't pay, and the run ends.",
                 Hint = "Its tablet lies deep in a descent, from the second." },
-            new TitheDef { Id = Hunt, Prompt = "A Shade hunts", Name = "The Hunt", Weight = 3, MinLoop = 5, Built = true,
+            new TitheDef { Id = Hunt, Prompt = "A Shade hunts", Name = "The Hunt", MinLoop = 5, Built = true,
                 Text = "Past four minutes in a descent, a Shade hunts the Knight.",
                 Hint = "Its tablet lies deep in a descent, from the fifth." },
-            new TitheDef { Id = Uncontrolled, Prompt = "Buttons trade", Name = "Uncontrolled", Weight = 3, MinLoop = 3, Built = true,
+            new TitheDef { Id = Uncontrolled, Prompt = "Buttons trade", Name = "Uncontrolled", MinLoop = 3, Built = true,
                 Text = "Each descent, two buttons trade actions, on top of the last. Dirtmouth is safe.",
                 Hint = "Its tablet lies deep in a descent, from the third." },
-            // The blessings' own (pass 3): not on the Tithes menu; the Devout switch brings them.
-            new TitheDef { Id = Hesitation, Prompt = "Focus costs more", Name = "Hesitation", Weight = 2, Deity = "Blade", MinLoop = 3, Built = true,
+            // The blessings' own (pass 3): not on the Tithes menu; the difficulty brings them.
+            new TitheDef { Id = Hesitation, Prompt = "Focus costs more", Name = "Hesitation", Deity = "Blade", MinLoop = 3, Built = true,
                 Text = "Each focus in a descent costs more soul than the last, and benches there don't mend.",
                 Hint = "Its tablet lies deep in a descent with the Blade, from the third." },
-            new TitheDef { Id = CopperNail, Prompt = "A slow copper nail", Name = "Copper Nail", Weight = 2, Deity = "Sage", MinLoop = 3, Built = true,
+            new TitheDef { Id = CopperNail, Prompt = "A slow copper nail", Name = "Copper Nail", Deity = "Sage", MinLoop = 3, Built = true,
                 Text = "The nail is recast in copper: it swings 20% slower.",
                 Hint = "Its tablet lies deep in a descent with the Sage, from the third." },
-            new TitheDef { Id = HeavyCarapace, Prompt = "Lifeblood weighs", Name = "Heavy Carapace", Weight = 2, Deity = "Shell", MinLoop = 3, Built = true,
+            new TitheDef { Id = HeavyCarapace, Prompt = "Lifeblood weighs", Name = "Heavy Carapace", Deity = "Shell", MinLoop = 3, Built = true,
                 Text = "Each lifeblood mask carried slows the Knight.",
                 Hint = "Its tablet lies deep in a descent with the Shell, from the third." },
-            new TitheDef { Id = DevouringSwarm, Prompt = "The children hunger", Name = "Devouring Swarm", Weight = 2, Deity = "Brood", MinLoop = 3, Built = true,
+            new TitheDef { Id = DevouringSwarm, Prompt = "The children hunger", Name = "Devouring Swarm", Deity = "Brood", MinLoop = 3, Built = true,
                 Text = "The children must feed on foes, or starve.",
                 Hint = "Its tablet lies deep in a descent with the Brood, from the third." },
-            new TitheDef { Id = "WasteNot", Prompt = "Overcharm or lose", Name = "Waste Not", Weight = 2, Deity = "Excess", MinLoop = 3,
+            new TitheDef { Id = "WasteNot", Prompt = "Overcharm or lose", Name = "Waste Not", Deity = "Excess", MinLoop = 3,
                 Text = "End a descent not overcharmed, and lose a notch.",
                 Hint = "Its tablet lies deep in a descent with the Excess, from the third." },
-            new TitheDef { Id = "Hollow", Prompt = "No charms", Name = "Hollow", Weight = 3, Deity = "Alone", MinLoop = 3,
+            new TitheDef { Id = "Hollow", Prompt = "No charms", Name = "Hollow", Deity = "Alone", MinLoop = 3,
                 Text = "No charms, all run.",
                 Hint = "Its tablet lies deep in a descent gone alone, from the third." },
         };
@@ -93,7 +92,8 @@ namespace BorrowedLight.Run
 
         /// <summary>Found for good: on the menu (dev mode's "All tithes found" finds every built one).</summary>
         public static bool Found(string id) =>
-            BorrowedLightMod.GS.FoundTithes.Contains(id) || (BorrowedLightMod.GS.UnlockAllTithes && Get(id)?.Built == true);
+            BorrowedLightMod.GS.FoundTithes.Contains(id) || (BorrowedLightMod.GS.UnlockAllTithes && Get(id)?.Built == true)
+            || (BorrowedLightMod.GS.UnlockAllDifficulties && Get(id)?.Built == true && Get(id).Deity != null);
 
         /// <summary>
         /// The tithes the Tithes menu lists: every built one for any run. A blessing's own isn't on
@@ -105,22 +105,54 @@ namespace BorrowedLight.Run
         /// <summary>A blessing's own tithe ("Alone" for Go Alone), or null (The Many has none).</summary>
         public static TitheDef OwnFor(string deity) => All.FirstOrDefault(t => t.Deity != null && t.Deity == (deity ?? "Alone"));
 
-        /// <summary>
-        /// Any blessing's own tithe found: the blessing menu shows the Devout switch from then on.
-        /// Dev mode's "All tithes found" shows it too, built or not, so the switch can be tried.
-        /// </summary>
-        public static bool AnyOwnFound() => BorrowedLightMod.GS.UnlockAllTithes || All.Any(t => t.Deity != null && t.Built && Found(t.Id));
+        /// <summary>The difficulty on the blessing menu's slider (0.10.12).</summary>
+        public static int Difficulty => Math.Max(0, Math.Min(2, BorrowedLightMod.GS.RunDifficulty));
 
-        /// <summary>A blessing's own tithe a Devout run would start with: switched on, built and found.</summary>
+        /// <summary>
+        /// The blessing whose locked difficulty has just been forced on the menu (0.10.14, user: like overcharming, for a
+        /// player who really wants to try it), until its run has begun.
+        /// </summary>
+        public static string Forced;
+
+        /// <summary>Locked, but there: this blessing's own tithe is built and hasn't been found. What isn't built can't be forced.</summary>
+        public static bool CanForce(string deity)
+        {
+            TitheDef own = OwnFor(deity);
+            return Difficulty == BorrowedLight.Blessings.BestWin.Devout && own != null && own.Built && !Found(own.Id);
+        }
+
+        /// <summary>
+        /// Whether a run can start with this blessing at the slider's difficulty: Devout needs its own tithe built and found,
+        /// and Zealot isn't built yet (milestone 0.12). Go Alone has no difficulties and always can.
+        /// </summary>
+        public static bool CanStart(string deity)
+        {
+            if (deity == "Alone" || Difficulty == BorrowedLight.Blessings.BestWin.Normal) return true;
+            if (BorrowedLightMod.GS.UnlockAllDifficulties) return true;   // testing (0.10.19): with as much of it as is built
+            return Difficulty == BorrowedLight.Blessings.BestWin.Devout && DevoutFor(deity) != null;
+        }
+
+        /// <summary>A blessing's own tithe a run would start with: Devout chosen, and the tithe built and found.</summary>
         public static TitheDef DevoutFor(string deity)
         {
             TitheDef own = OwnFor(deity);
-            return BorrowedLightMod.GS.Devout && own != null && own.Built && Found(own.Id) ? own : null;
+            return Difficulty >= BorrowedLight.Blessings.BestWin.Devout && own != null && own.Built && (Found(own.Id) || Forced != null && Forced == deity) ? own : null;
         }
 
-        /// <summary>The run's tithes, chosen on the menu: their names and total weight, for the pages that show them.</summary>
-        public static int Weight(IEnumerable<string> ids) => ids.Sum(id => Get(id)?.Weight ?? 0);
+        /// <summary>
+        /// A run's difficulty (0.10.10, user: a category of its own, apart from the tithes): 1, Devout, with the blessing's
+        /// own tithe on. 2, Zealot, isn't built yet (milestone 0.12).
+        /// </summary>
+        public static int DifficultyOf(ICollection<string> ids, string deity)
+        {
+            TitheDef own = OwnFor(deity);
+            return ids != null && own != null && ids.Contains(own.Id) ? BorrowedLight.Blessings.BestWin.Devout : BorrowedLight.Blessings.BestWin.Normal;
+        }
 
+        /// <summary>A run's tithes without the blessing's own, which is its difficulty.</summary>
+        public static List<string> Chosen(IEnumerable<string> ids) => (ids ?? Enumerable.Empty<string>()).Where(id => Get(id)?.Deity == null).ToList();
+
+        /// <summary>A run's tithes by name, for the pages that show them.</summary>
         public static string Names(IEnumerable<string> ids) =>
             string.Join(", ", ids.Select(id => Get(id)?.Name ?? id));
 
@@ -172,7 +204,7 @@ namespace BorrowedLight.Run
             GlobalSettings gs = BorrowedLightMod.GS;
             LocalSettings ls = BorrowedLightMod.LS;
             bool test = gs.TestTablets;
-            bool dream = Endless.IsDreamLoop(loop);
+            bool dream = Finale.Beaten && Endless.IsDreamLoop(loop);   // not descent 12's (0.10.5): the run isn't won yet
             if (!test && loop < 2) return null;
             List<TitheDef> open = All.Where(t => t.Built
                 && (t.Deity == null || t.Deity == (ls.Deity ?? "Alone"))
@@ -270,17 +302,27 @@ namespace BorrowedLight.Run
             LocalSettings ls = BorrowedLightMod.LS;
             try { TitheEffects.Mend(); }
             catch (Exception e) { BorrowedLightMod.Instance.LogError($"Tithes: Brittle: couldn't mend the charm: {e.Message}"); }
-            if (ls?.TrialTithe == null) return null;
+            // 0.10.14: a difficulty forced on the menu is earned as any tithe is, by clearing a descent with it on.
+            string earned = null;
+            if (ls?.ForcedTithe != null)
+            {
+                earned = Get(ls.ForcedTithe)?.Name ?? ls.ForcedTithe;
+                BorrowedLightMod.GS.FoundTithes.Add(ls.ForcedTithe);
+                BorrowedLightMod.Instance.Log($"Tithes: {earned}, forced on the menu, is found for good: a descent was cleared with it on");
+                ls.ForcedTithe = null;
+                Finale.SaveRecord();
+            }
+            if (ls?.TrialTithe == null) return earned;
             string id = ls.TrialTithe;
             bool passed = ls.TrialLoop == cleared;
             ls.TrialTithe = null;
             ls.TrialLoop = 0;
-            if (!passed) return null;
+            if (!passed) return earned;
             TitheDef t = Get(id);
             BorrowedLightMod.GS.FoundTithes.Add(id);
             Finale.SaveRecord();
             BorrowedLightMod.Instance.Log($"Tithes: the trial of {t?.Name ?? id} is passed; found for good ({BorrowedLightMod.GS.FoundTithes.Count} found)");
-            return t?.Name ?? id;
+            return earned != null ? $"{earned}, {t?.Name ?? id}" : t?.Name ?? id;
         }
     }
 

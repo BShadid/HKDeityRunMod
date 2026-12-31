@@ -806,8 +806,10 @@ namespace BorrowedLight.Blessings
                     sb.Append("\nSomeone is lost in this descent");
 
                 // Tithes (0.9.80): the run's, a trial under way, a tablet still lying in this descent.
-                if (ls.Tithes != null && ls.Tithes.Count > 0)
-                    sb.Append($"\nTithes: {Run.Tithes.Names(ls.Tithes)} (weight {Run.Tithes.Weight(ls.Tithes)})");
+                List<string> chosen = Run.Tithes.Chosen(ls.Tithes);
+                if (Run.Tithes.DifficultyOf(ls.Tithes, ls.Deity ?? "Alone") >= BestWin.Devout)
+                    sb.Append($"\nDevout: {Run.Tithes.OwnFor(ls.Deity).Name}{(chosen.Count > 0 ? $". Tithes: {Run.Tithes.Names(chosen)}" : "")}");
+                else if (chosen.Count > 0) sb.Append($"\nTithes: {Run.Tithes.Names(chosen)}");
                 if (ls.TrialTithe != null && Run.Tithes.IsOn(ls.TrialTithe))
                     sb.Append($"\n<color=#e8c860>Trial of {Run.Tithes.Get(ls.TrialTithe)?.Name}: clear this descent to find it</color>");
                 else if (ls.LoopActive && ls.TabletByLoop.ContainsKey(done + 1) && ls.TrialLoop != done + 1)

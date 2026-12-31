@@ -95,7 +95,24 @@ namespace BorrowedLight.Hub
             if (ls.PocketVisit) return;   // 0.9.242: mid-descent (a pocket bench visit), the letters wait for its end
             if (ls.UnreadLetters <= 0 || ls.TranslatedForLoop == ls.LoopsCompleted + 1) return;
             if (ls.LoopsCompleted + 1 > LoopPlans.RunLoops && !Run.Finale.Beaten) return;
+            LayOutEarly(ls);
             GameManager.instance.StartCoroutine(WaitForIselda());
+        }
+
+        /// <summary>
+        /// 0.10.2 (user: a hitch before the quill): the next descent, 0.3 s of work, was laid out as she began to
+        /// read. It's done as her shop loads instead, under the dark. It must come out as the letter will tell it, so it's
+        /// laid out as if the letter were read: the map's level, one higher, can add a secret way.
+        /// </summary>
+        private static void LayOutEarly(LocalSettings ls)
+        {
+            var took = System.Diagnostics.Stopwatch.StartNew();
+            ls.MapTier++;
+            try { BorrowedLightMod.Instance.PeekNextLoop(); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Letters: couldn't lay out the next descent early: {e.Message}"); }
+            finally { ls.MapTier--; }
+            FindQuill();
+            BorrowedLightMod.Instance.Log($"Letters: the next descent laid out as the shop loaded ({took.ElapsedMilliseconds} ms), before the letter is read");
         }
 
         private static GameObject FindIselda() =>
@@ -196,10 +213,15 @@ namespace BorrowedLight.Hub
         /// (ui_map_update), as when a map is drawn on a bench.
         /// </summary>
         private static AudioClip quill;
-        private static void Quill()
+        private static void FindQuill()
         {
             if (quill == null)
                 quill = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == "ui_map_update");
+        }
+
+        private static void Quill()
+        {
+            FindQuill();
             if (quill == null) { BorrowedLightMod.Instance.LogWarn("Letters: no ui_map_update sound loaded for Iselda's quill"); return; }
             Sfx.Play(quill);
             BorrowedLightMod.Instance.Log("Letters: Iselda's quill scratches (ui_map_update)");

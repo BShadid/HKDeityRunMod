@@ -526,7 +526,8 @@ namespace BorrowedLight.Run
         /// Gods answers (0.9.67 stayed white). So once the white has settled, the mod wakes the Knight
         /// in Dirtmouth itself, by Grimm's tent, as a dream's end.
         /// </summary>
-        internal static IEnumerator WakeHome(float delay, string arena)
+        /// <param name="toBench">0.10.7: a descent's dream wakes the Knight on the bench; the finale's ends in its summary.</param>
+        internal static IEnumerator WakeHome(float delay, string arena, bool toBench = false)
         {
             // The end lingers (0.9.74: 0.9.68-0.9.73 cut straight to Dirtmouth 6 s after the fall), then
             // the arena fades to white, and only then does the Knight wake.
@@ -535,13 +536,18 @@ namespace BorrowedLight.Run
             HeroController hero = HeroController.instance;
             if (hero != null && hero.cState.transitioning) yield break;   // the dream let go by itself after all
             float fade = BorrowedLightMod.GS.GodhomeWhiteFade;
-            BorrowedLightMod.Instance.Log($"Godhome: the dream didn't let go by itself {delay:0}s on; fading to white over {fade:0.0}s, then waking the Knight in Dirtmouth[{ReturnGate}]");
+            BorrowedLightMod.Instance.Log($"Godhome: the dream didn't let go by itself {delay:0}s on; fading to white over {fade:0.0}s, then waking the Knight {(toBench ? "on Dirtmouth's bench" : $"in Dirtmouth[{ReturnGate}]")}");
             try { Blank("FADE IN"); }
             catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Godhome: couldn't fade to white: {e.Message}"); }
             yield return new WaitForSeconds(fade);
             if (GameManager.instance.sceneName != arena) yield break;
             hero = HeroController.instance;
             if (hero != null && hero.cState.transitioning) yield break;
+            if (toBench)
+            {
+                BenchWaking.Go();
+                yield break;
+            }
             GameManager.instance.BeginSceneTransition(new GameManager.SceneLoadInfo
             {
                 SceneName = LoopChain.HubScene,
@@ -597,6 +603,7 @@ namespace BorrowedLight.Run
                     Lost("the Knight fell");
                     return;
                 }
+                if (Endless.InDream) return;   // Endless sees to a dream's
                 // A death in a Steel Soul run anywhere else ends it the base game's way; it's recorded here.
                 if (PlayerData.instance.permadeathMode == 1)
                 {
@@ -619,6 +626,21 @@ namespace BorrowedLight.Run
             BreakSave();
             // The run ends where it was lost (0.9.76): no waking in Dirtmouth; black, then the summary.
             HoldAfterLoss(Scene);
+            GameManager.instance.StartCoroutine(SummaryInTheDark());
+        }
+
+        /// <summary>
+        /// The run was lost in a dream before the Pure Vessel's: descent 12's echo (0.10.5). As a death against
+        /// the Vessel: recorded as a loss, the save broken, the Knight held where they fell, then the summary.
+        /// </summary>
+        internal static void LostInDream(string where, string arena)
+        {
+            if (LS == null || LS.RunOver) return;
+            LS.RunOver = true;
+            summaryShown = false;
+            Record(false, where);
+            BreakSave();
+            HoldAfterLoss(arena);
             GameManager.instance.StartCoroutine(SummaryInTheDark());
         }
 
@@ -661,10 +683,11 @@ namespace BorrowedLight.Run
                 Rescued = LS.Rescued.Count,
                 Seed = LS.RunSeed,
                 Tithes = LS.Tithes == null || LS.Tithes.Count == 0 ? null : Tithes.Names(LS.Tithes),
-                TitheWeight = LS.Tithes == null ? 0 : Tithes.Weight(LS.Tithes),
+                Difficulty = Tithes.DifficultyOf(LS.Tithes, LS.Deity ?? "Alone"),
+                TitheIds = LS.Tithes == null || LS.Tithes.Count == 0 ? null : LS.Tithes.ToList(),
             };
             BorrowedLightMod.GS.RunHistory.Add(r);
-            BorrowedLightMod.Instance.Log($"Run recorded ({BorrowedLightMod.GS.RunHistory.Count} in the record): {(won ? "won" : "lost")}, {r.Deity}, {r.Loops} loops, {r.Seconds}s, grades {r.Grades}{(fellIn != null ? $", fell in {fellIn}" : "")}");
+            BorrowedLightMod.Instance.Log($"Run recorded ({BorrowedLightMod.GS.RunHistory.Count} in the record): {(won ? "won" : "lost")}, {r.Deity}{(r.Difficulty == 1 ? " (Devout)" : r.Difficulty == 2 ? " (Zealot)" : "")}, {r.Loops} loops, {r.Seconds}s, grades {r.Grades}{(fellIn != null ? $", fell in {fellIn}" : "")}");
             SaveRecord();
         }
 

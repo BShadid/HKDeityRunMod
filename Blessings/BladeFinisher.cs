@@ -159,7 +159,7 @@ namespace BorrowedLight.Blessings
             if (foe != null) Add(foe.gameObject, true);
             string scene = GameManager.instance != null ? GameManager.instance.sceneName : "";
             foreach (HealthManager f in UnityEngine.Object.FindObjectsOfType<HealthManager>())
-                if (f != null && f != foe && !f.isDead && f.hp > 0 && f.gameObject.activeInHierarchy && BladeEviscerate.Live(f.gameObject, scene))
+                if (f != null && f != foe && !f.isDead && f.hp > 0 && f.gameObject.activeInHierarchy && ShadeStroke.Live(f.gameObject, scene))
                     Add(f.gameObject, true);
             return list;
         }

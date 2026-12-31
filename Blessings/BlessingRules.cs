@@ -32,6 +32,7 @@ namespace BorrowedLight.Blessings
         public static void OnRoomEntered()
         {
             LocalSettings ls = BorrowedLightMod.LS;
+            MendKingsoul();
             if (ls.Deity == null)
             {
                 // A save from before the blessing menu (0.1.1 and earlier): no deity was chosen.
@@ -52,6 +53,21 @@ namespace BorrowedLight.Blessings
             ApplyCosts();
             BorrowedLightMod.Instance.Log($"Blessing: {deity?.Name ?? ls.Deity}. {deity?.Prompt}");
             LogCosts();
+        }
+
+        /// <summary>
+        /// 0.10.3: until now an offer of Kingsoul gave only the White Fragment, which can't be worn (see Rewards/Caches.cs).
+        /// Nothing in a run gives half of it on purpose, so a save holding one gets the whole charm.
+        /// </summary>
+        private static void MendKingsoul()
+        {
+            PlayerData pd = PlayerData.instance;
+            int state = pd.GetInt(nameof(PlayerData.royalCharmState));
+            if (state != 1 && state != 2) return;
+            pd.SetInt(nameof(PlayerData.royalCharmState), 3);
+            pd.SetBool(nameof(PlayerData.gotCharm_36), true);
+            pd.CountCharms();
+            BorrowedLightMod.Instance.Log("Kingsoul: this save had only a White Fragment from its offer; it's whole now");
         }
 
         /// <summary>Base-game notch costs, read from a fresh save before any rule touches them.</summary>

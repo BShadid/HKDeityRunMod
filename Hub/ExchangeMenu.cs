@@ -98,6 +98,9 @@ namespace BorrowedLight.Hub
         /// <summary>The machine with a Charm Token held: trading and copying, switched by Dream Nail (0.9.231).</summary>
         private bool Switchable => kind != CharmExchange.Kind.Divine && Blessings.CharmCopies.Tokens > 0 && !done;
 
+        /// <summary>0.10.2: what it takes to wear under the blessing, and what it trades as.</summary>
+        private static string Worth(int n) => $"notches {CharmWorth.Wear(n)}, trade value {CharmExchange.BaseCost(n)}";
+
         private void Refresh()
         {
             int need = CharmExchange.Inputs(kind);
@@ -135,7 +138,7 @@ namespace BorrowedLight.Hub
             {
                 int n = charms[cursor];
                 bool equipped = PlayerData.instance.GetBool($"equippedCharm_{n}");
-                detail.text = $"{CharmExchange.Name(n)}   <color=#aaaaaa>{CharmExchange.BaseCost(n)} notch{(CharmExchange.BaseCost(n) == 1 ? "" : "es")} (base){(equipped ? ", worn" : "")}</color>";
+                detail.text = $"{CharmExchange.Name(n)}   <color=#aaaaaa>{Worth(n)}{(equipped ? ", worn" : "")}</color>";
             }
             else if (charms.Count < need) detail.text = $"You need {need} charm{(need > 1 ? "s" : "")} to trade.";
             else if (!ready) detail.text = $"Choose {need - chosen.Count} more.";
@@ -144,7 +147,7 @@ namespace BorrowedLight.Hub
                 float target = CharmExchange.Target(kind, chosen);
                 int options = CharmExchange.Candidates(kind, chosen).Count;
                 detail.text = options == 0 ? "There's nothing left to give you."
-                    : $"{string.Join(" + ", chosen.Select(CharmExchange.Name))}: worth about a {target:0.#}-notch charm";
+                    : $"{string.Join(" + ", chosen.Select(CharmExchange.Name))}: about a {target:0.#} in trade value";
             }
         }
 
@@ -209,7 +212,7 @@ namespace BorrowedLight.Hub
                     {
                         done = true;
                         info.text = "In exchange:";
-                        detail.text = $"<size=34>{CharmExchange.Name(got)}</size>   <color=#aaaaaa>{CharmExchange.BaseCost(got)} notch{(CharmExchange.BaseCost(got) == 1 ? "" : "es")}</color>";
+                        detail.text = $"<size=34>{CharmExchange.Name(got)}</size>   <color=#aaaaaa>{Worth(got)}</color>";
                         ShowReceived(got);
                     }
                     else detail.text = $"<color=#ff7a6a>{why}</color>";

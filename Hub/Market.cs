@@ -206,6 +206,11 @@ namespace BorrowedLight.Hub
         {
             ScreenNote.Hide();   // the plaza's count, if it was showing
             if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || BorrowedLightMod.LS.LoopActive) return;
+            if (Scenes.Contains(scene))
+            {
+                try { NoBench(scene); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Market: bench: {e.Message}"); }
+            }
             Dojos.OnRoomEntered(scene);
 
             if (scene == LoopChain.HubScene)
@@ -247,6 +252,23 @@ namespace BorrowedLight.Hub
                 foreach (string gate in exits) Point(scene, gate, Plaza, stall.Door);
                 foreach (string gate in stall.SealInRoom) Shut(scene, gate);
                 if (stall.Npc == "Nailsmith") DearerNails();
+            }
+        }
+
+        /// <summary>
+        /// No resting in the plaza or any of its rooms (user): the Nailmasters' huts from 0.9.300, all of them, Leg Eater's
+        /// among them, from 0.10.2. A bench there stays as furniture, unlit.
+        /// </summary>
+        private static void NoBench(string scene)
+        {
+            foreach (RestBench b in Object.FindObjectsOfType<RestBench>())
+            {
+                if (b.gameObject.scene.name != scene) continue;
+                foreach (PlayMakerFSM f in b.GetComponentsInChildren<PlayMakerFSM>(true)) f.enabled = false;
+                foreach (Collider2D c in b.GetComponentsInChildren<Collider2D>(true)) c.enabled = false;   // the trigger works with its scripts off
+                b.enabled = false;
+                foreach (Transform t in b.transform) t.gameObject.SetActive(false);   // its light, its motes, its prompt
+                BorrowedLightMod.Instance.Log($"Market: the bench in {scene} is only furniture here ({b.name})");
             }
         }
 

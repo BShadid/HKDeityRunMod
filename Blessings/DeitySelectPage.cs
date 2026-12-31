@@ -38,10 +38,14 @@ namespace BorrowedLight.Blessings
         private const float CardY = 222f;         // card center
         private const float TitleY = 445f;
         private const float FlavorY = 20f;
-        private const float DetailsY = -195f;     // the details panel's center
-        private const float DetailsW = 1240f, DetailsH = 320f;
+        // 0.10.11: 350 tall, was 320: the Shell's five lines with Devout on ran into the challenges.
+        private const float DetailsY = -197f;     // the details panel's center
+        private const float DetailsW = 1240f, DetailsH = 350f;
         private const float LogoY = -445f;
         private const float LogoScale = 0.55f;    // of the BigButton's own size
+        // 0.10.13 (user): the difficulty and the Tithes a line's height clear of Back and Go Alone (they were at -370). That puts
+        // them beside the details panel, so both columns are further out (they were at 740): the selection arrows crossed its edge.
+        private const float ColumnX = 772f, ChoicesY = -300f;
         private const float SideAlpha = 0.4f;
         private const float SideScale = 0.92f;
         private const float SlideSharpness = 14f; // higher: snappier slide
@@ -55,8 +59,10 @@ namespace BorrowedLight.Blessings
         private readonly BigButton about;             // the logo: select or hover it to read what a Borrowed Light run is
         private readonly SmallButton goAlone;
         private readonly SmallButton tithesButton;    // above Go Alone: opens the Tithes menu (0.9.80)
-        private readonly SmallButton devoutButton;    // above Tithes: each blessing brings its own tithe (pass 3)
+        private readonly DifficultySlider slider;     // above Back: the run's difficulty, and whose wins the cards show (0.10.12)
+        private readonly WonFrame goneAlone;          // round Go Alone once it's been won
         private readonly TithePage tithePage;
+        private readonly BumperTease tease;           // hold a bumper and see (0.10.15)
         private GameObject aboutPanel;
         private CanvasGroup focusGroup;
         private float aboutAlpha;                     // fades the panel in and the cards out
@@ -72,6 +78,8 @@ namespace BorrowedLight.Blessings
             public CanvasGroup Group;
             public Image Frame, Icon, Lock;
             public MenuLabel Title, Flavor;
+            public WonFrame Won;                      // the box: won at the difficulty on the slider (0.10.12)
+            public List<TitheMarks.Mark> Marks = new List<TitheMarks.Mark>();   // that win's tithes (0.10.9)
         }
 
         public DeitySelectPage(MenuPage modeMenu, SpriteManager sprites, Action<string> start)
@@ -116,29 +124,22 @@ namespace BorrowedLight.Blessings
             BuildAboutPanel();
 
             goAlone = new SmallButton(Page, "Go Alone");
-            goAlone.MoveTo(new Vector2(740f, -440f));
-            goAlone.OnClick += () => { if (!Reading) start("Alone"); };
+            goAlone.MoveTo(new Vector2(ColumnX, -440f));
+            goAlone.OnClick += () => { if (!Reading && breakingSince < 0f) start("Alone"); };
+            goneAlone = new WonFrame(Page.self.transform, new Vector2(ColumnX, -438f), new Vector2(184f, 54f), 5f);
 
-            Page.backButton.MoveTo(new Vector2(-740f, -440f));
+            Page.backButton.MoveTo(new Vector2(-ColumnX, -440f));
 
             // Tithes (0.9.80): harder runs, by choice. Above Go Alone, with the run's other choices.
             tithePage = new TithePage(Page, () => DeityAt(0).Id);
             tithesButton = new SmallButton(Page, "Tithes");
-            tithesButton.MoveTo(new Vector2(740f, -370f));
+            tithesButton.MoveTo(new Vector2(ColumnX, ChoicesY));
             tithesButton.OnClick += () => toTithes = true;
             tithesButton.AddHideAndShowEvent(Page, tithePage.Page);
 
-            // Devout (pass 3): one switch for the blessings' own tithes, shown once any is found.
-            // On, each card lists its blessing's tithe in red, and a run starts with it if found.
-            devoutButton = new SmallButton(Page, "Devout");
-            devoutButton.MoveTo(new Vector2(740f, -300f));
-            devoutButton.OnClick += () =>
-            {
-                if (Reading) return;
-                BorrowedLightMod.GS.Devout = !BorrowedLightMod.GS.Devout;
-                BorrowedLightMod.Instance.Log($"Blessing menu: Devout {(BorrowedLightMod.GS.Devout ? "on" : "off")}");
-                Refresh();
-            };
+            // The difficulty (0.10.12, user): on the left, across from the Tithes, above Back. It was a
+            // switch for Devout alone, above the Tithes. Shown from the start since 0.10.14: a locked one can be forced.
+            slider = new DifficultySlider(Page, Label(Page.self.transform, new Vector2(300f, 34f), 22, Vector2.zero), new Vector2(-ColumnX, ChoicesY), Refresh, () => Reading || breakingSince >= 0f);
 
             // Navigation by hand: left and right on the centered card cycle the row (see Tick),
             // so it has no left or right neighbour. Down from it is the logo.
@@ -150,17 +151,16 @@ namespace BorrowedLight.Blessings
             about.SetNeighbor(Neighbor.Right, goAlone);
             goAlone.SetNeighbor(Neighbor.Up, tithesButton);
             tithesButton.SetNeighbor(Neighbor.Down, goAlone);
-            tithesButton.SetNeighbor(Neighbor.Up, focusButton);   // Devout's, when shown (LinkDevout)
+            tithesButton.SetNeighbor(Neighbor.Up, focusButton);
             tithesButton.SetNeighbor(Neighbor.Left, about);
             tithesButton.SetNeighbor(Neighbor.Right, Page.backButton);
-            devoutButton.SetNeighbor(Neighbor.Up, focusButton);
-            devoutButton.SetNeighbor(Neighbor.Down, tithesButton);
-            devoutButton.SetNeighbor(Neighbor.Left, about);
-            devoutButton.SetNeighbor(Neighbor.Right, Page.backButton);
+            // Left and right move the slider while it's selected (DifficultySlider.Tick), so it has no neighbour there either.
+            slider.Button.SetNeighbor(Neighbor.Up, focusButton);
+            slider.Button.SetNeighbor(Neighbor.Down, Page.backButton);
             goAlone.SetNeighbor(Neighbor.Down, focusButton);
             goAlone.SetNeighbor(Neighbor.Left, about);
             goAlone.SetNeighbor(Neighbor.Right, Page.backButton);
-            Page.backButton.SetNeighbor(Neighbor.Up, focusButton);
+            Page.backButton.SetNeighbor(Neighbor.Up, slider.Button);
             Page.backButton.SetNeighbor(Neighbor.Down, focusButton);
             Page.backButton.SetNeighbor(Neighbor.Right, about);
             Page.backButton.SetNeighbor(Neighbor.Left, goAlone);
@@ -173,8 +173,10 @@ namespace BorrowedLight.Blessings
                 Run.Hitches.MenuPage("the blessing menu");
                 offset = 0f;
                 aboutAlpha = 0f;
+                Tithes.Forced = null;
                 mouseOpen = false;
                 held = false;
+                aboutAway = false;
                 Refresh();
                 Layout();
                 // 0.9.295 (user): a new run's page opens on the logo, so what a Borrowed Light run is shows first;
@@ -187,9 +189,11 @@ namespace BorrowedLight.Blessings
                 else { Pick(about.Button); openOnLogo = Time.unscaledTime + 0.25f; }
                 ShowModList(false);
             };
-            Page.BeforeHide += () => { ShowModList(true); Run.Hitches.MenuPage(null); };
+            Page.BeforeHide += () => { breakingSince = -1f; tease.Leave(); if (flash != null) flash.color = Color.clear; ShowModList(true); Run.Hitches.MenuPage(null); };
 
-            Page.self.AddComponent<Carousel>().Owner = this;
+            Carousel carousel = Page.self.AddComponent<Carousel>();
+            carousel.Owner = this;
+            tease = new BumperTease(Page.self.transform, carousel, Label(Page.self.transform, new Vector2(300f, 90f), 22, new Vector2(-ColumnX, 480f)), new Vector2(0f, CardY), new Vector2(CardW, CardH));
             Refresh();
             Layout();
         }
@@ -217,6 +221,8 @@ namespace BorrowedLight.Blessings
             s.Lock = NewImage("Lock", s.Root.transform, "lock", new Vector2(72f, 88f));
             s.Lock.raycastTarget = false;
 
+            s.Won = new WonFrame(s.Root.transform, Vector2.zero, new Vector2(CardW - 12f, CardH - 12f), -11f);   // over the dots, and 5 outside the card
+            for (int i = 0; i < 7; i++) s.Marks.Add(new TitheMarks.Mark(s.Root.transform, 38f));
             s.Title = Label(s.Root.transform, new Vector2(300f, 60f), 34, new Vector2(0f, TitleY - CardY));
             s.Flavor = Label(s.Root.transform, new Vector2(300f, 60f), 26, new Vector2(0f, FlavorY - CardY));
             return s;
@@ -282,8 +288,11 @@ namespace BorrowedLight.Blessings
         private bool mouseOpen;          // the panel is open by the mouse
         private bool held, wasOpenAtPress;
         private float pressedAt;
+        // The triggers put the description away with the cursor still on the logo (0.10.15): it stays away until the
+        // cursor has left the logo, or the mouse asks for it.
+        private bool aboutAway;
 
-        private void OpenByMouse() => mouseOpen = true;
+        private void OpenByMouse() { mouseOpen = true; aboutAway = false; }
 
         private void CloseByMouse(string why)
         {
@@ -314,7 +323,7 @@ namespace BorrowedLight.Blessings
                 {
                     // Taking up the mouse: the panel stays as it was if the pointer is in the area.
                     mouseMode = true;
-                    mouseOpen = AboutSelected && PointerInZone();
+                    mouseOpen = AboutSelected && !aboutAway && PointerInZone();
                     if (!mouseOpen && AboutSelected) focusButton.Button.Select();   // 0.9.295: the page opens on the logo
                 }
             }
@@ -330,7 +339,7 @@ namespace BorrowedLight.Blessings
         }
 
         /// <summary>The panel is wanted open: by the mouse in mouse mode, by selection otherwise.</summary>
-        private bool AboutWanted => mouseMode ? mouseOpen : AboutSelected;
+        private bool AboutWanted => mouseMode ? mouseOpen : AboutSelected && !aboutAway;
 
         /// <summary>
         /// Where the mouse is, through the UI's own input module (the project doesn't reference
@@ -387,6 +396,7 @@ namespace BorrowedLight.Blessings
         private CanvasGroup detailsGroup;
         private IconRow cheaper, dearer;
         private MenuLabel detailsText, leftFavor, rightFavor;
+        private readonly List<TitheMarks.Mark> aloneMarks = new List<TitheMarks.Mark>();   // Go Alone has no card: its marks are in the panel
         private bool showingAlone;
 
         private void BuildDetailsPanel()
@@ -423,8 +433,9 @@ namespace BorrowedLight.Blessings
             rowsDivider = divider.gameObject;
             // No text smaller than the randomizer's own menu (about 21): 0.9.51's 15-19 was too small.
             detailsText = Label(detailsPanel.transform, new Vector2(DetailsW - 60f, 70f), 22, Vector2.zero);
-            leftFavor = Label(detailsPanel.transform, new Vector2(DetailsW / 2f - 40f, 60f), 22, Vector2.zero);
-            rightFavor = Label(detailsPanel.transform, new Vector2(DetailsW / 2f - 40f, 60f), 22, Vector2.zero);
+            for (int i = 0; i < 7; i++) aloneMarks.Add(new TitheMarks.Mark(detailsPanel.transform, 46f));
+            leftFavor = Label(detailsPanel.transform, new Vector2(DetailsW / 2f - 12f, 60f), 22, Vector2.zero);
+            rightFavor = Label(detailsPanel.transform, new Vector2(DetailsW / 2f - 12f, 60f), 22, Vector2.zero);
         }
 
         private const float RowsY = DetailsH / 2f - 70f;   // the icon rows' middle
@@ -480,6 +491,8 @@ namespace BorrowedLight.Blessings
         {
             if (detailsPanel == null || d == null) return;
             showingAlone = d.Id == "Alone";
+            BestWin aloneWin = showingAlone ? BestWin.Of("Alone", BestWin.Normal) : null;
+            TitheMarks.Lay(aloneMarks, aloneWin?.Tithes ?? new List<TitheDef>(), new Vector2(-26f * ((aloneWin?.Tithes.Count ?? 1) - 1), -DetailsH / 2f + 38f), new Vector2(52f, 0f));
 
             if (d.IsLocked)
             {
@@ -508,7 +521,7 @@ namespace BorrowedLight.Blessings
             bool rows = down.Count > 0 || up.Count > 0;
             rowsDivider.SetActive(down.Count > 0 && up.Count > 0);
             // The effects sit between the rows and the challenges (or at the top, with no rows).
-            float y = rows ? RowsY - 72f : DetailsH / 2f - 24f;
+            float y = rows ? RowsY - 64f : DetailsH / 2f - 24f;
 
             var lines = new List<string>();
             if (DeityTable.Details.TryGetValue(d.Id, out var more))
@@ -516,8 +529,8 @@ namespace BorrowedLight.Blessings
                 lines.AddRange(more.Good);
                 lines.AddRange(more.Bad.Select(b => $"<color={WeakHex}>{b}</color>"));
             }
-            string devout = DevoutLine(d.Id);
-            if (devout != null) lines.Add(devout);
+            string difficulty = DifficultyLine(d.Id);
+            if (difficulty != null) lines.Add(difficulty);
             string text = string.Join("\n", lines.ToArray());
             int count = lines.Count;
             // Four lines over the icon rows (the Shell or the Excess, Devout): a little closer, clear of the challenges.
@@ -526,10 +539,12 @@ namespace BorrowedLight.Blessings
             Place(detailsText, y - textH / 2f, text);
 
             // The two challenges, side by side along the bottom.
-            float favorY = -DetailsH / 2f + 42f;
+            float favorY = -DetailsH / 2f + 38f;
             if (showingAlone)
             {
-                Place(leftFavor, favorY, "");
+                // Go Alone has no card to mark: its best win is told here, and frames its button (0.10.10).
+                bool withTithes = aloneWin != null && aloneWin.Tithes.Count > 0;
+                Place(leftFavor, withTithes ? favorY + 36f : favorY, aloneWin == null ? "" : $"<color=#e8c860>Won alone{(withTithes ? ", with" : "")}</color>");
                 Place(rightFavor, favorY, "");
             }
             else
@@ -542,17 +557,29 @@ namespace BorrowedLight.Blessings
         }
 
         /// <summary>
-        /// With Devout on, the blessing's own tithe as one more downside: in red with its weight if
-        /// found (the run starts with it), else locked with its hint, or still to come if unbuilt.
+        /// At Devout, the blessing's own tithe as one more downside, in red. A blessing that can't be played at the
+        /// difficulty chosen says so in grey, and why.
         /// </summary>
-        private static string DevoutLine(string deityId)
+        private static string DifficultyLine(string deityId)
         {
-            if (!BorrowedLightMod.GS.Devout || !Tithes.AnyOwnFound()) return null;
+            int difficulty = Tithes.Difficulty;
+            if (difficulty == BestWin.Normal) return null;
+            const string grey = "<color=#8c8c99>";
+            string back = " Set the difficulty to " + DifficultySlider.Names[0] + " to start.</color>";
+            if (deityId == "Alone") return $"{grey}Go Alone has no difficulties.</color>";
+            if (BorrowedLightMod.GS.UnlockAllDifficulties)
+            {
+                // Testing (0.10.19): it starts, and this says what it starts with.
+                TitheDef has = Tithes.DevoutFor(deityId);
+                string name = DifficultySlider.Names[difficulty];
+                if (has == null) return $"{grey}{name}, unlocked for testing: nothing of it is built for this blessing yet.</color>";
+                if (difficulty == BestWin.Zealot) return $"{grey}{name}, unlocked for testing: it plays as Devout ({has.Name}) for now.</color>";
+            }
+            if (difficulty == BestWin.Zealot) return $"{grey}Zealot is still to come.{back}";
             TitheDef own = Tithes.OwnFor(deityId);
-            if (own == null) return null;
-            if (!own.Built) return $"<color=#8c8c99>Devout: this blessing's tithe is still to come</color>";
-            if (!Tithes.Found(own.Id)) return $"<color=#8c8c99>Devout: locked. {own.Hint}</color>";
-            return $"<color={WeakHex}><b>Devout: {own.Name}</b> ({own.Weight}): {own.Text}</color>";
+            if (own == null || !own.Built) return $"{grey}Devout is still to come for this blessing.{back}";
+            if (!Tithes.Found(own.Id)) return $"{grey}Devout: locked. {own.Hint}{back}";
+            return $"<color={WeakHex}><b>Devout: {own.Name}</b>: {own.Text}</color>";
         }
 
         private static string Named(string name, string text) => string.IsNullOrEmpty(name) ? text : $"<b>{name}</b>: {text}";
@@ -587,16 +614,37 @@ namespace BorrowedLight.Blessings
             return deities[((focus + k) % n + n) % n];
         }
 
-        /// <summary>Moves the focus by steps (negative: left), then slides the row into place.</summary>
-        public void Cycle(int steps)
+        /// <summary>
+        /// 0.10.13 (user: their fingers went for the triggers by themselves): LT and RT slide the cards from anywhere on
+        /// the page, and leave the cursor where it is, wherever that is (0.10.15, user: it went from the logo to the cards).
+        /// The description is over the cards, so it's put away; the cursor stays on the logo.
+        /// They're the controller's own triggers, whatever the player has bound to them.
+        /// </summary>
+        private void Triggers()
         {
+            InControl.InputDevice pad = InControl.InputManager.ActiveDevice;   // the one last used
+            if (pad == null) return;
+            int steps = pad.LeftTrigger.WasPressed ? -1 : pad.RightTrigger.WasPressed ? 1 : 0;
             if (steps == 0) return;
+            if (AboutWanted)
+            {
+                aboutAway = true;
+                mouseOpen = held = false;
+            }
+            Cycle(steps, false);
+        }
+
+        /// <summary>Moves the focus by steps (negative: left), then slides the row into place.</summary>
+        /// <param name="select">The cards take the cursor.</param>
+        public void Cycle(int steps, bool select = true)
+        {
+            if (steps == 0 || breakingSince >= 0f) return;
             Run.Hitches.Did("sliding the cards");
             focus += steps;
             // Every slot now shows the deity |steps| places along; start the row that far back and slide it home.
             offset += steps * Spacing;
             Refresh();
-            focusButton.Button.Select();
+            if (select) focusButton.Button.Select();
         }
 
         /// <summary>The About panel is open, or still fading: nothing behind it can be chosen.</summary>
@@ -607,11 +655,62 @@ namespace BorrowedLight.Blessings
 
         private void ConfirmFocus()
         {
-            if (Reading) return;
+            if (Reading || breakingSince >= 0f) return;
             Deity d = DeityAt(0);
             if (d.IsLocked) return;   // the padlock says why
+            if (!Tithes.CanStart(d.Id)) { slider.Refuse(); Force(d.Id); return; }   // the panel says why (0.10.12)
             start(d.Id);
         }
+
+        // ---- Forcing a locked difficulty (0.10.14, user: as the game lets you overcharm) ----
+        //
+        // Confirming a locked card shakes it, harder each time. Kept at, it gives way: a flash, and the run begins with a
+        // tithe that hasn't been found. A pause, or another card or difficulty, and it's as firm as ever.
+
+        private const int ForcePresses = 6;
+        private const float ForcePatience = 1.2f;     // seconds between presses
+        private const float BreakTime = 0.75f;        // from giving way to the run
+        private string forcing;
+        private int presses;
+        private float pressedLast = -10f, breakingSince = -1f;
+        private Image flash;
+
+        private void Force(string deity)
+        {
+            if (!Tithes.CanForce(deity)) return;
+            string what = deity + Tithes.Difficulty;
+            presses = what == forcing && Time.unscaledTime - pressedLast < ForcePatience ? presses + 1 : 1;
+            forcing = what;
+            pressedLast = Time.unscaledTime;
+            if (presses < ForcePresses) return;
+            presses = 0;
+            breakingSince = Time.unscaledTime;
+            BorrowedLightMod.Instance.Log($"Blessing menu: {DifficultySlider.Names[Tithes.Difficulty]} forced for {deity}, its tithe not found");
+            try { UIManager.instance?.uiAudioPlayer?.PlayStartGame(); } catch (Exception) { }
+        }
+
+        /// <summary>Every frame: the card shaking, and the flash as it gives way.</summary>
+        private void Struggle()
+        {
+            Slot s = slots.First(x => x.K == 0);
+            float now = Time.unscaledTime;
+            bool breaking = breakingSince >= 0f;
+            float since = now - pressedLast;
+            float hard = breaking ? 16f * (1f - (now - breakingSince) / BreakTime) : since < 0.35f ? (3f + 2f * presses) * (1f - since / 0.35f) : 0f;
+            if (hard > 0f) s.Rt.localPosition = new Vector2(offset + Mathf.Sin(now * 70f) * hard, CardY + Mathf.Sin(now * 53f) * hard * 0.4f);
+            else if (shaken) Layout();
+            shaken = hard > 0f;
+            if (!breaking) return;
+            if (flash == null) flash = WonFrame.NewImage("Flash", s.Root.transform, null, new Vector2(CardW, CardH));
+            float t = (now - breakingSince) / BreakTime;
+            flash.color = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - t));
+            if (t < 1f) return;
+            breakingSince = -1f;
+            Tithes.Forced = DeityAt(0).Id;
+            start(DeityAt(0).Id);
+        }
+
+        private bool shaken;
 
         /// <summary>Puts each slot's deity on its card.</summary>
         private void Refresh()
@@ -625,24 +724,18 @@ namespace BorrowedLight.Blessings
                 s.Lock.gameObject.SetActive(locked);
                 s.Icon.gameObject.SetActive(!locked);
                 if (!locked) s.Icon.sprite = CharmSprite(d.SpriteCharm);
+                BestWin win = locked ? null : BestWin.Of(d.Id, Tithes.Difficulty);
+                s.Won.Show(win != null);
+                // Down the right side, from the top, clear of the card (0.10.11), or not at all (the mod's options).
+                TitheMarks.Lay(s.Marks, win != null && BorrowedLightMod.GS.CardTitheMarks ? win.Tithes : new List<TitheDef>(), new Vector2(CardW / 2f + 31f, CardH / 2f - 19f), new Vector2(0f, -45f));
             }
             Deity center = DeityAt(0);
             focusButton.Text.text = center.Name.ToUpperInvariant();
             if (tithesButton != null) tithesButton.Text.text = TithePage.ButtonText(center.Id);
-            LinkDevout();
+            slider.Refresh();
+            goneAlone.Show(BestWin.Of("Alone", BestWin.Normal) != null);
             ShowDetails(showingAlone ? DeityTable.Get("Alone") : center);
-        }
-
-        /// <summary>The Devout switch: shown once any blessing's tithe is found, gold while on.</summary>
-        private void LinkDevout()
-        {
-            if (devoutButton == null) return;
-            bool shown = Tithes.AnyOwnFound();
-            devoutButton.GameObject.SetActive(shown);
-            devoutButton.Text.text = $"Devout: {(BorrowedLightMod.GS.Devout ? "On" : "Off")}";
-            devoutButton.Text.color = BorrowedLightMod.GS.Devout ? new Color(1f, 0.82f, 0.35f) : Color.white;
-            if (shown) tithesButton.SetNeighbor(Neighbor.Up, devoutButton);
-            else tithesButton.SetNeighbor(Neighbor.Up, focusButton);
+            Layout();   // a card that can't be started at this difficulty is fainter
         }
 
         private static readonly Dictionary<string, Sprite> charmSprites = new Dictionary<string, Sprite>();
@@ -668,7 +761,7 @@ namespace BorrowedLight.Blessings
                 float t = Mathf.Clamp01(Mathf.Abs(x) / Spacing);
                 s.Rt.localPosition = new Vector2(x, CardY);
                 s.Root.transform.localScale = Vector3.one * Mathf.Lerp(1f, SideScale, t);
-                s.Group.alpha = Mathf.Lerp(1f, SideAlpha, t) * (DeityAt(s.K).IsLocked ? 0.7f : 1f) * (1f - 0.85f * aboutAlpha);
+                s.Group.alpha = Mathf.Lerp(1f, SideAlpha, t) * (DeityAt(s.K).IsLocked || !Tithes.CanStart(DeityAt(s.K).Id) ? 0.7f : 1f) * (1f - 0.85f * aboutAlpha);
                 s.Frame.sprite = sprites.GetSprite(t < 0.5f ? "card_focus" : "card");
             }
         }
@@ -686,6 +779,11 @@ namespace BorrowedLight.Blessings
         private void Tick()
         {
             if (!Page.isShowing) return;
+            slider.Tick();
+            if (aboutAway && EventSystem.current != null && !AboutSelected) aboutAway = false;
+            Triggers();
+            tease.Tick(breakingSince < 0f);
+            Struggle();
 
             if (Time.unscaledTime < openOnLogo && EventSystem.current != null)
             {
@@ -713,7 +811,8 @@ namespace BorrowedLight.Blessings
             // 0.9.297 (user: A on the logo closed the description and left nothing to move from): a menu button lets
             // go of the selection when it's pressed, for the page it opens. One that opens none (the logo, a locked
             // deity) left nothing selected, and a controller can't move from nothing. The cards take it, unless the mouse is in use.
-            if (!mouseMode && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null) Pick(focusButton.Button);
+            if (!mouseMode && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null) Pick(slider.Pressed ? slider.Button.Button : focusButton.Button);
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null && !slider.Selected) slider.Pressed = false;
 
             // The logo selected (a controller), or the mouse's rules (MouseAbout): what a Borrowed Light run is.
             if (AboutWanted != wasWanted) { wasWanted = !wasWanted; Run.Hitches.Did(wasWanted ? "the description opening" : "the description closing"); }

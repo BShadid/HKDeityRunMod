@@ -26,6 +26,7 @@ namespace BorrowedLight.Blessings
         private HashSet<int> showing = new HashSet<int>();   // originals active at the last look
         private readonly HashSet<string> named = new HashSet<string>();
         private float nextLook;
+        private static float settledAt = -1f;   // a while after the last room change: the hatchlings to be looked at afresh (0.10.6)
         private string lastCounts = "";
 
         public static bool Active =>
@@ -51,6 +52,7 @@ namespace BorrowedLight.Blessings
                 }
                 foreach (Twin t in FindObjectsOfType<Twin>())
                     if (t != null && t.original == null && t.kind != null && t.kind.ToLower().Contains("hatchling")) { Destroy(t.gameObject); gone++; }
+                settledAt = Time.unscaledTime + 0.5f;
                 if (gone > 0) BorrowedLightMod.Instance.Log($"Brood: Mitosis left {gone} hatchling twin{(gone == 1 ? "" : "s")} behind in the last room");
             };
         }
@@ -60,6 +62,13 @@ namespace BorrowedLight.Blessings
             if (Time.unscaledTime < nextLook) return;
             nextLook = Time.unscaledTime + 0.15f;
             if (!Active || HeroController.instance == null) { showing.Clear(); return; }
+
+            // 0.10.6: a new room's hatchlings are the last one's, sent back out by the game's pool, so they carry the same
+            // ids. They were only taken for new, and given twins, if a look fell in the moment they were out of sight:
+            // half the rooms had no hatchling twins. Now, once the room has settled, each is taken for new; one that
+            // has its twin already gets no other, by the count below.
+            bool afresh = settledAt >= 0f && Time.unscaledTime >= settledAt;
+            if (afresh) { settledAt = -1f; showing.Clear(); }
 
             // Light on the frame (0.9.131: this ran ~7 times a second over every animated thing in the
             // room, reading each one's name three or four times, a new string each time; the garbage

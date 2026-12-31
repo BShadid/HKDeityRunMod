@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker;
+using ItemChanger.Extensions;
 using UnityEngine;
 
 namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// A Weaversong weaverling under Devouring Swarm (0.9.106): it hungers like the Womb's
-    /// hatchlings (45 s unfed in a loop's rooms, paler, then a red pulse) and feeds whenever its
+    /// hatchlings (90 s from full in a loop's rooms, 30 more a bite, paler, then a red pulse) and feeds whenever its
     /// bite lands on a foe (its "Attack" machine reaching "Hit"; Divine's eating when it had been
     /// hungry a while). Weaverlings bite often, so the trouble isn't how often they strike but
     /// finding them something to strike: the Knight has to keep moving to where the foes are.
@@ -41,6 +42,9 @@ namespace BorrowedLight.Blessings
         private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
         private readonly List<Collider2D> hiddenColliders = new List<Collider2D>();
         private static int feeds;
+        private int cried;
+        private bool inherited;   // came with another's hunger, or the save's (0.10.4)
+        private float born;
 
         public float Hunger;
         public bool Starved => mode == Mode.Sleeping || mode == Mode.Starved;
@@ -73,6 +77,45 @@ namespace BorrowedLight.Blessings
             }
             catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't teach a weaverling to feed: {e.Message}"); }
             SeeTheFoe();
+            OnlyBiteTheLiving();
+        }
+
+        private const string NotFood = "BORROWED LIGHT NOT FOOD";
+        private static int refused;
+
+        /// <summary>
+        /// 0.10.8 (user: they went for the practice dummy). A weaverling bites whatever it touches on the enemy layer, and
+        /// counted it as a meal, health or none. Touching something that isn't a creature, it goes back to its wait instead.
+        /// </summary>
+        private void OnlyBiteTheLiving()
+        {
+            try
+            {
+                FsmState check = attack?.FsmStates.FirstOrDefault(s => s.Name == "Invincible?");
+                if (check == null) { BorrowedLightMod.Instance.LogWarn("Swarm: a weaverling's bite has no \"Invincible?\"; it bites at anything"); return; }
+                if (check.Actions.OfType<Living>().Any()) return;
+                // A twin is a copy: it has the way out already, but not the check.
+                if (!check.Transitions.Any(t => t.EventName == NotFood)) check.AddTransition(NotFood, "Wait");
+                var mine = new Living();
+                check.Actions = new FsmStateAction[] { mine }.Concat(check.Actions).ToArray();
+                mine.Init(check);
+            }
+            catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Swarm: couldn't teach a weaverling what's food: {e.Message}"); }
+        }
+
+        private sealed class Living : FsmStateAction
+        {
+            public override void OnEnter()
+            {
+                GameObject touched = Fsm.Variables.GetFsmGameObject("Enemy")?.Value;
+                if (DevouringSwarm.Active && touched != null && !ChildAim.IsAlive(touched))
+                {
+                    if (refused++ == 0) BorrowedLightMod.Instance.Log($"Swarm: a weaverling leaves {touched.name} alone (not a creature)");
+                    Fsm.Event(NotFood);
+                    return;
+                }
+                Finish();
+            }
         }
 
         /// <summary>
@@ -114,7 +157,10 @@ namespace BorrowedLight.Blessings
             All.Add(this);
             mode = Mode.Free;
             settled = false;
-            Hunger = 0f;
+            inherited = false;
+            born = Time.time;
+            cried = 0;
+            Hunger = DevouringSwarm.Fresh;
             // Unseen from the first frame if it may be one of the starved (Settle shows the rest).
             if (DevouringSwarm.Active && (Carried.Any(c => c >= DevouringSwarm.StarveTime) || PendingStarved > 0
                 || TwinCarried.Any(c => c >= DevouringSwarm.StarveTime) || PendingTwinStarved > 0))
@@ -142,8 +188,17 @@ namespace BorrowedLight.Blessings
             GameManager gm = GameManager.instance;
             bool leaving = gm != null && (gm.gameState != GlobalEnums.GameState.PLAYING || (HeroController.instance?.cState.transitioning ?? false));
             // Every child its own hunger (0.9.110): a twin's goes along to the next room's twins too.
-            if (DevouringSwarm.Active && settled && (leaving || (IsTwin && DevouringSwarm.LeavingRoom())))
-                (IsTwin ? TwinCarried : Carried).Add(Starved ? DevouringSwarm.StarveTime : Hunger);
+            // 0.10.4: gone any other way, it's kept just the same. The game makes three new weaverlings at any change of
+            // charms, before the old three have gone, so one of the new ones takes its place.
+            if (DevouringSwarm.Active && settled)
+            {
+                float hunger = Starved ? DevouringSwarm.StarveTime : Hunger;
+                SwarmWeaver heir = leaving ? null : All.FirstOrDefault(w => w != null && w.settled && !w.inherited && !w.Starved && w.IsTwin == IsTwin && Time.time - w.born < DevouringSwarm.HeirWithin);
+                if (heir != null) heir.Inherit(hunger);
+                else DevouringSwarm.Keep(IsTwin ? TwinCarried : Carried, hunger, 3);
+                if (!leaving && !DevouringSwarm.LeavingRoom()) DevouringSwarm.Handed("a weaverling", hunger, heir != null);
+            }
+            settled = false;
             // Back to itself for the next time the pool brings it out (its machines start over then).
             Show();
             SetMachines(true, false);
@@ -165,6 +220,7 @@ namespace BorrowedLight.Blessings
             {
                 Hunger += Time.deltaTime;
                 if (Hunger >= DevouringSwarm.StarveTime) Starve(true);
+                else DevouringSwarm.Cry(Hunger, ref cried, "a weaverling");
             }
             if (mode == Mode.Waking)
             {
@@ -173,7 +229,7 @@ namespace BorrowedLight.Blessings
             }
             if (mode == Mode.Sleeping) TickSleep();
             else if (sprite != null && mode != Mode.Starved)
-                sprite.color = DevouringSwarm.HungerColour(Hunger / DevouringSwarm.StarveTime, ref pulse);
+                sprite.color = DevouringSwarm.HungerColour(DevouringSwarm.Nearness(Hunger), ref pulse);
         }
 
         private void TickSleep()
@@ -221,12 +277,40 @@ namespace BorrowedLight.Blessings
             {
                 Show();
                 Uncopy();
-                Hunger = DevouringSwarm.TakeHunger(TwinCarried, ref PendingTwinStarved);
+                Hunger = DevouringSwarm.TakeHunger(TwinCarried, ref PendingTwinStarved, out inherited);
             }
-            else Hunger = DevouringSwarm.TakeHunger(Carried, ref PendingStarved);
+            else Hunger = DevouringSwarm.TakeHunger(Carried, ref PendingStarved, out inherited);
             if (Hunger >= DevouringSwarm.StarveTime) Starve(false);
             else Show();   // not one of the starved after all
         }
+
+        /// <summary>Come in another's place, a moment before that one went: its hunger is this one's.</summary>
+        private void Inherit(float hunger)
+        {
+            inherited = true;
+            Hunger = hunger;
+            cried = 0;
+            if (Hunger >= DevouringSwarm.StarveTime) Starve(false);
+        }
+
+        /// <summary>
+        /// 0.10.4: a starved weaverling's machines are off, so it never hears that the charms have changed, and stays while
+        /// three more come. The oldest of the starved past three are sent off, or all with Weaversong itself off, once
+        /// it's lasted: their hunger goes to the new ones, or waits for the next.
+        /// </summary>
+        internal static void SendStarvedOff(bool worn)
+        {
+            List<SwarmWeaver> own = All.Where(w => w != null && w.settled && !w.IsTwin).ToList();
+            int over = worn ? own.Count - 3 : own.Count;
+            if (over <= 0) { overSince = -1f; return; }
+            if (overSince < 0f) overSince = Time.time;
+            if (Time.time - overSince < 3f) return;   // those awake go by themselves
+            foreach (SwarmWeaver w in own.Where(w => w.Starved).OrderBy(w => w.born).Take(over).ToList())
+                ObjectPoolExtensions.Recycle(w.gameObject);
+            overSince = -1f;
+        }
+
+        private static float overSince = -1f;
 
         /// <summary>A twin copied from an original asleep or gone: itself again, machines and all.</summary>
         private void Uncopy()
@@ -246,8 +330,8 @@ namespace BorrowedLight.Blessings
         internal void Fed()
         {
             if (mode != Mode.Free) return;
-            bool hungry = Hunger >= DevouringSwarm.StarveTime / 3f;
-            Hunger = 0f;
+            bool hungry = Hunger >= 15f;
+            Hunger = DevouringSwarm.AfterBite(Hunger);
             AudioClip eat = SwarmScout.EatClip;
             if (hungry && eat != null && voice != null) voice.PlayOneShot(eat, BorrowedLightMod.GS.SwarmBiteVolume * 0.8f);
             if (feeds++ < 3) BorrowedLightMod.Instance.Log($"Swarm: a weaverling fed{(hungry ? " (hungry: Divine's eating)" : "")}");
@@ -285,7 +369,8 @@ namespace BorrowedLight.Blessings
         internal void Wake()
         {
             if (!Starved) return;
-            Hunger = 0f;
+            Hunger = DevouringSwarm.Fresh;
+            cried = 0;
             HeroController hero = HeroController.instance;
             if (hero != null) transform.position = hero.transform.position + new Vector3(0.4f * side, 0.6f, 0f);
             Show();

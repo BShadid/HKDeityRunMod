@@ -23,19 +23,21 @@ namespace BorrowedLight
         public float BladeArtBackdropAlpha = 0.85f;   // and at most this opaque
         public float BladeArtBackdropRaise = 0f;      // raised this far above the Knight's middle
         public bool BladeArtBackdropFlip = false;     // true if the pictures turn the wrong way
-        public float BladeEviscerateAhead = 13f;      // trained Great Slash (0.9.184; was a circle of 21 all round): foes this far ahead the way the Knight faces, to the foe's nearest part
-        public float BladeEviscerateBehind = 1.5f;    // and this far behind (a foe on top of the Knight)
-        public float BladeEviscerateHeight = 4.5f;    // and this far up or down
-        public bool BladeEviscerateOnScreen = true;   // and only foes on screen
+        public float ShadeStrokeAhead = 13f;      // the Shade Stroke, the trained Great Slash (0.9.184; was a circle of 21 all round): foes this far ahead the way the Knight faces, to the foe's nearest part
+        public float ShadeStrokeBehind = 1.5f;    // and this far behind (a foe on top of the Knight)
+        public float ShadeStrokeHeight = 4.5f;    // and this far up or down
+        public bool ShadeStrokeOnScreen = true;   // and only foes on screen
         public bool LoopDoors = true;                 // 0.9.191: descents' paths use doors too (a door may lead to a side exit and back); new runs only
         public bool GravityGuard = true;              // 0.9.185: a Knight left floating (in the air, no gravity, nothing holding them up) gets gravity back
         public float GravityGuardDelay = 0.35f;       // after this long
-        public float NailArtStuck = 2.5f;             // 0.9.186: the Knight's nail art machine held in one state this long is moved on (0.6 s just after an Eviscerate)
+        public float NailArtStuck = 2.5f;             // 0.9.186: the Knight's nail art machine held in one state this long is moved on
         public int BladeFlickerFlips = 8;             // 0.9.185: the game's charged ring flicking on and off this many times in half a second with attack held: the charge is reset
-        public int BladeEviscerateCuts = 6;           // this many cuts in all, round the foes again if fewer
-        public int BladeEviscerateBossCuts = 3;       // a guardian takes up to this many in a row before the next foe (0.9.168)
-        public float BladeEviscerateInterval = 0.2f;  // this far apart, in seconds (0.9.167; 0.9.166's 0.07 was too quick; a new name, so the old saved value doesn't carry over)
-        public float BladeEviscerateDamage = 1f;      // each worth the nail's damage times this
+        public float ShadeStrokePace = 0.09f;         // the strokes painted this far apart, in seconds, with the world stopped (0.10.15; they were 0.2 s apart with it running)
+        public float ShadeStrokeHold = 0.2f;          // and all of them held whole this long before the clock runs and every cut lands at once (0.10.15)
+        public float ShadeStrokeVolume = 0.8f;        // its brush and paint (0.10.14)
+        public int ShadeStrokeCuts = 6;           // this many cuts in all, round the foes again if fewer
+        public int ShadeStrokeBossCuts = 3;       // a guardian takes up to this many in a row before the next foe (0.9.168)
+        public float ShadeStrokeDamage = 1f;      // each worth the nail's damage times this
         public float BladeIaiDamage = 4f;             // trained Dash Slash (0.9.170): the delayed cut, the nail's damage times this, to each foe passed
         public float BladeIaiPathReach = 9f;          // a foe this far along the dash: the backdrop waits for the cut (0.9.182)
         public float BladeIaiThroughGap = 0.3f;       // the Knight lands this far past the cut foe's far side (0.9.175)
@@ -133,6 +135,15 @@ namespace BorrowedLight
         public string ShellShedClip = "DG Warp Charge";          // ... the pose: the Dream Gate's use channel
         public float ShellShedVolume = 0.7f;                     // ... each mask's burst
         public bool ShellHatch = true;                           // 0.9.285: a new Shell run opens dark, a lifeblood cocoon at the bench; nail it to hatch
+        public bool DeityIntros = false;                         // 0.10.17 (user): "Play deity intro sequences": the poem, the long fall and the credits (the Shell's so far)
+        public float IntroPoemFade = 1.1f;                       // ... each of the poem's lines coming up, and all of them going, in seconds
+        public string IntroPoemTimes = "3 5 3";                  // 0.10.18 (user): ... each line's time, from its first showing to the next line's (the last: to all of them going)
+        public float IntroPoemStay = 3f;                         // 0.10.21 (user): ... the whole poem kept up this much longer, with the cocoon already the player's; a strike sends it off
+        public float IntroPromptAfter = 5f;                      // 0.10.21 (user): ... "Hatch" and its button shown after this long with nothing pressed
+        public string ShellHatchBoom = "hero_void_quake_impact:0.95:0.9 explosion_4_wet:0.6:0.9";   // 0.10.21: ... the burst's sounds over the cocoon's own, name:volume:pitch
+        public float IntroSkyFade = 1.8f;                        // ... the sky coming up out of the dark
+        public float IntroCreditsTime = 5f;                      // 0.10.18 (user): ... each block of the credits, from its first showing to its going
+        public HashSet<string> IntrosSeen = new HashSet<string>();   // 0.10.18: blessings whose intro has been seen to its end, and so can be skipped
         public string ShellHatchSpot = "132.4 10.7";             // ... where the new save starts (Dirtmouth's bench), standing
         public int ShellHatchHits = 3;                           // ... strikes to break it
         public int ShellHatchSeeds = 2;                          // ... lifeseeds it flings (struck, they're wild lifeblood)
@@ -144,7 +155,6 @@ namespace BorrowedLight
         public float ShellHatchStrikeVolume = 0.55f;            // 0.9.287: each strike's pop (the lifeseed burst sound, higher)
         public float ShellHatchStrikePitch = 1.35f;
         public bool ShellHatchControlAtOnce = true;              // 0.9.298: the HUD and control come as the cocoon bursts (off: after the Knight has landed and risen)
-        public float ShellHatchLookUp = 2.55f;                   // 0.9.288: how far the camera rises when the Knight looks up (from the user's screenshots); the cocoon's top goes there
         public float ShellHatchFloorTime = 0.8f;                 // 0.9.288: lying flat after dropping out of the cocoon
         public string ShellHatchSeedRange = "121.5 142";         // 0.9.288: the lifeseeds wander between Sly's door (120.9) and the Stag Station's (142.5)
         public float ShellHatchSeedSpeed = 0.5f;                 // 0.9.287: the hatching's lifeseeds run this fast
@@ -310,6 +320,9 @@ namespace BorrowedLight
         /// </summary>
         public bool QuietAreaTitles = true;
 
+        public bool CharmWorthShown = true;  // 0.10.2 (user): each charm's description and offer give its notches under the blessing and its trade value
+        public bool PlazaMusic = true;       // 0.10.2 (user): the City of Tears' music plays on through the plaza's rooms, Queen's Station and the huts
+        public bool TownSafety = true;       // 0.10.5 (user): Dirtmouth's music is "Safety", the trams' song, without the gramophone. Read at launch
         public float LoopMusicFade = 1.2f;   // 0.9.299 (user): out of the well, the descent's music fades over this many seconds
 
         /// <summary>For testing: every loop wears this area's style (e.g. "Greenpath", "City of Tears"); empty for the run's own draw.</summary>
@@ -467,7 +480,18 @@ namespace BorrowedLight
         public float SageCloakPush = 3f;
         public float SageCloakStun = 0.6f;
         public float WandererFlukeShare = 0.25f;      // (0.9.204) the Fluke Hermit's offering: this share of the Knight's Geo, for a charm a tier up
-        public float SageCastSpeed = 0.3f;            // (0.9.203) Quickened, the Sage's left favor: spells cast this much faster
+        public string QuickenedMindOrbs = "0 1 2";     // (0.10.22) Quickened Mind, the Sage's left favor: soul orbs given back when none, one or two other kinds were cast since the spell's own last cast
+        public int QuickenedMindOrbsPerCast = 3;      // ... how many of them make a whole cast's cost (3: an orb is a third)
+        public float QuickenedMindOrbSpeed = 7f;      // ... how fast an orb leaves the foe before it turns for home (a totem's: 10 to 20)
+        public bool QuickenedMindGoesOn = true;       // (0.10.23, user) ... the chain never ends; false: it starts over after the third kind, or a repeat
+        public float QuickenedMindHold = 5f;          // (0.10.26, user) ... seconds without a spell doing harm before the chain is forgotten; 0: never
+        public bool QuickenedMindHurtBreaks = true;   // (0.10.26, user; to be judged in play) ... losing any health breaks it
+        public float QuickenedMindOrbSize = 1.4f;     // (0.10.23) ... the orbs' size, times the game's
+        public string QuickenedMindSound = "dream_essence_corpse_collect";   // (0.10.23) ... heard as the first orb lands
+        public float QuickenedMindChimeVolume = 0.5f;   // (0.10.25, user: half as loud; was QuickenedMindSoundVolume, 1)
+        public float QuickenedMindHudMiddle = 189f;   // (0.10.23, user: under the soul vessel) ... the spells' marks: their middle, 1920x1080
+        public float QuickenedMindHudTop = -230f;     // ... and top (negative: down from the top of the screen)
+        public float QuickenedMindHudSize = 44f;
         public float SageArtShamanBoost = 0.33f;      // (0.9.197) the lightning is a spell: Shaman Stone adds this share to its damage
         public string SageArtBoltClip = "Crack";      // the Baldur Shell's clip each bolt is drawn with
         public string SageArtHitClip = "Zap";         // the Charged Lumafly's clip where a bolt strikes ("… End" follows)
@@ -588,19 +612,42 @@ namespace BorrowedLight
         // dream instead of a loop. TestFinale sends the next drop there whatever the loop count.
         public int FinaleAfterLoop = 12;
         public bool TestFinale = false;
+        // Descent 12 (0.10.5): the dream of a guardian already beaten this run, in its harder form.
+        public bool EchoGuardian = true;
+        public bool DreamAsks = true;         // 0.10.7 (user): a Yes/No before any dream fight a descent leads to
+        public string DreamAskText = "Enter the dream?<br>There is no way back out of it.";
+        public float BenchReportDelay = 1.2f; // 0.10.7: seconds sitting up on the bench after a dream before the descent's report
+        public int EchoBossLevel = 0;         // 0 Attuned, 1 Ascended, 2 Radiant
+        public bool TestEcho = false;         // the next descent ends in one, whatever its number
         public bool TestEndless = false;      // in a won save, every loop ends in a Godhome dream (0.9.73)
 
         // Tithes (0.9.80): harder runs, by choice (Run/Tithes.cs).
         public HashSet<string> FoundTithes = new HashSet<string>();   // found for good: on the menu for every run
         public HashSet<string> ChosenTithes = new HashSet<string>();  // switched on last time, kept for the next run's menu
-        public bool Devout;                   // the blessing menu's Devout switch: each blessing brings its own tithe, if found (pass 3)
+        public int RunDifficulty;             // the blessing menu's slider: 0 Normal, 1 Devout (each blessing brings its own tithe), 2 Zealot (0.10.12; was the switch "Devout")
         // Devouring Swarm (0.9.103)
-        public float SwarmStarveTime = 45f;   // seconds a child goes unfed in a descent before it starves
+        // 0.10.2 (user: gorging) in place of SwarmStarveTime (45, any bite filled it). 0.10.3 (user): 60 full and 30 to start (were
+        // SwarmBelly 90 and SwarmStartsWith 45; new names, as saved settings keep their old values).
+        public float SwarmFullFor = 60f;      // seconds a full child goes unfed in a descent before it starves
+        public float SwarmBiteBuys = 30f;     // seconds each bite puts back, up to full
+        public float SwarmNewFor = 30f;       // seconds a new or woken child has, or a Grimmchild a level down
+        public float SwarmPaleOver = 45f;     // the colours run over the last this many seconds: paler, then the red pulse in the last 40% (18 s)
+        public float SwarmCryAt = 18f;        // seconds left as a hungry child cries out (its red flashing starts), and again at SwarmCryAgainAt; 0 for no cries
+        public float SwarmCryAgainAt = 8f;
+        public string SwarmCrySound = "Grimmbat_attack_yelp_04";   // a loaded clip's name
+        public float SwarmCryVolume = 0.8f;
+        public float SwarmCryPitch = 1.6f;    // well above Grimmchild's own attack cry, which it's made from; the second is higher still
+        public string SwarmReadySound = "dung_hatchling_sleep_plop_1";   // a fed hatchling ready to bite again ("" for none)
+        public float SwarmReadyVolume = 2f;   // a gain: the recording is very quiet
+        public float SwarmCloudSize = 0.6f;   // 0.10.3 (user): the cloud under Devouring Swarm, against the game's (3 across each way), damage and all
+        public float WombStrayTime = 3f;      // 0.10.3: hatchlings still about this long after Glowing Womb comes off are sent away
+        public float SwarmCloudVolume = 0.5f;   // the burst of a dung hatchling's cloud
         public float SwarmBiteRest = 4f;      // a hatchling out of the fight after a bite (the Womb's own time to make one)
         public float SwarmBiteVolume = 0.35f; // Divine's eating, quietly
         public float SwarmHuntReach = 7f;      // Devouring Swarm: a hatchling goes for a foe its own aim passed over within this (0.9.111)
         public float SwarmHuntSpeed = 15f;     // ...flying at it this fast
         public string SwarmWakePromptText = "Wake the starved ({soul} Soul)";   // 0.9.299 (user): the first time one starves in a run: Hold [Dream Nail] + [Down]  this ("" for none)
+        public float SwarmCircleOpacity = 0.5f; // 0.10.8 (user): the dark circle over the starved child being woken, wiped away clockwise as Dream Nail + Down is held
         public float SwarmWakePromptTime = 15f; // ... for this many seconds of play, or until one is woken
         // The Brood's young together (0.9.299): for each other child about, up to KinMost of them
         public float KinSight = 0.05f;         // ... +5% to how far each looks for foes
@@ -611,7 +658,10 @@ namespace BorrowedLight
         public float SwarmQueueTop = -400f;    // ...and its top, under the deity's HUD icon
         public float SwarmReviveTime = 0.9f;  // waking one starved child, at Focus's pace (Quick and Deep Focus change it)
         public float TabletChance = 0.5f;     // chance a loop (from loop 2 to the last) holds a tablet, if one is left to find
+        public bool UnlockAllDifficulties = false;   // 0.10.19, testing: every blessing starts at every difficulty, built or not
         public bool UnlockAllTithes = false;  // testing: every built tithe counts as found
+        public bool CardTitheMarks = true;    // the marks of a card's best win beside it on the blessing menu (0.10.11; the mod's options page)
+        public int TestWins = 0;              // testing: made-up wins on the blessing menu: 1 everything won, 2 with every tithe, 3 a mix (nothing is recorded)
         public bool TestTablets = false;      // testing: a tablet every loop, found ones included
         public int TitheFeeStep = 30;         // Tithe's fee: this much Geo times the loop's number (0.9.90)
         public float HuntPar = 240f;          // The Hunt: seconds into a descent before the Shade comes
@@ -632,7 +682,7 @@ namespace BorrowedLight
         public float StuckWatchSeconds = 8f;  // the Knight held this long with nothing to show: what holds them is logged (0.9.220)
         public bool PlazaSign = true;         // a sign right of the well toward the plaza (0.9.95)
         public string PlazaSignObject = "";   // which of Dirtmouth's signs to copy (empty: the first found; they're logged)
-        public float PlazaSignFromWell = 5f;
+        public float PlazaSignRightOfWell = 11f;   // 0.10.7 (user): was 5, where its Inspect prompt lay over the reward's own (4, its choices out to about 7)
         public bool PlazaSignPointsRight = false;  // the copied sign's picture points right at a positive scale (it points left: 0.9.95's showed so)
         public string PlazaSignTint = "0.62 0.78 1";   // multiplied over its colours: off the Troupe's red, toward the town's blue (0.9.96)
         public int MissedAbilityPrice = 75;   // a walked-past ability waiting in Dirtmouth costs this (0.9.92)
@@ -795,6 +845,8 @@ namespace BorrowedLight
         public bool ShellCellPoster = false;
         /// <summary>0.9.285: a new Shell run that still has to hatch (Hub/ShellHatch).</summary>
         public bool ShellHatchDue = false;
+        /// <summary>0.10.19: what the slider said as the run began (0 Follower, 1 Devout, 2 Zealot). For the intro's poem; the rules in force are the tithes'.</summary>
+        public int Difficulty = 0;
 
         /// <summary>True between dropping down the well and arriving back in Dirtmouth.</summary>
         public bool LoopActive = false;
@@ -808,6 +860,7 @@ namespace BorrowedLight
         public bool PocketFacingRight;
         public bool PocketVisit;
         public bool PocketReturned;
+        public List<int> PocketCharmsOut;     // 0.10.16: the charms owned as it began
         public int PocketGeoOut;
 
         /// <summary>Number of loops finished this run.</summary>
@@ -864,6 +917,7 @@ namespace BorrowedLight
         public HashSet<string> Tithes = new HashSet<string>();
 
         /// <summary>A tablet taken up: its tithe is on for the rest of loop TrialLoop, and found if that loop is cleared (0.9.80).</summary>
+        public string ForcedTithe;        // the blessing's own tithe, forced on the menu before it was found; null once a descent is cleared with it (0.10.14)
         public string TrialTithe;
         public int TrialLoop;
 
@@ -883,7 +937,7 @@ namespace BorrowedLight
 
         public HashSet<string> ChallengesCalled = new HashSet<string>();   // (0.9.203) sides whose opening the Knight has been called to ("Left", "Right")
 
-        /// <summary>The left challenge is cleared: the deity's left favor (most: the strength's cost floor drops to 0; the Sage's quickens spells).</summary>
+        /// <summary>The left challenge is cleared: the deity's left favor (most: the strength's cost floor drops to 0; the Sage's gives soul back for casting different spells in a row).</summary>
         public bool LeftFavor = false;
 
         /// <summary>The right challenge is cleared: the deity's signature effect (built so far: the Blade's and the Shell's).</summary>
@@ -979,6 +1033,9 @@ namespace BorrowedLight
 
         // Playtest measurements for the current loop.
         public int LoopStartGeo = 0;
+        /// <summary>0.10.16: the charms owned at the well (null: no descent, or one begun before this was kept), and where the descent's own were taken (Economy/LoopCharms.cs).</summary>
+        public List<int> LoopStartCharms;
+        public List<string> LoopCharmsFrom = new List<string>();
         public int LoopRoomsEntered = 0;
 
         // The loop report's measurements (Run/LoopStats.cs), reset when a loop starts.
@@ -1058,7 +1115,8 @@ namespace BorrowedLight
         public string When;        // local date and time it ended, yyyy-MM-dd HH:mm
         public string Deity;       // the blessing's id
         public string Tithes;      // the run's tithes, by name (0.9.80; null: none)
-        public int TitheWeight;    // their total weight
+        public int Difficulty;     // 0 Normal, 1 Devout, 2 Zealot (0.10.10; before that, told by the blessing's own tithe)
+        public List<string> TitheIds; // the same, by id (0.10.9; null before that, or with none)
         public bool Won;
         public int Loops;          // loops cleared
         public int Seconds = -1;   // the run's time, as far as it was measured (-1: unknown)
@@ -1080,6 +1138,8 @@ namespace BorrowedLight
         public int Parries;          // clashes landed there
         public int Kills;            // foes that died there
         public int Returns, Refilled; // times come back to, and the most foes back beyond those left alive (a refuelling stop)
+        public int RefilledOf;       // ... of how many killed on the visit before (0.10.2)
+        public int Here = -1, KilledSince, RestsThen;   // foes there on this visit, killed since, and the descent's rests by then
         public int Rests;            // times the Knight sat at its bench
         public int Starved;          // the Brood's young that starved there
         public float StarvedSeconds; // with at least one of them starved

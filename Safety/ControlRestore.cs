@@ -58,7 +58,8 @@ namespace BorrowedLight.Safety
                 yield return null;
                 HeroController hero = HeroController.instance;
                 GameManager gm = GameManager.instance;
-                if (hero == null || gm == null || gm.sceneName != LoopChain.HubScene || gm.isPaused || Time.timeSinceLevelLoad < 1.5f) { still = 0f; continue; }
+                if (hero == null || gm == null || gm.sceneName != LoopChain.HubScene || gm.isPaused || Time.timeSinceLevelLoad < 1.5f
+                    || Run.BenchWaking.Active || PlayerData.instance != null && PlayerData.instance.atBench) { still = 0f; continue; }   // 0.10.7: on the bench, the bench has them
                 Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
                 Collider2D body = hero.GetComponent<Collider2D>();
                 if (rb == null || body == null) continue;
@@ -107,7 +108,7 @@ namespace BorrowedLight.Safety
                     rb.isKinematic = false;
                     if (rb.gravityScale < 0.1f) rb.gravityScale = 0.79f;
                 }
-                if (!hero.cState.transitioning)
+                if (!hero.cState.transitioning && !Run.BenchWaking.Active)
                 {
                     hero.StartAnimationControl();
                     hero.RegainControl();
@@ -124,7 +125,7 @@ namespace BorrowedLight.Safety
         public static void Restore(string when)
         {
             HeroController hero = HeroController.instance;
-            if (hero == null) return;
+            if (hero == null || Run.BenchWaking.Active) return;
             try
             {
                 PlayMakerFSM spell = Fsm(hero, "Spell Control");

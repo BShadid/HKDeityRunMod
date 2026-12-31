@@ -77,8 +77,10 @@ namespace BorrowedLight.Safety
             bool excused = hero.cState.transitioning || hero.cState.dead || hero.cState.hazardRespawning
                 || (PlayerData.instance != null && PlayerData.instance.atBench)
                 || Run.LoopReportScreen.Showing || Run.FinaleCard.Showing
-                || Hub.CorniferMap.InHand || Hub.ExchangeMenu.IsOpen || ShopOpen()
-                || Popups.PostLoop || Popups.Teaching || Blessings.BlessingPane.PageShowing || Blessings.PocketBench.Busy || Blessings.PalePlancha.Busy || Talking();
+                || Hub.CorniferMap.InHand || Hud.InventoryShowing() || Hub.ExchangeMenu.IsOpen || ShopOpen()
+                || Popups.PostLoop || Popups.Teaching || Blessings.BlessingPane.PageShowing || Blessings.PocketBench.Busy || Blessings.PalePlancha.Busy || Talking()
+                || Hub.ShellHatch.Intro
+                || Blessings.DevouringSwarm.Reviving;   // 0.10.8: a dozen children woken in a row is a long hold, and the player's own
             if (free || excused) { Reset(); return; }
 
             held += step;

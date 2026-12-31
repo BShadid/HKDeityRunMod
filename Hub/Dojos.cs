@@ -145,24 +145,8 @@ namespace BorrowedLight.Hub
             foreach (TransitionPoint tp in ways) Market.Point(scene, tp.name, Station, StationGateOf(dojo));
             BorrowedLightMod.Instance.Log($"Dojos: in {dojo.Npc}'s dojo ({scene})");
             Guard(scene);
-            try { NoBench(scene); }
-            catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Dojos: bench: {e.Message}"); }
             try { Blessings.BladeFeats.OnDojo(dojo.Npc, scene); }   // a Blade's training voucher (0.9.147)
             catch (System.Exception e) { BorrowedLightMod.Instance.LogError($"Blade feats: {e.Message}"); }
-        }
-
-        /// <summary>0.9.300 (user): no resting in a Nailmaster's hut (only Mato's has a bench). It stays as furniture, unlit.</summary>
-        private static void NoBench(string scene)
-        {
-            foreach (RestBench b in Object.FindObjectsOfType<RestBench>())
-            {
-                if (b.gameObject.scene.name != scene) continue;
-                foreach (PlayMakerFSM f in b.GetComponentsInChildren<PlayMakerFSM>(true)) f.enabled = false;
-                foreach (Collider2D c in b.GetComponentsInChildren<Collider2D>(true)) c.enabled = false;   // the trigger works with its scripts off
-                b.enabled = false;
-                foreach (Transform t in b.transform) t.gameObject.SetActive(false);   // its light, its motes, its prompt
-                BorrowedLightMod.Instance.Log($"Dojos: the bench in {scene} is only furniture here ({b.name})");
-            }
         }
 
         private static void WireStation()

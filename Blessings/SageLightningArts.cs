@@ -44,7 +44,7 @@ namespace BorrowedLight.Blessings
         private AudioClip crackle;
         private bool lookedForSound;
 
-        private static readonly Color Bolt = new Color(0.75f, 0.9f, 1f, 1f);
+        internal static readonly Color Bolt = new Color(0.75f, 0.9f, 1f, 1f);
 
         // ---------------------------------------------------------------- the game's own lightning
 

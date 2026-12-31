@@ -23,9 +23,14 @@ namespace BorrowedLight.Run
 
         private static IEnumerator Run(LoopReport r)
         {
+            // 0.10.7: from a dream, they wake on the bench first, and stay on it.
+            while (BenchWaking.Waking) yield return null;
+            bool seated = BenchWaking.Seated;
+            if (seated) yield return new WaitForSeconds(Mathf.Max(0f, BorrowedLightMod.GS.BenchReportDelay));
+
             // Wait for the Knight to land in Dirtmouth.
             float waited = 0f;
-            while (waited < 6f)
+            while (waited < 6f && !seated)
             {
                 HeroController h = HeroController.instance;
                 if (h != null && h.cState.onGround && !h.cState.transitioning) break;
@@ -37,9 +42,12 @@ namespace BorrowedLight.Run
             HeroController hero = HeroController.instance;
             if (hero == null) yield break;
             if (current != null) Object.Destroy(current);
-            hero.RelinquishControl();
-            hero.StopAnimationControl();
-            hero.GetComponent<tk2dSpriteAnimator>()?.Play("Idle");
+            if (!seated)
+            {
+                hero.RelinquishControl();
+                hero.StopAnimationControl();
+                hero.GetComponent<tk2dSpriteAnimator>()?.Play("Idle");
+            }
 
             current = Build(r, out CanvasGroup group, out Text prompt);
             for (float t = 0; t < 1f; t += Time.deltaTime / 0.6f) { group.alpha = t; yield return null; }
@@ -72,7 +80,7 @@ namespace BorrowedLight.Run
             for (float t = 1; t > 0f; t -= Time.deltaTime / 0.4f) { group.alpha = t; yield return null; }
             Object.Destroy(current);
             current = null;
-            Safety.ControlRestore.Restore("the loop report");   // also undoes a dive carried out of the arena
+            if (!seated) Safety.ControlRestore.Restore("the loop report");   // also undoes a dive carried out of the arena
             Blessings.BladeFeats.ShowVoucherPrompt();   // a Flawless loop's voucher, now the report is closed (0.9.168)
         }
 

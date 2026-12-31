@@ -19,11 +19,37 @@ namespace BorrowedLight.Hub
     /// not sitting on it; once hatched, the respawn is Dirtmouth's bench as for every other run. Quitting before
     /// the cocoon breaks plays it again on loading. <c>LS.ShellHatchDue</c> marks a run that still has to hatch
     /// (only new Shell runs, so older saves never see it).
+    ///
+    /// 0.10.17 (the user's design), with "Play deity intro sequences" on: the poem comes first, and only then can the
+    /// cocoon be broken; and the Knight, still out of the player's hands, falls out of it into the sky over Dirtmouth, for
+    /// as long as the credits take, before landing where they would have (<see cref="Fall"/>).
     /// </summary>
     internal static class ShellHatch
     {
         private static bool running;
+
+        /// <summary>The Knight is falling, or the poem is up: held on purpose.</summary>
+        internal static bool Intro { get; private set; }
+
+        /// <summary>The room left in the middle of it (quit to the title): nothing is kept for the next time.</summary>
+        public static void Hook() => UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) =>
+        {
+            if (!running || to.name == LoopChain.HubScene) return;
+            if (overlay != null) UnityEngine.Object.Destroy(overlay);
+            overlay = null;
+            sky?.Destroy();
+            sky = null;
+            foreach (KeyValuePair<AudioSource, float> v in hushed) if (v.Key != null) v.Key.volume = v.Value;   // the title's music must not stay hushed
+            hushed.Clear();
+            DeityIntro.Clear();
+            Intro = false;
+            Hud.HiddenUntil = 0f;
+            Safety.ControlRestore.Holding = false;
+            running = false;
+            BorrowedLightMod.Instance.Log($"Hatch: broken off for {to.name}");
+        };
         private static GameObject overlay, cocoon;
+        private static readonly Dictionary<AudioSource, float> hushed = new Dictionary<AudioSource, float>();   // the music's sources, and their own volumes
 
         private static GlobalSettings GS => BorrowedLightMod.GS;
 
@@ -128,6 +154,8 @@ namespace BorrowedLight.Hub
             float since = 0f;
             AudioSource[] music = MusicSources();
             Dictionary<AudioSource, float> volumes = music.ToDictionary(s => s, s => s.volume > 0.01f ? s.volume : 1f);
+            hushed.Clear();
+            foreach (KeyValuePair<AudioSource, float> v in volumes) hushed[v.Key] = v.Value;
 
             // The Knight in place and the room ready.
             HeroController hero = null;
@@ -163,6 +191,18 @@ namespace BorrowedLight.Hub
             int need = Mathf.Max(1, GS.ShellHatchHits);
             BorrowedLightMod.Instance.Log($"Hatch: waiting for {need} nail strike(s) (cocoon {(hc != null ? "made" : "missing")}, floor {floor:0.00}, swing sound {swing?.name ?? "none"})");
             bool brokenElse = false;
+            if (GS.DeityIntros)
+            {
+                Intro = true;
+                yield return DeityIntro.Poem("Shell", BorrowedLightMod.LS.Difficulty, () =>
+                {
+                    HurryHud();
+                    FollowCamera();
+                    Hush(music);
+                    Hold(hero);
+                    if (hc != null) HangFromTop(hc.gameObject.transform.root.gameObject);
+                });
+            }
             // 0.9.295 (user: lifeseeds struck at once weren't banked): lifeblood can only be added once the HUD's masks
             // have all appeared. They're hurried along in the dark, and the cocoon doesn't break until they have
             // (a strike past the last still knocks on it), HudWait seconds at the most.
@@ -179,7 +219,13 @@ namespace BorrowedLight.Hub
                 Hold(hero);
                 if (hc != null) HangFromTop(hc.gameObject.transform.root.gameObject);
                 HeroActions a = InputHandler.Instance?.inputActions;
-                if (a != null && a.attack.WasPressed && !GameManager.instance.isPaused)
+                bool struck = a != null && a.attack.WasPressed && !GameManager.instance.isPaused;
+                if (GS.DeityIntros)
+                {
+                    if (struck) DeityIntro.LetPoemGo();
+                    IntroPrompt.Tick("Hatch", !DeityIntro.PoemUp, struck);
+                }
+                if (struck)
                 {
                     hits++;
                     if (swing != null) Sfx.PlayPitched(swing, GS.ShellHatchStrikeVolume, GS.ShellHatchStrikePitch * UnityEngine.Random.Range(0.95f, 1.05f));
@@ -190,6 +236,8 @@ namespace BorrowedLight.Hub
                 yield return null;
             }
 
+            IntroPrompt.Done();
+            DeityIntro.LetPoemGo();
             if (!HudReady()) BorrowedLightMod.Instance.LogWarn($"Hatch: the HUD still wasn't ready for lifeblood after {hudFor:0.0}s; hatching anyway");
 
             // It bursts, and the Knight drops out of it (0.9.288, the user: they fall and flop to the ground).
@@ -200,8 +248,16 @@ namespace BorrowedLight.Hub
                 if (body.Length > 0) drop = new Vector3(body.Average(r => r.bounds.center.x), body.Average(r => r.bounds.center.y), hero.transform.position.z);
             }
             if (hc != null && !brokenElse) Burst(hc);
+            if (GS.DeityIntros) Boom();
+            List<Renderer> stem = Stem(cocoon);
+            if (!GS.DeityIntros) foreach (Renderer r in stem) r.enabled = false;
             if (hc != null) GameManager.instance.StartCoroutine(SlowSeeds());
             Blessings.ShellLifeblood.WildInTown = true;
+            if (GS.DeityIntros)
+            {
+                yield return Fall(hero, rb, knight, drop, floor, stem, music, volumes);
+                yield break;
+            }
             hero.transform.position = drop;
             if (rb != null) { rb.isKinematic = false; rb.velocity = Vector2.zero; }
             hero.AffectedByGravity(true);
@@ -253,6 +309,196 @@ namespace BorrowedLight.Hub
             while (flopping) { Hush(music); if (!early && hero.acceptingInput) hero.RelinquishControl(); yield return null; }
             if (early && !moved && !hero.cState.transitioning && PlayerData.instance != null && !PlayerData.instance.atBench) hero.StartAnimationControl();
             Finish(early ? null : hero, music, volumes, true);
+        }
+
+        // ---------------------------------------------------------------- the long fall (0.10.17)
+
+        private static SkyFall sky;
+        private const float SkyFrom = 60f, SkyTo = 47f;   // the camera's height as the sky comes up, and as the last fall begins (the room ends at 70)
+        private const float Aside = 6.2f;                 // how far right the camera pans for the credits, leaving the Knight at the left
+
+        /// <summary>
+        /// Out of the cocoon and down through the dark; then, unseen, the Knight and the camera are put high over the bench,
+        /// where Dirtmouth's own sky is, and held there while the haze goes by (<see cref="SkyFall"/>). The camera pans aside for the
+        /// credits (0.10.18, user: the camera, not the Knight, so their lifeblood goes along), back to the middle, the HUD, and then the fall is real: down through the sky to the town, and flat in
+        /// front of the bench. The two lifeseeds the cocoon flung have been waiting there. Control comes with the landing.
+        /// </summary>
+        private static IEnumerator Fall(HeroController hero, Rigidbody2D rb, MeshRenderer knight, Vector3 drop, float floor, List<Renderer> stem, AudioSource[] music, Dictionary<AudioSource, float> volumes)
+        {
+            Camera cam = GameCameras.instance.mainCamera;
+            CameraController control = GameCameras.instance.cameraController;
+            Vector3 home = cam.transform.position;
+            float middle = home.x, pan = 0f, depth = drop.z;
+            bool skipped = false;
+            int layer = knight.sortingLayerID, order = knight.sortingOrder;
+            bool dark = true;
+            sky = new SkyFall(topLayer);
+            if (rb != null) { rb.isKinematic = true; rb.velocity = Vector2.zero; }
+
+            // Every frame of it: the Knight held in their fall, the camera ours.
+            void Still(float cameraSpeed, float shown)
+            {
+                if (hero.acceptingInput) hero.RelinquishControl();
+                hero.StopAnimationControl();
+                hero.ResetHardLandingTimer();
+                hero.cState.invulnerable = true;
+                Safety.ControlRestore.Holding = true;
+                Hud.HiddenUntil = Time.unscaledTime + 0.5f;
+                if (rb != null && rb.isKinematic) rb.velocity = Vector2.zero;
+                if (control.mode != CameraController.CameraMode.FROZEN) control.SetMode(CameraController.CameraMode.FROZEN);
+                if (dark) FollowCamera();
+                Hush(music);   // 0.10.22 (user): not a note until they've landed
+                sky.Tick(cam, cameraSpeed, shown, knight.bounds.center);
+            }
+            void At(float ax, float ay) => hero.transform.position = new Vector3(ax, ay, depth);
+
+            // Over the dark, out of the cocoon and down to the middle of the view; what's left of it goes by, up and away.
+            knight.enabled = true;
+            knight.sortingLayerID = topLayer;
+            knight.sortingOrder = 32200;
+            Blessings.FocusTakeover.Play(hero, "Collect Magical Fall", "Airborne");
+            try { hero.GetComponent<HeroAudioController>()?.PlaySound(GlobalEnums.HeroSounds.FALLING); } catch (Exception) { }
+            if (cocoon != null) GameManager.instance.StartCoroutine(ClearSplat(cocoon));
+            const float outOf = 1.5f;
+            for (float t = 0f; t < outOf; t += Time.deltaTime)
+            {
+                At(Mathf.Lerp(drop.x, middle, t / outOf), Mathf.Lerp(drop.y, home.y, Mathf.SmoothStep(0f, 1f, t / outOf)));
+                float up = Mathf.Lerp(0f, SkyFall.Speed, (t - 0.35f) / 0.6f) * Time.deltaTime;
+                foreach (Renderer r in stem) if (r != null) r.transform.position += new Vector3(0f, up, 0f);
+                Still(0f, 0f);
+                yield return null;
+            }
+            // Nothing of it hangs over the bench when they come down: they've fallen from higher than that.
+            foreach (Renderer r in stem) if (r != null) r.enabled = false;
+            if (cocoon != null)
+                foreach (ParticleSystemRenderer r in cocoon.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                    if (r.GetComponentInParent<ScuttlerControl>() == null) r.enabled = false;
+
+            // In the dark, up to the sky.
+            Vector3 lift = new Vector3(0f, SkyFrom - home.y, 0f);
+            cam.transform.position = home + lift;
+            At(middle, SkyFrom);
+            sky.Shift(lift);
+            sky.Spread(cam);
+            BorrowedLightMod.Instance.Log($"Hatch: the long fall: the camera from {home.y:0.0} to {SkyFrom:0.0}, the Knight with it");
+
+            dark = false;
+            SpriteRenderer night = overlay != null ? overlay.GetComponent<SpriteRenderer>() : null;
+            float cameraY = SkyFrom;
+            float sink = (SkyFrom - SkyTo) / 20f;   // so slowly that only the far cliffs tell
+
+            void Hang()
+            {
+                cameraY = Mathf.Max(SkyTo, cameraY - sink * Time.deltaTime);
+                cam.transform.position = new Vector3(middle + pan, cameraY, home.z);
+                At(middle + 0.12f * Mathf.Sin(Time.time * 1.7f), cameraY + 0.18f * Mathf.Sin(Time.time * 2.3f));
+            }
+            bool Skip() => skipped = skipped || IntroSkip.Asked("Shell");
+            IEnumerator For(float seconds, Action<float> also)
+            {
+                for (float t = 0f; t < seconds && !Skip(); t += Time.deltaTime)
+                {
+                    also?.Invoke(t / seconds);
+                    Hang();
+                    Still(0f, 1f);
+                    yield return null;
+                }
+            }
+
+            yield return For(Mathf.Max(0.1f, GS.IntroSkyFade), t =>
+            {
+                FollowCamera();
+                if (night != null) night.color = new Color(0f, 0f, 0f, 1f - Mathf.SmoothStep(0f, 1f, t));
+            });
+            void DarkGone()
+            {
+                if (overlay != null) UnityEngine.Object.Destroy(overlay);
+                overlay = null;
+                knight.sortingLayerID = layer;
+                knight.sortingOrder = order;
+            }
+            if (!skipped) DarkGone();
+
+            yield return For(0.8f, null);
+            yield return For(1.8f, t => pan = Aside * Mathf.SmoothStep(0f, 1f, t));
+            if (!skipped) yield return DeityIntro.Credits("Shell", () => { Hang(); Still(0f, 1f); }, Skip);
+            yield return For(1.6f, t => pan = Aside * (1f - Mathf.SmoothStep(0f, 1f, t)));
+            if (!skipped) pan = 0f;
+            SlideHud("IN");
+            yield return For(1f, null);
+            IntroSkip.Done();
+            float panned = pan;   // skipped: whatever was left to do is done on the way down
+
+            // And down. The camera goes with them until the town has it, then lets them drop the last of the way.
+            float y = hero.transform.position.y, top = y, before = cameraY;
+            float Follow(float ky) => home.y + 1.2f * Mathf.Log(1f + Mathf.Exp(Mathf.Min(60f, (ky - home.y) / 1.2f)));
+            float off = cameraY - Follow(y);
+            bool physics = false;
+            for (float t = 0f; t < 6f; t += Time.deltaTime)
+            {
+                if (!physics)
+                {
+                    y -= SkyFall.Speed * Time.deltaTime;
+                    At(middle, y);
+                    if (y <= floor + 4f)
+                    {
+                        // The last of it is the game's own fall, onto its own floor.
+                        physics = true;
+                        if (rb != null) { rb.isKinematic = false; rb.velocity = new Vector2(0f, -20f); }
+                        hero.AffectedByGravity(true);
+                    }
+                }
+                else if (hero.cState.onGround || hero.transform.position.y <= floor + 0.9f || (rb != null && rb.velocity.y > -0.05f)) break;
+                off = Mathf.MoveTowards(off, 0f, Time.deltaTime);
+                cameraY = Follow(hero.transform.position.y) + off;
+                pan = panned * (1f - Mathf.SmoothStep(0f, 1f, t / 1.1f));
+                cam.transform.position = new Vector3(middle + pan, cameraY, home.z);
+                if (overlay != null)
+                {
+                    FollowCamera();
+                    float a = night != null ? night.color.a - 3f * Time.deltaTime : 0f;
+                    if (a <= 0f) DarkGone(); else night.color = new Color(0f, 0f, 0f, a);
+                }
+                float speed = Time.deltaTime > 0f ? (before - cameraY) / Time.deltaTime : 0f;
+                before = cameraY;
+                Still(Mathf.Clamp(speed, 0f, SkyFall.Speed), Mathf.Clamp01((cameraY - home.y - 6f) / Mathf.Max(1f, top - home.y - 6f)));
+                yield return null;
+            }
+
+            DarkGone();
+            IntroSkip.SeenToTheEnd("Shell");
+            sky.Destroy();
+            sky = null;
+            try { hero.GetComponent<HeroAudioController>()?.StopSound(GlobalEnums.HeroSounds.FALLING); } catch (Exception) { }
+            if (rb != null) { rb.isKinematic = false; rb.velocity = Vector2.zero; }
+            hero.AffectedByGravity(true);
+            Blessings.ShellGrenade.Splash(new Vector3(hero.transform.position.x, floor + 0.3f, depth));
+            Hud.HiddenUntil = 0f;
+            Intro = false;
+
+            // The town's song, from its first note (0.10.22, user). It came in with the sky before, and went again: up there the
+            // Knight is out of the town's music region (its top is at 38), which fades it over 6 s, and back in as they fall through it.
+            foreach (AudioSource s in music) if (s != null && s.clip != null && s.isPlaying) s.time = 0f;
+            GameManager.instance.StartCoroutine(MusicBack(music, volumes));
+
+            // Flat on the ground, and the player's from here: anything they do ends the pose.
+            Safety.ControlRestore.Holding = false;
+            hero.cState.invulnerable = false;
+            hero.RegainControl();
+            moved = false;
+            BorrowedLightMod.Instance.Log($"Hatch: landed at {hero.transform.position.x:0.0}, {hero.transform.position.y:0.0}; the Knight is the player's");
+            GameManager.instance.StartCoroutine(Flop(hero, true));
+            float from = cameraY;
+            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+            {
+                cam.transform.position = new Vector3(middle, Mathf.Lerp(from, home.y, Mathf.SmoothStep(0f, 1f, t / 0.4f)), home.z);
+                yield return null;
+            }
+            cam.transform.position = home;
+            control.SetMode(Field<CameraLockArea>(control, "currentLockArea") != null ? CameraController.CameraMode.LOCKED : CameraController.CameraMode.FOLLOWING);
+            while (flopping) yield return null;
+            if (!moved && !hero.cState.transitioning && PlayerData.instance != null && !PlayerData.instance.atBench) hero.StartAnimationControl();
+            Finish(null, music, volumes, true, musicBack: false);
         }
 
         private static bool flopping;
@@ -315,7 +561,7 @@ namespace BorrowedLight.Hub
             flopping = false;
         }
 
-        private static void Finish(HeroController hero, AudioSource[] music, Dictionary<AudioSource, float> volumes, bool hatched)
+        private static void Finish(HeroController hero, AudioSource[] music, Dictionary<AudioSource, float> volumes, bool hatched, bool musicBack = true)
         {
             if (overlay != null) UnityEngine.Object.Destroy(overlay);
             overlay = null;
@@ -330,7 +576,8 @@ namespace BorrowedLight.Hub
             SlideHud("IN");
             foreach (GameObject g in hidden) if (g != null) g.SetActive(true);
             hidden.Clear();
-            GameManager.instance.StartCoroutine(MusicBack(music, volumes));
+            if (musicBack) GameManager.instance.StartCoroutine(MusicBack(music, volumes));
+            Intro = false;
 
             // From now on the run is like any other: its respawn is Dirtmouth's bench.
             PlayerData pd = PlayerData.instance;
@@ -365,8 +612,12 @@ namespace BorrowedLight.Hub
             Renderer[] rs = Pictures(root);
             if (!top.HasValue || rs.Length == 0) return;
             float highest = rs.Max(r => r.bounds.max.y);
-            // 0.9.288 (user): its top at the top of what the Knight sees looking up (the camera rises ShellHatchLookUp then).
-            float shift = top.Value + GS.ShellHatchLookUp + GS.ShellHatchTopOffset - highest;
+            // 0.10.19 (user): lower, with all of its blue in view: the flat end of its stem just past the screen's edge. (0.9.288
+            // had its top where the view's is with the Knight looking up, as what was left of it hung there afterwards.)
+            HealthCocoon hc = root.GetComponentInChildren<HealthCocoon>();
+            Renderer own = hc != null ? hc.GetComponent<Renderer>() : null;
+            if (own != null && own.enabled) highest = own.bounds.max.y;
+            float shift = top.Value + 0.08f + GS.ShellHatchTopOffset - highest;
             if (Mathf.Abs(shift) > 0.01f) root.transform.position += new Vector3(0f, shift, 0f);
         }
 
@@ -499,6 +750,24 @@ namespace BorrowedLight.Hub
             }
         }
 
+        /// <summary>
+        /// 0.10.19 (user): what a broken cocoon leaves behind. The half of its shell that drops with the Knight is put away at
+        /// once; the stem it hung by ("Base", a picture of its own behind the cocoon's, so Pictures doesn't find it) is
+        /// returned: it stayed over the bench for as long as the room was up.
+        /// </summary>
+        private static List<Renderer> Stem(GameObject from)
+        {
+            var left = new List<Renderer>();
+            if (from == null) return left;
+            foreach (SpriteRenderer r in from.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (r.name == "Cocoon Cap") r.gameObject.SetActive(false);
+                else if (r.name == "Base" && r.enabled) left.Add(r);
+            }
+            BorrowedLightMod.Instance.Log($"Hatch: what's left of the cocoon: {left.Count} stem(s)");
+            return left;
+        }
+
         private static bool Activated(HealthCocoon hc)
         {
             try { return typeof(HealthCocoon).GetField("activated", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.GetValue(hc) is bool b && b; }
@@ -591,6 +860,26 @@ namespace BorrowedLight.Hub
             catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Hatch: the strike's sparks failed: {e.Message}"); }
         }
 
+        /// <summary>
+        /// 0.10.21 (user: louder, now there's room for drama): over the cocoon's own soft break, ShellHatchBoom's sounds, each
+        /// "name:volume:pitch". Descending Dark's landing, which the Knight always carries (three times the cocoon's loudness,
+        /// and a couple of seconds of rumble under the fall), and the lifeseed grenade's wet burst.
+        /// </summary>
+        private static void Boom()
+        {
+            AudioClip[] all = Resources.FindObjectsOfTypeAll<AudioClip>();
+            var played = new List<string>();
+            foreach (string one in (GS.ShellHatchBoom ?? "").Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] parts = one.Split(':');
+                float Part(int i, float or) => i < parts.Length && float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : or;
+                AudioClip clip = all.FirstOrDefault(c => c != null && c.name == parts[0]);
+                if (clip != null) Sfx.PlayLoud(clip, Part(1, 1f), Mathf.Clamp(Part(2, 1f), 0.3f, 2f));
+                played.Add(clip != null ? parts[0] : parts[0] + " (not loaded)");
+            }
+            BorrowedLightMod.Instance.Log($"Hatch: the burst sounds: {(played.Count > 0 ? string.Join(", ", played.ToArray()) : "the cocoon's own")}");
+        }
+
         /// <summary>The third strike: the cocoon breaks as the game breaks it (a spell's hit, which needs no nail), flinging its lifeseeds.</summary>
         private static void Burst(HealthCocoon hc)
         {
@@ -676,6 +965,7 @@ namespace BorrowedLight.Hub
 
         private static IEnumerator MusicBack(AudioSource[] music, Dictionary<AudioSource, float> volumes)
         {
+            hushed.Clear();
             float time = Mathf.Max(0.1f, GS.ShellHatchMusicFade);
             for (float t = 0f; t < time; t += Time.deltaTime)
             {

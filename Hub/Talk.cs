@@ -88,6 +88,12 @@ namespace BorrowedLight.Hub
             }, type);
         }
 
+        private static IEnumerator Then(IEnumerator before, Action then)
+        {
+            yield return before;
+            then();
+        }
+
         private static int layoutLogs;
 
         private static TMPro.TextMeshPro centred;
@@ -260,7 +266,9 @@ namespace BorrowedLight.Hub
         /// <param name="arrow">0.9.229: the "Listen" prompt is the game's floating arrow, put up by the
         /// watcher, not the figure's own Prompt machine (Iselda: a shopkeeper's prompt came from her
         /// shop region, switched off).</param>
-        public static void Make(GameObject fig, string name, Func<string> text, Action afterwards, bool once = false, bool replace = false, bool arrow = false)
+        /// <param name="first">0.10.15: something the Knight does before the words, once they've stopped and turned to the figure
+        /// (the training voucher taken out). Null, or returning null: straight to the words.</param>
+        public static void Make(GameObject fig, string name, Func<string> text, Action afterwards, bool once = false, bool replace = false, bool arrow = false, Func<IEnumerator> first = null)
         {
             PlayMakerFSM control = fig.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "npc_control");
             FsmState convoStart = control != null ? control.GetState("Convo Start") : null;
@@ -272,6 +280,7 @@ namespace BorrowedLight.Hub
             watcher.Afterwards = afterwards;
             watcher.Control = convoStart != null ? control : null;
             watcher.Once = once;
+            watcher.First = first;
             watcher.Arrow = arrow;
 
             if (convoStart != null)
@@ -281,12 +290,14 @@ namespace BorrowedLight.Hub
                 convoStart.AddLastAction(new AsyncLambda(done =>
                 {
                     watcher.Talking = true;
-                    DialogueCenter.SendLoreMessage(text(), () =>
+                    void Words() => DialogueCenter.SendLoreMessage(text(), () =>
                     {
                         done();
                         watcher.Talking = false;
                         watcher.Finished();
                     }, TextType.LeftLore);
+                    IEnumerator before = first?.Invoke();
+                    if (before == null) Words(); else GameManager.instance.StartCoroutine(Then(before, Words));
                 }, "CONVO END"));
                 control.enabled = true;
             }
@@ -295,6 +306,7 @@ namespace BorrowedLight.Hub
 
     internal sealed class TalkWatcher : MonoBehaviour
     {
+        public Func<IEnumerator> First;
         public string Name;
         public Func<string> Text;
         public Action Afterwards;
@@ -421,6 +433,8 @@ namespace BorrowedLight.Hub
 
             BorrowedLightMod.Instance.Log($"Talk: {Name}'s npc_control didn't answer ({(Control == null ? "missing" : Control.ActiveStateName)}); talking without it");
             Talking = true;
+            IEnumerator before = First?.Invoke();
+            if (before != null) yield return before;
             Talk.Say(Text(), TextType.LeftLore, transform.position, () =>
             {
                 Talking = false;

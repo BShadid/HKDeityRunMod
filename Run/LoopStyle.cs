@@ -144,6 +144,12 @@ namespace BorrowedLight.Run
             BorrowedLightMod.Instance.Log("Loop style: Dirtmouth hushed for a Knight who goes alone (only the wind)");
         }
 
+        /// <summary>Ancient Basin's music: none. For the town of a Knight who goes alone (0.10.5: TownMusic).</summary>
+        internal static MusicCue Silence() =>
+            donors.TryGetValue("Ancient Basin", out Component basin)
+                ? basin.GetType().GetField("musicCue", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(basin) as MusicCue
+                : null;
+
         private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
             try
@@ -158,6 +164,7 @@ namespace BorrowedLight.Run
                     else if (fromDescent) GameManager.instance.StartCoroutine(EndTheme());
                     return;
                 }
+                if (!ls.LoopActive && !Challenges.ChallengeRun.Active && Hub.Market.Scenes.Contains(scene.name)) { PlazaMusic(scene); return; }
                 bool inLoop = ls.LoopActive && LoopChain.IsChainScene(scene.name);
                 bool startingLoop = !ls.LoopActive && scene.name == LoopChain.StartScene && BorrowedLightMod.LastRoom == LoopChain.HubScene;
                 if (!inLoop && !startingLoop) return;
@@ -190,6 +197,39 @@ namespace BorrowedLight.Run
                 BorrowedLightMod.Instance.LogError($"Loop style: {e.Message}");
             }
         }
+
+        /// <summary>
+        /// 0.10.2 (user): the City of Tears' music plays on through the plaza's rooms: Queen's Station and the huts,
+        /// Leg Eater's, Salubra's and the rest, most of which are silent in the base game. Under a roof it's the City's
+        /// own indoor mix ("Sub Area", as in Lemm's shop); the station has it in full. The rooms' looks and ambience stay
+        /// their own. The same music goes on from room to room without starting over: the game ignores a cue already playing.
+        /// </summary>
+        private static void PlazaMusic(UnityEngine.SceneManagement.Scene scene)
+        {
+            if (!BorrowedLightMod.GS.PlazaMusic || scene.name == Hub.Market.Plaza) return;
+            if (!donors.TryGetValue("City of Tears", out Component city)) return;
+            Component target = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Component>(true))
+                .FirstOrDefault(c => c != null && c.GetType().Name == "SceneManager");
+            if (target == null) { BorrowedLightMod.Instance.LogWarn($"Plaza music: {scene.name} has no scene manager; it keeps its own"); return; }
+            const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            Type t = target.GetType();
+            object cue = t.GetField("musicCue", any)?.GetValue(city);
+            if (!(cue is UnityEngine.Object o) || o == null) { BorrowedLightMod.Instance.LogWarn("Plaza music: the City of Tears' music wasn't found"); return; }
+            t.GetField("musicCue", any).SetValue(target, cue);
+            t.GetField("infectedMusicCue", any)?.SetValue(target, cue);
+            FieldInfo mix = t.GetField("musicSnapshot", any);
+            object full = mix?.GetValue(city);
+            bool roofed = scene.name != Hub.Dojos.Station;
+            if (roofed && indoors == null)
+                indoors = Resources.FindObjectsOfTypeAll<UnityEngine.Audio.AudioMixerSnapshot>()
+                    .FirstOrDefault(s => s != null && s.name == "Sub Area" && full is UnityEngine.Audio.AudioMixerSnapshot f && s.audioMixer == f.audioMixer);
+            mix?.SetValue(target, roofed && indoors != null ? indoors : full);
+            t.GetField("musicDelayTime", any)?.SetValue(target, 0f);
+            t.GetField("musicTransitionTime", any)?.SetValue(target, 1.5f);
+            BorrowedLightMod.Instance.Log($"Plaza music: {scene.name} plays the City of Tears' music ({(roofed && indoors != null ? "indoors" : "in full")})");
+        }
+
+        private static UnityEngine.Audio.AudioMixerSnapshot indoors;
 
         private static bool wearing;   // the last room entered wore a descent's style
 

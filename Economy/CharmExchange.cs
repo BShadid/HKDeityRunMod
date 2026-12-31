@@ -19,8 +19,8 @@ namespace BorrowedLight.Economy
     /// the base-game cost of the charms given (not the deity's cost, so every deity's charms are
     /// worth the same) times ExchangeMachineValue (0.75) or ExchangeDivineValue (1), and each
     /// candidate's chance falls off with its distance from that target. The deity's own charms get
-    /// ExchangeClassBias (1.5x) more chance. Wayward Compass, Kingsoul and Grimmchild can't be given
-    /// (the run's gift, a quest charm, and the Troupe's).
+    /// ExchangeClassBias (1.5x) more chance. Wayward Compass and Grimmchild can't be given
+    /// (the run's gift, and the Troupe's). Kingsoul can, from 0.10.6 (user): 5, to a build with no use for soul.
     ///
     /// The draw is seeded from the run and the number of trades made, so reloading doesn't reroll it.
     /// </summary>
@@ -28,7 +28,12 @@ namespace BorrowedLight.Economy
     {
         public enum Kind { Machine, Divine, Copy }   // Copy (0.9.231): a Charm Token at the machine
 
-        private static readonly int[] NeverTaken = { 2, 36, 40 };
+        private static readonly int[] NeverTaken = { 2, 40 };
+        private const int Kingsoul = 36;
+
+        /// <summary>Whether Divine or the machine would ever take it: not the free compass or Grimmchild, nor Void Heart (it can't come off), nor one with a copy.</summary>
+        public static bool Tradeable(int n) => !NeverTaken.Contains(n) && !CharmCopies.Owns(n)
+            && !(n == Kingsoul && PlayerData.instance.GetInt(nameof(PlayerData.royalCharmState)) > 3);
 
         public static int Inputs(Kind k) => k == Kind.Machine ? 2 : 1;
         public static int Fee(Kind k) => k == Kind.Copy ? 0 : Math.Max(0, k == Kind.Machine ? BorrowedLightMod.GS.ExchangeMachineFee : BorrowedLightMod.GS.ExchangeDivineFee);
@@ -40,7 +45,7 @@ namespace BorrowedLight.Economy
             PlayerData pd = PlayerData.instance;
             var list = new List<int>();
             for (int n = 1; n <= 40; n++)
-                if (!NeverTaken.Contains(n) && pd.GetBool($"gotCharm_{n}") && !CharmCopies.Owns(n)) list.Add(n);   // 0.9.231: not one with a copy
+                if (pd.GetBool($"gotCharm_{n}") && Tradeable(n)) list.Add(n);   // 0.9.231: not one with a copy
             return list;
         }
 
@@ -134,16 +139,27 @@ namespace BorrowedLight.Economy
             return true;
         }
 
+        /// <summary>Charms taken off the Knight, with nothing given (0.10.16: an abandoned descent's). What they did is undone by <see cref="RefreshCharms"/>.</summary>
+        internal static void TakeAway(List<int> charms)
+        {
+            foreach (int n in charms) TakeCharm(n);
+            PlayerData pd = PlayerData.instance;
+            pd.CountCharms();
+            pd.CalculateNotchesUsed();
+        }
+
         private static void TakeCharm(int n)
         {
             PlayerData pd = PlayerData.instance;
             pd.SetBool($"gotCharm_{n}", false);
+            // Kingsoul is counted by its state, not by gotCharm: without this it would still be "owned", and never offered again.
+            if (n == Kingsoul) pd.SetInt(nameof(PlayerData.royalCharmState), 0);
             if (pd.GetBool($"equippedCharm_{n}")) pd.SetBool($"equippedCharm_{n}", false);
             pd.equippedCharms.Remove(n);
         }
 
         /// <summary>Owned count, notches used and the charms' effects, after charms come and go.</summary>
-        private static void RefreshCharms()
+        internal static void RefreshCharms()
         {
             PlayerData pd = PlayerData.instance;
             pd.CountCharms();

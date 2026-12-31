@@ -26,6 +26,11 @@ namespace BorrowedLight.Safety
         private const int TerrainMask = 1 << 8;
         private const float MaxGroundDistance = 2f;
 
+        // 0.10.2: and floor under both feet, level. A spot over a ledge's very lip counted, as the ray down from
+        // the Knight's middle found the rock's slanted side below (Crossroads_08, above the hot springs' doorway).
+        // Set down there, they slid off, and with no control to stop it the slide carried them through the sealed exit.
+        private const float HalfStance = 0.45f, LevelWithin = 0.6f;
+
         // A second sealed-exit respawn this soon, without the Knight standing on safe ground in
         // between, means the respawn isn't holding. That one re-enters the room instead.
         private const float LoopWindowSeconds = 4f;
@@ -49,6 +54,9 @@ namespace BorrowedLight.Safety
         private static bool waitingForRespawn;    // the game's respawn is still running
         private static bool sawRespawning;
         private static bool madeInvincible;
+        private static Rigidbody2D held;          // kept from moving sideways until they're up (0.10.2)
+        private static RigidbodyConstraints2D heldWas;
+        private static Vector3? setDown;          // where the respawn put them
         private static int sequence;              // tells a stale watchdog it's not its turn any more
 
         public static void Hook()
@@ -63,8 +71,10 @@ namespace BorrowedLight.Safety
         public static void Reset()
         {
             spot = null;
+            setDown = null;
             sealedExits.Clear();
             if (Busy) Release();
+            LetGo();
         }
 
         public static void AddSealedExit(Bounds area) => sealedExits.Add(area);
@@ -80,6 +90,7 @@ namespace BorrowedLight.Safety
 
             if (Busy)
             {
+                if (hero.cState.hazardRespawning || !waitingForRespawn) Hold(hero);
                 if (waitingForRespawn)
                 {
                     // Backup for the hook: the respawn ran and ended without it firing.
@@ -101,7 +112,7 @@ namespace BorrowedLight.Safety
             float min = MinDistanceFromSealedExit * MinDistanceFromSealedExit;
             foreach (Bounds b in sealedExits)
                 if (b.SqrDistance(p) < min) return;
-            if (!TerrainBelow(p)) return;
+            if (!Firm(p)) return;
 
             spot = p;
             landedSinceRespawn = true;
@@ -115,8 +126,47 @@ namespace BorrowedLight.Safety
             if (waitingForRespawn) RespawnDone(self);
         }
 
-        private static bool TerrainBelow(Vector3 p) =>
-            Physics2D.Raycast(p, Vector2.down, MaxGroundDistance, TerrainMask).collider != null;
+        /// <summary>Solid floor under the Knight's middle and both feet, about level.</summary>
+        private static bool Firm(Vector3 p)
+        {
+            float? middle = FloorUnder(p, 0f);
+            if (middle == null) return false;
+            foreach (float side in new[] { -HalfStance, HalfStance })
+            {
+                float? foot = FloorUnder(p, side);
+                if (foot == null || Mathf.Abs(foot.Value - middle.Value) > LevelWithin) return false;
+            }
+            return true;
+        }
+
+        private static float? FloorUnder(Vector3 p, float across)
+        {
+            RaycastHit2D hit = Physics2D.Raycast(new Vector2(p.x + across, p.y), Vector2.down, MaxGroundDistance, TerrainMask);
+            return hit.collider != null ? hit.point.y : (float?)null;
+        }
+
+        /// <summary>
+        /// 0.10.2: no sideways movement at all from being set down until they're up, whatever would cause it (a slope,
+        /// a conveyor, a foe). Until now only the start and the end of the respawn stopped them; sealed exits don't
+        /// answer in between, so a drift through one went out of the room.
+        /// </summary>
+        private static void Hold(HeroController hero)
+        {
+            if (held != null) return;
+            Rigidbody2D rb = hero.GetComponent<Rigidbody2D>();
+            if (rb == null) return;
+            held = rb;
+            heldWas = rb.constraints;
+            rb.velocity = new Vector2(0f, Mathf.Min(rb.velocity.y, 0f));
+            rb.constraints = heldWas | RigidbodyConstraints2D.FreezePositionX;
+            setDown = hero.transform.position;
+        }
+
+        private static void LetGo()
+        {
+            if (held != null) held.constraints = heldWas;
+            held = null;
+        }
 
         /// <summary>
         /// Hazard respawn to the last safe ground (or the game's own point, the room's entrance, if
@@ -153,7 +203,7 @@ namespace BorrowedLight.Safety
                 madeInvincible = true;
             }
 
-            if (spot.HasValue && TerrainBelow(spot.Value))
+            if (spot.HasValue && Firm(spot.Value))
             {
                 hero.SetHazardRespawn(spot.Value, facingRight);
                 BorrowedLightMod.Instance.Log($"Sealed exit {gate}: respawn at {spot.Value}");
@@ -165,7 +215,9 @@ namespace BorrowedLight.Safety
 
             waitingForRespawn = true;
             sawRespawning = false;
+            setDown = null;
             GameManager.instance.HazardRespawn();
+            if (hero.cState.hazardRespawning) Hold(hero);   // already set down at the spot
             GameManager.instance.StartCoroutine(Rise(hero, mine));
             GameManager.instance.StartCoroutine(Watchdog(mine));
         }
@@ -277,6 +329,7 @@ namespace BorrowedLight.Safety
 
         private static void Release()
         {
+            LetGo();
             Busy = false;
             waitingForRespawn = false;
             sequence++;
@@ -293,6 +346,20 @@ namespace BorrowedLight.Safety
             }
             if (madeInvincible && PlayerData.instance != null) PlayerData.instance.isInvincible = false;
             madeInvincible = false;
+            CheckInside(hero);
+        }
+
+        /// <summary>0.10.2: up again, but out of the room after all: back in by the way they came.</summary>
+        private static void CheckInside(HeroController hero)
+        {
+            GameManager gm = GameManager.instance;
+            Vector3? from = setDown;
+            setDown = null;
+            if (hero == null || gm == null || from == null || hero.cState.transitioning || gm.sceneWidth <= 0f || gm.sceneHeight <= 0f) return;
+            Vector3 p = hero.transform.position;
+            if (p.x > -1f && p.x < gm.sceneWidth + 1f && p.y > -1f && p.y < gm.sceneHeight + 1f) return;
+            BorrowedLightMod.Instance.LogWarn($"Sealed-exit respawn in {Rewiring.CurrentScene}: set down at {from.Value}, but got up at {p}, outside the room");
+            if (ReturnToEntrance.CanReturn()) ReturnToEntrance.Return();
         }
     }
 }

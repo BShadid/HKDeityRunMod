@@ -82,10 +82,10 @@ namespace BorrowedLight.Safety
 
         // ---- A nail art's machine left waiting (0.9.186) ----
         // The Knight's "Nail Arts" machine runs each art and gives back control, animation, gravity and
-        // the charge at its end. Left waiting in one state (0.9.185's log: "Stop Move", after an
-        // Eviscerate), the charge stayed full, every release was another art, and the Knight hung in
-        // the air. A state held past NailArtStuck (2.5 s; 0.6 s just after an Eviscerate) is moved on
-        // by its own way out (FINISHED if it has one), and the machine is logged once.
+        // the charge at its end. Left waiting in one state (0.9.185's log: "Stop Move", after a
+        // Shade Stroke), the charge stayed full, every release was another art, and the Knight hung in
+        // the air. A state held past NailArtStuck (2.5 s) is moved on by its own way out (FINISHED if it
+        // has one), and the machine is logged once.
 
         private PlayMakerFSM nailArts;
         private HeroController nailArtsOf;
@@ -112,7 +112,7 @@ namespace BorrowedLight.Safety
             string now = nailArts.ActiveStateName;
             if (now != artState) { artState = now; artStateAt = Time.time; return; }
             if (string.IsNullOrEmpty(now) || now == "Inactive") return;
-            float limit = Time.time < Blessings.BladeEviscerate.RecentUntil ? 0.6f : Mathf.Max(0.5f, BorrowedLightMod.GS.NailArtStuck);
+            float limit = Mathf.Max(0.5f, BorrowedLightMod.GS.NailArtStuck);
             if (Time.time - artStateAt < limit) return;
             HutongGames.PlayMaker.FsmState st = nailArts.FsmStates.FirstOrDefault(s => s.Name == now);
             if (st == null || st.Transitions.Length == 0) { artStateAt = Time.time; return; }

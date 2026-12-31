@@ -87,7 +87,7 @@ namespace BorrowedLight.Hub
                 if (source == null) { BorrowedLightMod.Instance.LogWarn("Plaza sign: Dirtmouth has no sign to copy"); yield break; }
 
                 float dir = Mathf.Sign(door.transform.position.x - well.transform.position.x);
-                float x = well.transform.position.x + dir * BorrowedLightMod.GS.PlazaSignFromWell;
+                float x = well.transform.position.x + dir * BorrowedLightMod.GS.PlazaSignRightOfWell;
                 GameObject bench = GameObject.Find("RestBench");
                 float? street = FigureBuilder.FloorBelow(new Vector2(x, (bench != null ? bench.transform.position.y : well.transform.position.y) + 4f), 14f);
 
@@ -119,7 +119,7 @@ namespace BorrowedLight.Hub
                 Color tint = ParseTint(BorrowedLightMod.GS.PlazaSignTint);
                 foreach (SpriteRenderer sr in copy.GetComponentsInChildren<SpriteRenderer>(true)) sr.color = sr.color * tint;
                 foreach (tk2dSprite ts in copy.GetComponentsInChildren<tk2dSprite>(true)) ts.color = ts.color * tint;
-                BorrowedLightMod.Instance.Log($"Plaza sign: {source.gameObject.name} copied, {BorrowedLightMod.GS.PlazaSignFromWell:0} {(dir > 0 ? "right" : "left")} of the well at ({copy.transform.position.x:0.0}, {copy.transform.position.y:0.0}), toward door_jiji");
+                BorrowedLightMod.Instance.Log($"Plaza sign: {source.gameObject.name} copied, {BorrowedLightMod.GS.PlazaSignRightOfWell:0} {(dir > 0 ? "right" : "left")} of the well at ({copy.transform.position.x:0.0}, {copy.transform.position.y:0.0}), toward door_jiji");
                 if (BorrowedLightMod.LS.LoopsCompleted >= 1) Readable(copy, dir);
             }
             catch (Exception e) { BorrowedLightMod.Instance.LogError($"Plaza sign: {e.Message}"); }

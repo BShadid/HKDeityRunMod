@@ -21,7 +21,7 @@ A milestone is the middle number of its builds: 0.11.0 is the first build of the
 
 ## Where it stands
 
-Borrowed Light has a full run playable end to end, the Director's first part, and its first real challenge course, the Shell's Shell in a Cell, nearly done; 1.0 needs the other deities' challenge courses, the last guardian, the rest of the Director, the Zealot tithes, tithe passes 2 and 3, two secret endings, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
+Borrowed Light has a full run playable end to end, the Director's first part, and its first real challenge course, the Shell's Shell in a Cell, nearly done; 1.0 needs the other deities' challenge courses, the rest of the Director, the Zealot tithes, tithe passes 2 and 3, two secret endings, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
 
 ## Content to finish
 
@@ -34,18 +34,18 @@ The biggest gap is the challenge courses: the favors are built, but only the She
   - [ ] The Pure Vessel ending that a Plancha finish unlocks (not designed yet)
   - [ ] The long-term jobber list (the test list is a Gorgeous Husk, then a Cowardly and a Gluttonous Husk)
   - [ ] The Mask Maker's real lines (placeholders now)
-- [ ] Build descent 12's echo guardian (it draws from the descent 10–11 pool for now): the harder dream version of a guardian already beaten this run, as the last one before the Pure Vessel
+- [x] Build descent 12's echo guardian: the harder dream version of a guardian already beaten this run, as the last one before the Pure Vessel (built in 0.10.5; to confirm in play)
 - [ ] Finish the Dirtmouth hub (in progress)
 - [ ] Add the Stag ride home
 - [ ] Confirm the wandering folk's rooms are reached by descents and their talk is seen
-- [ ] Finish tithe passes 2 and 3 (pass 2 so far: Uncontrolled, 0.9.233; Waste Not and Hollow remain). Pass 3 decides whether each blessing’s own tithe (such as Heavy Carapace) stays a tithe or moves to the difficulty setting, on its own screen apart from the Tithes menu. It also decides how the number of tithes switched on affects run statistics and rankings. The tithes' weights go: nothing depends on them
+- [ ] Finish tithe passes 2 and 3 (pass 2 so far: Uncontrolled, 0.9.233; Waste Not and Hollow remain). Pass 3 decides whether each blessing’s own tithe (such as Heavy Carapace) stays a tithe or moves to the difficulty setting, on its own screen apart from the Tithes menu. It also decides how the number of tithes switched on affects run statistics and rankings. The tithes' weights are gone, and the blessing cards show what's been won at the difficulty chosen (0.10.12)
 - [ ] Weight later descents toward later areas, so Crossroads stops supplying the most rooms
 - [ ] Show the record of past runs in game (it's saved but not shown)
 - [ ] Design and build the “Rescue Jinn” side quest
 - [x] Decide how Heavy Carapace's load affects room logic (traversal): answered by shedding weight (Focus + Up puts lifeblood back in the Bloodbank, 0.9.285), so the room logic stays as it is
-- [x] The Shell's opening: the Knight hatches from a lifeblood cocoon in the dark (0.9.285)
+- [x] The Shell's opening: the Knight hatches from a lifeblood cocoon in the dark (0.9.285). With the deity intros on, its poem comes first, and the Knight falls from the sky while the credits roll (0.10.17)
 - [ ] Rethink Clash Ward (the Blade's Cyclone Slash art)
-- [ ] Perk reworks: the Sage's Quickened becomes Quickened Mind (casting different spells in a row gives soul back), Broodmother is reworked, and Eviscerate becomes Shade Stroke
+- [ ] Perk reworks: the Sage's Quickened becomes Quickened Mind (casting different spells in a row gives soul back; done in 0.10.22), Broodmother is reworked, and Eviscerate becomes Shade Stroke (done in 0.10.14)
 - [x] Devouring Swarm, the Brood's own tithe: its difficulty is settled (0.9.298–0.9.301)
 - [ ] Settle the Shell's Pocket Bench. Decided: its icon is the game's Witch's Eye sprite, and it becomes an item for sale to Shell players from the start of a run. Open:
   - [ ] Its price, and who sells it
@@ -110,6 +110,7 @@ A 1.0 needs one clean run start to finish on each deity, with nothing that soft-
 - [ ] Economy calibration: Geo per descent, shop prices and exchange fees, tuned from logged runs
 - [ ] Hornet's exit after the careless kill leaves at an odd angle in the wide arena (she aims a fixed distance up and away)
 - [ ] A vendor directory billboard in the Market Plaza
+- [ ] A lock over a card whose difficulty is locked, which breaks to reveal the card when it's forced, in place of the card itself shaking
 - [x] Make Cornifer's letters worth their Geo (asked in 0.9.181; the map and its five levels, 0.9.213–0.9.222; price and balance still to be felt out)
 
 ## Art pass
@@ -118,6 +119,7 @@ The art pass is the final major milestone before the 1.0 release.
 
 - [ ] Add diegetic markers for the courses' safe spots
 - [ ] Deity portraits for the cards, in place of each deity's charm icon
+- [ ] A fancier look for the blessing menu's difficulty slider (what it does is settled)
 - [ ] Final logo and menu art in place of the placeholders
 - [ ] The masked-wrestler poster in Hollow Knight's style (promo art, and Shell in a Cell's trophy)
 

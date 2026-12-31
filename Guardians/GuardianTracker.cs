@@ -27,14 +27,15 @@ namespace BorrowedLight.Guardians
 
         private static GuardianInfo current;
         private static bool finale;   // the Pure Vessel's fight (0.9.65): its fall ends the run, not a loop
-        private static bool dream;    // a Godhome dream past the last loop (0.9.73): no exits to open, its reward waits at home
+        private static bool dream;    // a Godhome dream, descent 12's or past the last (0.9.73): no exits to open, its reward waits at home
 
         /// <summary>The guardian whose arena the Knight is in, or null.</summary>
         public static GuardianInfo Current => current;
 
         /// <summary>One of the guardian's own bodies (by name), in its arena.</summary>
         public static bool IsBoss(HealthManager h) =>
-            h != null && current != null && InArena(h.gameObject, arenaScene) && current.BossObjects.Any(b => h.name.StartsWith(b));
+            h != null && current != null && InArena(h.gameObject, arenaScene)
+            && (current.BossObjects.Any(b => h.name.StartsWith(b)) || current.Bodies.Any(b => h.name.StartsWith(b)));
         /// <summary>0.9.300: one of this arena's guardian's bodies, once the guardian is counted as beaten.</summary>
         public static bool IsFallen(HealthManager h) =>
             h != null && current != null && BorrowedLightMod.LS != null && BorrowedLightMod.LS.GuardianDefeated
@@ -69,7 +70,7 @@ namespace BorrowedLight.Guardians
             string scene = h.gameObject.scene.name;
             if (!(scene == arenaScene || (scene != null && arenaScene != null && scene.StartsWith(arenaScene + "_")))) return false;
             var standing = UnityEngine.Object.FindObjectsOfType<HealthManager>()
-                .Where(o => o != h && o.gameObject.activeInHierarchy && !o.isDead && o.hp > 0
+                .Where(o => o.gameObject != h.gameObject && o.gameObject.activeInHierarchy && !o.isDead && o.hp > 0
                     && current.FinalBodies.Any(b => o.name.StartsWith(b)))
                 .Select(o => $"{o.name} ({o.hp} hp)").ToList();
             BorrowedLightMod.Instance.Log($"Finisher check: {h.name} in {current.Name}'s last phase; others standing: {(standing.Count > 0 ? string.Join(", ", standing.ToArray()) : "none, so it's the final blow")}");

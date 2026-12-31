@@ -16,7 +16,15 @@ namespace BorrowedLight.Generation
         {
             "Deepnest_01",                                       // floor collapses into an uncrossable gap
             "Fungus1_31", "Ruins1_31", "Abyss_18", "Fungus3_50", // toll rooms: a player can arrive with no Geo
+            DreamThreshold,
         };
+
+        /// <summary>
+        /// 0.10.6 (user): the quiet room before every dream fight, where the Knight can still turn back and change
+        /// things, as they can at the door of a guardian's room. A short, flat Greenpath corridor, "left1" to
+        /// "right1", with nothing in it but grass. No other part of a descent uses it, so it always means the same.
+        /// </summary>
+        public const string DreamThreshold = "Fungus1_25";
 
         /// <summary>
         /// A fixed start to a loop, before the generated rooms: where a spell is picked up from its

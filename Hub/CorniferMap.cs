@@ -183,6 +183,12 @@ namespace BorrowedLight.Hub
             ScreenNote.Hide();
         }
 
+        /// <summary>The name of the pose with the map held (null: none).</summary>
+        internal static string HeldClip(HeroController hero) => Clip(hero, "idle");
+
+        /// <summary>The Knight puts it away again, and stands (0.10.15).</summary>
+        internal static IEnumerator PutAway(HeroController hero) => Play(hero, Clip(hero, "away"), "Idle");
+
         /// <summary>The Knight takes out the map and holds it (0.9.221: also as the training voucher is shown to a Nailmaster).</summary>
         internal static IEnumerator HoldOut(HeroController hero) => Play(hero, Clip(hero, "open"), Clip(hero, "idle"));
 

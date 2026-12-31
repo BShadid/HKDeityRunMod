@@ -32,6 +32,8 @@ namespace BorrowedLight.Blessings
         private static int shots, turned;
         private static FieldInfo grimmList;
         private static int grimmPicks, grimmRefused;
+        private static readonly HashSet<int> hatchlingEyes = new HashSet<int>();   // what each hatchling finds its foes with, by id
+        private static int eyesPassed, flapped;
 
         public static void Hook()
         {
@@ -55,7 +57,49 @@ namespace BorrowedLight.Blessings
                 orig(self);
                 if (set) { self.position.Value = offset; self.spread.Value = spread; }
             };
+            // 0.10.8 (user: the children go for the practice dummy in Deepnest_East_16). A hatchling's own aim takes anything
+            // on the enemy layer, and nothing about the dummy tells it to stop: it isn't hurt, and never falls.
+            On.KnightHatchling.Start += (orig, self) =>
+            {
+                orig(self);
+                try { if (self.enemyRange != null) hatchlingEyes.Add(self.enemyRange.GetInstanceID()); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Aim: a hatchling's eye wasn't found: {e.Message}"); }
+            };
+            On.TriggerEnterEvent.OnTriggerStay2D += (orig, self, other) =>
+            {
+                if (hatchlingEyes.Count > 0 && BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && other != null
+                    && hatchlingEyes.Contains(self.GetInstanceID()) && !IsAlive(other.gameObject) && !other.CompareTag("Hatchling Magnet"))
+                {
+                    if (eyesPassed++ == 0) BorrowedLightMod.Instance.Log($"Aim: the hatchlings pass over {other.name} (on the enemy layer, not alive)");
+                    return;
+                }
+                orig(self, other);
+            };
+            // 0.10.8 (user: a Grimmchild hung by the bench with its wings out, still, until the Knight got up). Brought
+            // into a room the quick way, it goes straight to following, and nothing starts it flying: it gets a clip
+            // only when it turns or hurries, and beside a seated Knight it does neither.
+            On.HutongGames.PlayMaker.Actions.GrimmChildFly.OnEnter += (orig, self) =>
+            {
+                orig(self);
+                try
+                {
+                    if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return;
+                    tk2dSpriteAnimator wings = self.objectA.Value != null ? self.objectA.Value.GetComponent<tk2dSpriteAnimator>() : null;
+                    string fly = self.normalAnimationClip.Value;
+                    if (wings == null || wings.Playing || string.IsNullOrEmpty(fly) || wings.GetClipByName(fly) == null) return;
+                    wings.Play(fly);
+                    if (flapped++ < 3) BorrowedLightMod.Instance.Log($"Aim: {self.objectA.Value.name} was following with its wings still; now flying ({fly})");
+                }
+                catch (Exception e) { if (flapped++ < 3) BorrowedLightMod.Instance.LogWarn($"Aim: couldn't set a Grimmchild's wings going: {e.Message}"); }
+            };
         }
+
+        /// <summary>
+        /// 0.10.8: a creature, living or dead: it, or what it's part of, has health. The enemy layer holds other things:
+        /// the practice dummy, crystal lasers, bushes. (Not IsFoe: a foe killed by the very bite being asked about is alive here.)
+        /// </summary>
+        internal static bool IsAlive(GameObject e) =>
+            e != null && (e.GetComponent<HealthManager>() != null || e.GetComponentInParent<HealthManager>() != null);
 
         /// <summary>
         /// 0.9.299 (user: it shot at the platform's middle, not the tiktik on it). Picking a foe looked at its body

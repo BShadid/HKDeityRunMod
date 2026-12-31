@@ -19,7 +19,8 @@ namespace BorrowedLight.Blessings
     /// about 45 s without feeding and it starves. A starved hatchling curls up and travels with
     /// the Knight, and still counts against the Womb's 4. Grimmchild feeds when its flameball
     /// lands; starved, it drops a level instead (at level 1 it no longer shoots, so no longer
-    /// feeds). Mitosis twins starve too. From 0.9.104 a child nearly starved pulses red, faster as
+    /// feeds). From 0.10.2 a bite puts back 30 s instead of filling a child: 60 s at most (0.10.3; 90 in
+    /// 0.10.2), and a new or woken one starts with 30. Mitosis twins starve too. From 0.9.104 a child nearly starved pulses red, faster as
     /// it nears the end, and a starved hatchling leaves the world for the starved queue, a column
     /// of charm icons at the left of the screen in the order they'll wake (SwarmQueueHud).
     ///
@@ -59,11 +60,52 @@ namespace BorrowedLight.Blessings
         /// A child made in a new room takes up the hunger of one that left the last (the hungriest
         /// first, so the starved stay starved), or, at a session's start, a starved one from the save.
         /// </summary>
-        internal static float TakeHunger(List<float> carried, ref int pending)
+        internal static float TakeHunger(List<float> carried, ref int pending, out bool inherited)
         {
+            ForThisRun();
+            inherited = carried.Count > 0 || pending > 0;
             if (carried.Count > 0) { float most = carried.Max(); carried.Remove(most); return most; }
             if (pending > 0) { pending--; return StarveTime; }
-            return 0f;
+            return Fresh;
+        }
+
+        private static int carriedFor;
+
+        /// <summary>What's carried belongs to one run: another save loaded in the same session starts from its own count of the starved.</summary>
+        private static void ForThisRun()
+        {
+            int run = BorrowedLightMod.LS?.RunSeed ?? 0;
+            if (run == carriedFor) return;
+            if (carriedFor != 0)
+            {
+                Carried.Clear(); TwinCarried.Clear(); SwarmWeaver.Carried.Clear(); SwarmWeaver.TwinCarried.Clear();
+                PendingStarved = BorrowedLightMod.LS?.SwarmStarved ?? 0;
+                PendingTwinStarved = BorrowedLightMod.LS?.SwarmTwinStarved ?? 0;
+                SwarmWeaver.PendingStarved = BorrowedLightMod.LS?.SwarmWeaverStarved ?? 0;
+                SwarmWeaver.PendingTwinStarved = BorrowedLightMod.LS?.SwarmWeaverTwinStarved ?? 0;
+            }
+            carriedFor = run;
+        }
+
+        /// <summary>A child gone, its hunger kept for the next of its kind to come; never more than there can be of them.</summary>
+        internal static void Keep(List<float> carried, float hunger, int most)
+        {
+            ForThisRun();
+            carried.Add(hunger);
+            while (carried.Count > most) carried.Remove(carried.Min());
+        }
+
+        internal const float HeirWithin = 8f;   // seconds after it came that a child may still take up another's hunger
+        private static int handed;
+
+        /// <summary>
+        /// 0.10.4 (user): a charm taken off and put back on gave its children anew, fed, for no soul (and a new set of
+        /// weaverlings comes with any change of charms at all). For the log: what was kept.
+        /// </summary>
+        internal static void Handed(string who, float hunger, bool heir)
+        {
+            if (handed++ < 12) BorrowedLightMod.Instance.Log($"Swarm: {who} went with a change of charms, {(hunger >= StarveTime ? "starved" : $"{StarveTime - hunger:0} s from starving")}; " +
+                (heir ? "the one that came in its place is the same" : "the next to come will be the same"));
         }
 
         /// <summary>
@@ -78,8 +120,9 @@ namespace BorrowedLight.Blessings
                 || Time.unscaledTime - LastRoomChange < 1.5f;
         }
         // Each Grimmchild its own hunger (0.9.111): [0] the one by the Knight, [1] its Mitosis twin.
-        private static readonly float[] grimmHunger = new float[2];
+        private static readonly float[] grimmHunger = { -1f, -1f };   // below 0: not begun, so Fresh
         private static readonly float[] grimmPulse = new float[2];
+        private static readonly int[] grimmCried = new int[2];
         public static float ReviveProgress;                                // 0..1 through waking the queue's first
         public static bool JustWoke;                                       // for the queue: its first left by waking
         private static bool loggedFeed;
@@ -88,6 +131,8 @@ namespace BorrowedLight.Blessings
         private readonly HashSet<int> patched = new HashSet<int>();
         private float nextLook, nextGrimmCheck;
         private bool reviving;
+        /// <summary>Dream Nail + Down held, and a child being woken (0.10.8).</summary>
+        internal static bool Reviving => instance != null && instance.reviving;
         private float reviveTime;
 
         public static bool Active => BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && Tithes.IsOn(Tithes.DevouringSwarm);
@@ -151,7 +196,65 @@ namespace BorrowedLight.Blessings
         public static bool Hungering => InDescent && !ControlTaken;
         private static bool InDescent => Active && BorrowedLightMod.LoopIsRunning() && !BorrowedLightMod.LS.GuardianDefeated
             && GameManager.instance != null && GameManager.instance.sceneName != LoopChain.HubScene;
-        public static float StarveTime => Mathf.Max(5f, BorrowedLightMod.GS.SwarmStarveTime);
+        /// <summary>A child's hunger runs from 0 (full) to this (starved), in seconds.</summary>
+        public static float StarveTime => Mathf.Max(5f, BorrowedLightMod.GS.SwarmFullFor);
+
+        /// <summary>The hunger of a new or woken child: only part full (0.10.2), so gorging is earned and nothing starts easier than before.</summary>
+        internal static float Fresh => Mathf.Clamp(StarveTime - BorrowedLightMod.GS.SwarmNewFor, 0f, StarveTime - 1f);
+
+        /// <summary>A bite's worth taken off a child's hunger (0.10.2: 30 s, up to full; before, any bite filled it).</summary>
+        internal static float AfterBite(float hunger) => Mathf.Max(0f, hunger - Mathf.Max(1f, BorrowedLightMod.GS.SwarmBiteBuys));
+
+        /// <summary>For the colours: how near starving, 0..1 over the last SwarmPaleOver seconds, whatever a full child has.</summary>
+        internal static float Nearness(float hunger)
+        {
+            float last = Mathf.Max(5f, BorrowedLightMod.GS.SwarmPaleOver);
+            return Mathf.Clamp01(1f - (StarveTime - hunger) / last);
+        }
+
+        // ---- The hungry's cry (0.10.2) ----
+
+        private static float lastCry = -10f;
+        private static AudioClip cry;
+        private static bool cryLooked;
+        private static int cries;
+
+        /// <summary>
+        /// 0.10.2 (user: the red flashing is hard to see in dark or misty themes): a child cries out as its flashing starts,
+        /// and again, higher, close to the end. Children who get there together share one cry. Told again only once fed back
+        /// above the mark.
+        /// </summary>
+        internal static void Cry(float hunger, ref int cried, string who)
+        {
+            float left = StarveTime - hunger;
+            GlobalSettings gs = BorrowedLightMod.GS;
+            int now = left <= gs.SwarmCryAgainAt ? 2 : left <= gs.SwarmCryAt ? 1 : 0;
+            if (now <= cried) { cried = now; return; }
+            if (!Hungering) return;
+            cried = now;
+            if (gs.SwarmCryVolume <= 0f || Time.time - lastCry < 1.5f) return;
+            lastCry = Time.time;
+            if (cry == null && !cryLooked)
+            {
+                cryLooked = true;
+                AudioClip[] loaded = Resources.FindObjectsOfTypeAll<AudioClip>();
+                cry = loaded.FirstOrDefault(c => c != null && c.name == gs.SwarmCrySound) ?? loaded.FirstOrDefault(c => c != null && c.name == "hatchling_charge");
+                if (cry == null) BorrowedLightMod.Instance.LogWarn($"Swarm: no {gs.SwarmCrySound} sound loaded for the hungry's cry");
+                else if (cry.name != gs.SwarmCrySound) BorrowedLightMod.Instance.LogWarn($"Swarm: no {gs.SwarmCrySound} sound loaded; the hungry cry with {cry.name}");
+            }
+            if (cry == null) return;
+            if (instance != null) instance.StartCoroutine(Yips(now == 2 ? 3 : 2, gs.SwarmCryPitch * (now == 2 ? 1.15f : 1f), gs.SwarmCryVolume));
+            if (cries++ < 12) BorrowedLightMod.Instance.Log($"Swarm: {who} cries out, {left:0} s from starving");
+        }
+
+        private static System.Collections.IEnumerator Yips(int times, float pitch, float volume)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                Sfx.PlayPitched(cry, volume, pitch, 0.35f);
+                yield return new WaitForSeconds(0.2f);
+            }
+        }
 
         public static void Hook()
         {
@@ -218,9 +321,9 @@ namespace BorrowedLight.Blessings
                     if (ls.SwarmGrimmLost > 0) RestoreGrimm();
                     BorrowedLightMod.Instance.Log("Swarm: off; the starved are given back");
                 }
-                if (grimmHunger[0] > 0f || grimmHunger[1] > 0f || grimms.Count > 0)
+                if (grimmHunger[0] >= 0f || grimmHunger[1] >= 0f || grimms.Count > 0)
                 {
-                    grimmHunger[0] = grimmHunger[1] = 0f;
+                    grimmHunger[0] = grimmHunger[1] = -1f;
                     foreach (PlayMakerFSM g in grimms) { tk2dSprite s = g != null ? g.GetComponent<tk2dSprite>() : null; if (s != null) s.color = Color.white; }
                     grimms.Clear();
                     patched.Clear();
@@ -394,6 +497,7 @@ namespace BorrowedLight.Blessings
                         foreach (PlayMakerFSM g in grimms) if (g != null && GrimmSlot(g) == slot) KeepAsleep(g);
                     continue;
                 }
+                if (grimmHunger[slot] < 0f) grimmHunger[slot] = Fresh;
                 int level = GuardianRewards.ChildLevel(slot);
                 bool out_ = false;
                 if (worn) foreach (PlayMakerFSM f in grimms) if (f != null && f.enabled && GrimmSlot(f) == slot && f.gameObject.activeInHierarchy) { out_ = true; break; }
@@ -402,8 +506,9 @@ namespace BorrowedLight.Blessings
                 {
                     grimmHunger[slot] += Time.deltaTime;
                     if (grimmHunger[slot] >= StarveTime) { GrimmStarves(slot, level); continue; }
+                    Cry(grimmHunger[slot], ref grimmCried[slot], slot == 0 ? "Grimmchild" : "Grimmchild's Mitosis twin");
                 }
-                Color c = HungerColour(grimmHunger[slot] / StarveTime, ref grimmPulse[slot]);
+                Color c = HungerColour(Nearness(grimmHunger[slot]), ref grimmPulse[slot]);
                 foreach (PlayMakerFSM g in grimms)
                 {
                     if (g == null || GrimmSlot(g) != slot) continue;
@@ -436,7 +541,7 @@ namespace BorrowedLight.Blessings
         private void GrimmStarves(int slot, int level)
         {
             LocalSettings ls = BorrowedLightMod.LS;
-            grimmHunger[slot] = 0f;
+            grimmHunger[slot] = Fresh;
             Run.RoomLog.ChildStarved();
             // The best it reached is kept, for its waking.
             ls.SwarmGrimmBest = Math.Max(ls.SwarmGrimmBest, level);
@@ -597,7 +702,7 @@ namespace BorrowedLight.Blessings
         internal static void GrimmFed(int slot)
         {
             if (!Active || GrimmAsleep(slot)) return;
-            grimmHunger[slot] = 0f;
+            if (grimmHunger[slot] >= 0f) grimmHunger[slot] = AfterBite(grimmHunger[slot]);
             if (!loggedFeed) { loggedFeed = true; BorrowedLightMod.Instance.Log("Swarm: Grimmchild fed (a flameball landed)"); }
         }
 
@@ -811,7 +916,7 @@ namespace BorrowedLight.Blessings
             SetAsleep(slot, false);
             ls.SwarmGrimmLost = GrimmStarvedCount();
             if (ls.SwarmGrimmLost == 0) ls.SwarmGrimmBest = 0;
-            grimmHunger[slot] = 0f;
+            grimmHunger[slot] = Fresh;
             return asleep;
         }
 
@@ -876,6 +981,10 @@ namespace BorrowedLight.Blessings
         private GameObject quarry;
         private float huntLeft, lookFor, unaimed;
         private static int hunts, givenUp;
+        private int cried;
+        private bool inherited;         // came with another's hunger, or the save's (0.10.4)
+        private float born;
+        private bool fed;               // resting after a bite, not after giving up on a foe
         // 0.9.300: on a foe without a bite landing, and the foe it gave up on for a moment.
         private DamageEnemies bite;
         private float touching, shunUntil;
@@ -916,7 +1025,11 @@ namespace BorrowedLight.Blessings
             All.Add(this);
             mode = Mode.Free;
             settled = false;
-            Hunger = 0f;
+            inherited = false;
+            born = Time.time;
+            cried = 0;
+            fed = false;
+            Hunger = DevouringSwarm.Fresh;
             // A room's hatchlings are made with the starved among them: unseen from the first frame
             // until it's known which they are (Settle, next frame, shows the rest).
             if (DevouringSwarm.Active && (DevouringSwarm.Carried.Any(c => c >= DevouringSwarm.StarveTime) || DevouringSwarm.PendingStarved > 0
@@ -951,8 +1064,16 @@ namespace BorrowedLight.Blessings
             bool leaving = gm != null && (gm.gameState != GlobalEnums.GameState.PLAYING || (HeroController.instance?.cState.transitioning ?? false));
             // Every child its own hunger (0.9.110): a Mitosis twin's goes along to the next room's
             // twins as an original's does to the next originals, starved or not.
-            if (DevouringSwarm.Active && settled && (leaving || (IsTwin && DevouringSwarm.LeavingRoom())))
-                (IsTwin ? DevouringSwarm.TwinCarried : DevouringSwarm.Carried).Add(Starved ? DevouringSwarm.StarveTime : Hunger);
+            // 0.10.4: gone any other way (its charm taken off, a hazard), it's kept just the same.
+            if (DevouringSwarm.Active && settled)
+            {
+                float hunger = Starved ? DevouringSwarm.StarveTime : Hunger;
+                SwarmHatchling heir = leaving ? null : All.FirstOrDefault(h => h != null && h.settled && !h.inherited && !h.Starved && h.IsTwin == IsTwin && Time.time - h.born < DevouringSwarm.HeirWithin);
+                if (heir != null) heir.Inherit(hunger);
+                else DevouringSwarm.Keep(IsTwin ? DevouringSwarm.TwinCarried : DevouringSwarm.Carried, hunger, 4);
+                if (!leaving && !DevouringSwarm.LeavingRoom()) DevouringSwarm.Handed("a hatchling", hunger, heir != null);
+            }
+            settled = false;
             // A pooled hatchling comes back as a new one: never with its mind switched off, never unseen.
             Show();
             if (mode != Mode.Free) Free();
@@ -991,15 +1112,20 @@ namespace BorrowedLight.Blessings
             {
                 Hunger += Time.deltaTime;
                 if (Hunger >= DevouringSwarm.StarveTime) Starve(true);
+                else DevouringSwarm.Cry(Hunger, ref cried, "a hatchling");
             }
             if (mode == Mode.Resting || mode == Mode.Waking)
             {
                 left -= Time.deltaTime;
-                if (left <= 0f) Free();
+                if (left <= 0f)
+                {
+                    if (mode == Mode.Resting && fed) Ready();
+                    Free();
+                }
             }
             if (mode == Mode.Sleeping) TickSleep();
             else if (sprite != null && mode != Mode.Starved)
-                sprite.color = DevouringSwarm.HungerColour(Hunger / DevouringSwarm.StarveTime, ref pulse);
+                sprite.color = DevouringSwarm.HungerColour(DevouringSwarm.Nearness(Hunger), ref pulse);
         }
 
         /// <summary>
@@ -1087,6 +1213,7 @@ namespace BorrowedLight.Blessings
             touching = 0f;
             quarry = null;
             mode = Mode.Resting;
+            fed = false;
             left = 1f;
             Hold(Clip("Fly"), false);
             if (givenUp++ < 8) BorrowedLightMod.Instance.Log($"Swarm: a hatchling couldn't bite {foe.name}; back to the Knight");
@@ -1120,11 +1247,20 @@ namespace BorrowedLight.Blessings
             {
                 Show();
                 Uncopy();
-                Hunger = DevouringSwarm.TakeHunger(DevouringSwarm.TwinCarried, ref DevouringSwarm.PendingTwinStarved);
+                Hunger = DevouringSwarm.TakeHunger(DevouringSwarm.TwinCarried, ref DevouringSwarm.PendingTwinStarved, out inherited);
             }
-            else Hunger = DevouringSwarm.TakeHunger(DevouringSwarm.Carried, ref DevouringSwarm.PendingStarved);
+            else Hunger = DevouringSwarm.TakeHunger(DevouringSwarm.Carried, ref DevouringSwarm.PendingStarved, out inherited);
             if (Hunger >= DevouringSwarm.StarveTime) Starve(false);
             else Show();   // not one of the starved after all
+        }
+
+        /// <summary>Come in another's place, a moment before that one went: its hunger is this one's.</summary>
+        private void Inherit(float hunger)
+        {
+            inherited = true;
+            Hunger = hunger;
+            cried = 0;
+            if (Hunger >= DevouringSwarm.StarveTime) Starve(false);
         }
 
         private void FixedUpdate()
@@ -1172,9 +1308,11 @@ namespace BorrowedLight.Blessings
         /// <summary>Its hit landed: a bite, not a burst.</summary>
         internal void Bitten()
         {
-            Hunger = 0f;
+            Hunger = DevouringSwarm.AfterBite(Hunger);
             mode = Mode.Resting;
-            left = Mathf.Max(0.5f, BorrowedLightMod.GS.SwarmBiteRest);
+            fed = true;
+            // Its hatching used to follow the rest, and it couldn't bite through that: without it, the rest is as much longer.
+            left = Mathf.Max(0.5f, BorrowedLightMod.GS.SwarmBiteRest) + HatchSeconds();
             Hold(Clip("Fly"), true);
             if (Dung) DungCloud();
             AudioClip eat = SwarmScout.EatClip;
@@ -1195,13 +1333,82 @@ namespace BorrowedLight.Blessings
             {
                 GameObject cloud = ReflectionHelper.GetField<KnightHatchling, GameObject>(kh, "dungExplosionPrefab");
                 if (cloud == null) { if (clouds++ == 0) BorrowedLightMod.Instance.LogWarn("Swarm: no dung cloud on this hatchling"); return; }
-                ObjectPoolExtensions.Spawn(cloud, transform.position);
-                if (clouds++ < 3) BorrowedLightMod.Instance.Log("Swarm: a dung hatchling's bite left its cloud");
+                // 0.10.2 (user): no camera shake, and a small burst for its explosion. A cloud of the Swarm's own, not one
+                // from the game's pool, so the base game's stays as it was; its machine hasn't started yet, and it
+                // removes itself when it's done.
+                GameObject own = Instantiate(cloud, transform.position, cloud.transform.rotation);
+                int hushed = 0;
+                foreach (PlayMakerFSM f in own.GetComponentsInChildren<PlayMakerFSM>(true))
+                    foreach (FsmState s in f.FsmStates)
+                        foreach (FsmStateAction a in s.Actions)
+                        {
+                            bool sound = a is HutongGames.PlayMaker.Actions.AudioPlayerOneShotSingle;
+                            bool shake = a is HutongGames.PlayMaker.Actions.SendEventByName e && e.sendEvent?.Value != null && e.sendEvent.Value.Contains("Shake");
+                            if (sound || shake) { a.Enabled = false; hushed++; }
+                        }
+                Shrink(own);
+                Destroy(own, 6f);   // in case its machine doesn't
+                Burst();
+                if (clouds++ < 3) BorrowedLightMod.Instance.Log($"Swarm: a dung hatchling's bite left its cloud ({hushed} of its own sounds and shakes off)");
             }
             catch (Exception e) { if (clouds++ == 0) BorrowedLightMod.Instance.LogWarn($"Swarm: no dung cloud: {e.Message}"); }
         }
 
         private static int clouds;
+
+        /// <summary>
+        /// 0.10.3 (user: still too big, and it flashes): the orange flash and the twelve bright streaks go, and the cloud
+        /// is SwarmCloudSize of the game's: what it hurts, how far its smoke spreads, each puff and how many there are.
+        /// The parts are taken out from under it, as its machine switches on all it holds.
+        /// </summary>
+        private static void Shrink(GameObject cloud)
+        {
+            foreach (Transform part in cloud.transform.Cast<Transform>().ToList())
+            {
+                if (part.GetComponent<ParticleSystem>() != null) continue;
+                part.gameObject.SetActive(false);
+                part.SetParent(null, true);
+                Destroy(part.gameObject);
+            }
+            float size = Mathf.Clamp(BorrowedLightMod.GS.SwarmCloudSize, 0.2f, 1f);
+            cloud.transform.localScale *= size;   // the circle that hurts, and the ring the smoke comes from
+            foreach (ParticleSystem smoke in cloud.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ParticleSystem.MainModule main = smoke.main;
+                main.startSizeMultiplier *= size;
+                main.startSpeedMultiplier *= size;
+                ParticleSystem.EmissionModule emission = smoke.emission;
+                emission.rateOverTimeMultiplier *= size;
+            }
+        }
+
+        /// <summary>The cloud's burst: a hatchling's own small one, quietly.</summary>
+        private void Burst()
+        {
+            object sound = typeof(KnightHatchling).GetField("explodeSound", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.GetValue(kh);
+            var clip = sound?.GetType().GetField("Clip")?.GetValue(sound) as AudioClip;
+            if (clip == null) { if (clouds == 0) BorrowedLightMod.Instance.LogWarn("Swarm: no burst sound for the dung cloud"); return; }
+            Sfx.Play(clip, BorrowedLightMod.GS.SwarmCloudVolume);
+        }
+
+        private static AudioClip ready;
+        private static bool readyLooked;
+        private static float lastReady = -10f;
+
+        /// <summary>0.10.2 (user): a quiet plop as a fed hatchling may bite again, in place of its whole hatching. Those ready together share one.</summary>
+        private static void Ready()
+        {
+            string want = BorrowedLightMod.GS.SwarmReadySound;
+            if (string.IsNullOrEmpty(want) || Time.time - lastReady < 0.25f) return;
+            lastReady = Time.time;
+            if (ready == null && !readyLooked)
+            {
+                readyLooked = true;
+                ready = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name == want);
+                if (ready == null) BorrowedLightMod.Instance.LogWarn($"Swarm: no {want} sound loaded for a hatchling ready again");
+            }
+            Sfx.PlayLoud(ready, BorrowedLightMod.GS.SwarmReadyVolume);
+        }
 
         /// <summary>
         /// Starving: fresh, it curls up ("Rest Start", as at a bench), drifts down to the floor and
@@ -1258,7 +1465,8 @@ namespace BorrowedLight.Blessings
         internal void Wake()
         {
             if (!Starved) return;
-            Hunger = 0f;
+            Hunger = DevouringSwarm.Fresh;
+            cried = 0;
             mode = Mode.Waking;
             HeroController hero = HeroController.instance;
             if (hero != null) transform.position = hero.transform.position + new Vector3(0.6f * side, 0.8f, 0f);
@@ -1321,6 +1529,9 @@ namespace BorrowedLight.Blessings
         /// <summary>Back to itself: its mind on, its damager back, no target left over.</summary>
         private void Free()
         {
+            // Woken from starving, it hatches again in full; anything else is only a return to its own mind.
+            bool anew = mode == Mode.Waking || mode == Mode.Sleeping || mode == Mode.Starved;
+            if (mode == Mode.Hunting) lookFor = Mathf.Max(lookFor, HatchSeconds());   // the pause its hatching made between hunts
             mode = Mode.Free;
             quarry = null;
             damagerOffNextFrame = false;
@@ -1328,9 +1539,44 @@ namespace BorrowedLight.Blessings
             Untarget();
             if (bite != null) bite.damageDealt = 0;   // its own mind sets it as it attacks
             if (damager != null && damagerWasActive) damager.SetActive(true);
-            if (kh != null) kh.enabled = true;
+            if (kh != null)
+            {
+                bool off = !kh.enabled;
+                kh.enabled = true;
+                if (off && !anew && gameObject.activeInHierarchy) CarryOn();
+            }
             Play(Clip("Fly"));
         }
+
+        /// <summary>
+        /// 0.10.2 (user): the game's hatchling takes its script being switched on for being born: unseen for a frame, then
+        /// flung out hatching, with the blood and the sound. Every bite's rest and every failed hunt ended that way.
+        /// The birth is stopped before it shows, and it's following the Knight, as after one.
+        /// </summary>
+        private void CarryOn()
+        {
+            try
+            {
+                kh.StopAllCoroutines();
+                ReflectionHelper.SetField<KnightHatchling, bool>(kh, "dreamSpawn", false);
+                var mr = GetComponent<MeshRenderer>();
+                if (mr != null) mr.enabled = true;
+                ParticleSystem motes = ReflectionHelper.GetField<KnightHatchling, ParticleSystem>(kh, "dungPt");
+                if (Dung && motes != null && !motes.isPlaying) motes.Play();
+                bool bench = PlayerData.instance != null && PlayerData.instance.GetBool(nameof(PlayerData.atBench));
+                System.Reflection.PropertyInfo state = typeof(KnightHatchling).GetProperty("CurrentState", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                state.SetValue(kh, Enum.Parse(state.PropertyType, bench ? "BenchRestStart" : "Follow"), null);
+            }
+            catch (Exception e)
+            {
+                if (!carryWarned) BorrowedLightMod.Instance.LogWarn($"Swarm: a hatchling couldn't just carry on, and hatches again: {e.Message}");
+                carryWarned = true;
+                kh.enabled = false;
+                kh.enabled = true;
+            }
+        }
+
+        private static bool carryWarned;
 
         private bool Dung => PlayerData.instance != null && PlayerData.instance.GetBool(nameof(PlayerData.equippedCharm_10));
         private string Clip(string name) => Dung && anim?.GetClipByName("D " + name) != null ? "D " + name : name;
@@ -1361,13 +1607,14 @@ namespace BorrowedLight.Blessings
     /// deity's own HUD icon, one for each charm with children starved, in the order Dream Nail +
     /// Down wakes them (the equipped charm row's). The Glowing Womb's shows how many of its
     /// hatchlings wait ("x2", Mitosis twins counted in; 0.9.105), Grimmchild's how many levels it
-    /// lost ("-1"). The first is bright when there's soul enough, and fills with soul while
-    /// focusing. A new arrival comes in from the left, red, and a new starving flashes its icon
+    /// lost ("-1"). The first is bright when there's soul enough. While the combo is held, a dark
+    /// circle lies over it and is wiped away clockwise, from the top; gone, the child wakes
+    /// (0.10.8; it filled with light from the bottom up before). A new arrival comes in from the left, red, and a new starving flashes its icon
     /// red; each one woken swells out of its icon and fades.
     /// </summary>
     internal sealed class SwarmQueueHud : MonoBehaviour
     {
-        private const float Size = 64f, Gap = 12f;
+        private const float Size = 64f, Gap = 12f, CircleSize = 68f;
         private static readonly Color Dim = new Color(0.45f, 0.45f, 0.52f, 0.85f);
         private static readonly Color Ready = new Color(0.95f, 0.95f, 1f, 1f);
         private static readonly Color Arrived = new Color(1f, 0.32f, 0.34f, 1f);
@@ -1378,8 +1625,8 @@ namespace BorrowedLight.Blessings
         {
             public int Charm;
             public int Count;
-            public RectTransform Rect, Fill;
-            public Image Icon, Glow;
+            public RectTransform Rect;
+            public Image Icon, Countdown;
             public Text Note, Down;   // how many wait (bottom right); Grimmchild's levels lost (top right, 0.9.111)
             public float Y, Enter, Flash, Pop, Leave = -1f;
         }
@@ -1413,7 +1660,8 @@ namespace BorrowedLight.Blessings
         {
             bool on = BorrowedLightMod.LS != null && DevouringSwarm.Active;
             // The queue is worked out ten times a second, not every frame (0.9.131: a new list each frame).
-            if (Time.unscaledTime >= nextQueue || !on)
+            // At once when one has just woken: the circle starts over on the next.
+            if (Time.unscaledTime >= nextQueue || !on || DevouringSwarm.JustWoke)
             {
                 nextQueue = Time.unscaledTime + 0.1f;
                 queue = on ? DevouringSwarm.Queue() : empty;
@@ -1505,21 +1753,23 @@ namespace BorrowedLight.Blessings
             e.Rect.anchoredPosition = new Vector2(-90f, y);
             e.Icon = IconImage(e.Rect, "Icon", charm);
 
-            // The soul filling it while the Knight focuses: the same icon, bright, shown from the bottom up.
-            var mask = new GameObject("Fill", typeof(RectTransform), typeof(RectMask2D));
-            mask.transform.SetParent(e.Rect, false);
-            e.Fill = mask.GetComponent<RectTransform>();
-            e.Fill.anchorMin = new Vector2(0f, 0f);
-            e.Fill.anchorMax = new Vector2(1f, 0f);
-            e.Fill.pivot = new Vector2(0.5f, 0f);
-            e.Fill.anchoredPosition = Vector2.zero;
-            e.Fill.sizeDelta = new Vector2(0f, 0f);
-            e.Glow = IconImage(e.Fill, "Glow", charm);
-            RectTransform g = e.Glow.rectTransform;
-            g.anchorMin = g.anchorMax = new Vector2(0.5f, 0f);
-            g.pivot = new Vector2(0.5f, 0f);
-            g.anchoredPosition = Vector2.zero;
-            g.sizeDelta = new Vector2(Size, Size);
+            // 0.10.8 (user): the time left until it wakes, a dark circle wiped away clockwise.
+            var dark = new GameObject("Countdown", typeof(RectTransform), typeof(Image));
+            dark.transform.SetParent(e.Rect, false);
+            RectTransform d = dark.GetComponent<RectTransform>();
+            d.anchorMin = d.anchorMax = d.pivot = new Vector2(0.5f, 0.5f);
+            d.anchoredPosition = Vector2.zero;
+            d.sizeDelta = new Vector2(CircleSize, CircleSize);
+            e.Countdown = dark.GetComponent<Image>();
+            e.Countdown.sprite = Disc();
+            e.Countdown.color = new Color(0f, 0f, 0f, Mathf.Clamp01(BorrowedLightMod.GS.SwarmCircleOpacity));
+            e.Countdown.raycastTarget = false;
+            e.Countdown.type = Image.Type.Filled;
+            e.Countdown.fillMethod = Image.FillMethod.Radial360;
+            e.Countdown.fillOrigin = (int)Image.Origin360.Top;
+            e.Countdown.fillClockwise = false;   // what's left runs back from the top, so the wiping goes clockwise
+            e.Countdown.fillAmount = 1f;
+            e.Countdown.enabled = false;
 
             // How many wait (or Grimmchild's levels lost), at the bottom right.
             e.Note = Hud.Label(e.Rect, "Count", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(16f, -10f), 26, TextAnchor.LowerRight);
@@ -1530,6 +1780,27 @@ namespace BorrowedLight.Blessings
                 e.Down.color = DownColour;
             }
             return e;
+        }
+
+        private static Sprite disc;
+
+        /// <summary>A plain white disc with a soft edge, made once.</summary>
+        private static Sprite Disc()
+        {
+            if (disc != null) return disc;
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float r = Mathf.Sqrt((x - (n - 1) / 2f) * (x - (n - 1) / 2f) + (y - (n - 1) / 2f) * (y - (n - 1) / 2f));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(n / 2f - 1f - r)));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            disc = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            return disc;
         }
 
         private static Image IconImage(RectTransform parent, string name, int charm)
@@ -1570,7 +1841,7 @@ namespace BorrowedLight.Blessings
             {
                 Entry e = line[i];
                 if (e.Rect == null) continue;
-                if (e.Icon.sprite == null) e.Icon.sprite = e.Glow.sprite = Economy.CharmExchange.Icon(e.Charm);
+                if (e.Icon.sprite == null) e.Icon.sprite = Economy.CharmExchange.Icon(e.Charm);
                 e.Enter = Mathf.MoveTowards(e.Enter, 1f, dt * 2.5f);
                 e.Flash = Mathf.MoveTowards(e.Flash, 0f, dt * 1.5f);
                 e.Pop = Mathf.MoveTowards(e.Pop, 0f, dt * 4f);
@@ -1583,9 +1854,10 @@ namespace BorrowedLight.Blessings
                 Color rest = first && soul >= DevouringSwarm.ReviveCost ? Ready : Dim;
                 Color c = Color.Lerp(Color.Lerp(Arrived, rest, ease), Arrived, e.Flash);
                 c.a *= ease;
-                e.Icon.color = c;
-                e.Fill.sizeDelta = new Vector2(0f, first ? Size * DevouringSwarm.ReviveProgress : 0f);
-                e.Glow.color = new Color(1f, 1f, 1f, ease);
+                bool waking = first && DevouringSwarm.Reviving;
+                e.Icon.color = waking ? new Color(1f, 1f, 1f, ease) : c;   // full brightness beneath the circle, for it to uncover
+                e.Countdown.enabled = waking;
+                if (waking) e.Countdown.fillAmount = 1f - DevouringSwarm.ReviveProgress;
                 e.Note.text = NoteFor(e);
                 e.Note.color = new Color(NoteColour.r, NoteColour.g, NoteColour.b, ease);
                 e.Note.rectTransform.localScale = Vector3.one * (1f + 0.45f * e.Pop);
@@ -1603,9 +1875,8 @@ namespace BorrowedLight.Blessings
                 if (e.Leave >= 1f) { Destroy(e.Rect.gameObject); leaving.RemoveAt(i); continue; }
                 float a = 1f - e.Leave;
                 e.Rect.localScale = Vector3.one * (1f + 0.6f * e.Leave);
-                e.Fill.sizeDelta = new Vector2(0f, Size);
+                e.Countdown.enabled = false;
                 e.Icon.color = new Color(1f, 1f, 1f, a);
-                e.Glow.color = new Color(1f, 1f, 1f, a);
                 e.Note.text = "";
                 if (e.Down != null) e.Down.text = "";
             }

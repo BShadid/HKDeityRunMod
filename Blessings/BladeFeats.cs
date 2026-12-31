@@ -52,7 +52,7 @@ namespace BorrowedLight.Blessings
         {
             FeatHud.Install();
             BladeOvercharge.Install();   // the second charge, for trained arts (0.9.160)
-            BladeEviscerate.Install();   // trained Great Slash (0.9.166)
+            ShadeStroke.Install();   // trained Great Slash (0.9.166)
             BladeIai.Install();          // trained Dash Slash: the delayed cut (0.9.170)
             BladeWard.Install();         // trained Cyclone Slash: the clash ward (0.9.178)
             Safety.GravityGuard.Install();   // a Knight left floating gets gravity back, and what left them is logged (0.9.185)
@@ -403,7 +403,7 @@ namespace BorrowedLight.Blessings
         private static string ArtName(string art) => art == "Cyclone" ? "Cyclone Slash" : art == "Great" ? "Great Slash" : art == "Dash" ? "Dash Slash" : art;
 
         /// <summary>The trained arts' own names (0.9.183), for the teaching's closing message.</summary>
-        internal static string TrainedName(string art) => art == "Cyclone" ? "Clash Ward" : art == "Great" ? "Eviscerate" : art == "Dash" ? "Passing Cut" : ArtName(art);
+        internal static string TrainedName(string art) => art == "Cyclone" ? "Clash Ward" : art == "Great" ? "Shade Stroke" : art == "Dash" ? "Passing Cut" : ArtName(art);
 
         /// <summary>The save's flag for an art (the game's own names: Great Slash is hasDashSlash, Dash Slash hasUpwardSlash).</summary>
         private static bool Knows(string art) => PlayerData.instance != null && PlayerData.instance.GetBool(
@@ -460,8 +460,49 @@ namespace BorrowedLight.Blessings
                 BorrowedLightMod.Instance.LogWarn($"Blade feats: no {npc} found in {scene} to spend a voucher with");
                 yield break;
             }
-            Hub.Talk.Make(master, npc, () => Line(npc, art), () => { if (!LS.BladeArtsTrained.Contains(art) && LS.BladeVouchers > 0) Ask(npc, art, master); }, once: false, replace: true);
+            bool Offered() => !LS.BladeArtsTrained.Contains(art) && LS.BladeVouchers > 0;
+            Hub.Talk.Make(master, npc, () => Line(npc, art), () => { if (Offered()) Ask(npc, art, master); }, once: false, replace: true,
+                first: () => Offered() ? TakeOut(HeroController.instance) : null);
             BorrowedLightMod.Instance.Log($"Blade feats: {npc} ({master.name}) will take a training voucher for {ArtName(art)}");
+        }
+
+        // ---- The voucher in the Knight's hands (0.10.15, user) ----
+        //
+        // Taken out (the quick map's own pose) before the Nailmaster says a word, held through their words, the Yes or No and
+        // the fade, and put away as the room comes back, before the rest of the talk. Until 0.10.15 it came out with the
+        // question and stayed out to the end.
+
+        private static bool voucherOut;
+
+        private static IEnumerator TakeOut(HeroController h)
+        {
+            if (h == null || voucherOut) yield break;
+            voucherOut = true;
+            yield return Hub.CorniferMap.HoldOut(h);
+            GameManager.instance.StartCoroutine(KeepOut(h));
+        }
+
+        /// <summary>The pose held, whatever the talk's own machines play on the Knight as one hands over to the next.</summary>
+        private static IEnumerator KeepOut(HeroController h)
+        {
+            string scene = GameManager.instance.sceneName, pose = Hub.CorniferMap.HeldClip(h);
+            tk2dSpriteAnimator an = h.GetComponent<tk2dSpriteAnimator>();
+            float free = 0f;   // a talk broken off somehow: the Knight isn't left walking about with it
+            while (voucherOut && free < 2.5f && h != null && an != null && pose != null && GameManager.instance != null && GameManager.instance.sceneName == scene)
+            {
+                if (an.CurrentClip == null || an.CurrentClip.name != pose) an.Play(pose);
+                free = h.acceptingInput && !h.controlReqlinquished ? free + Time.deltaTime : 0f;
+                yield return null;
+            }
+            if (free >= 2.5f || GameManager.instance == null || GameManager.instance.sceneName != scene) voucherOut = false;
+        }
+
+        private static IEnumerator PutAway(float after = 0f)
+        {
+            if (!voucherOut) yield break;
+            if (after > 0f) yield return new WaitForSeconds(after);
+            voucherOut = false;
+            yield return Hub.CorniferMap.PutAway(HeroController.instance);
         }
 
         /// <summary>
@@ -513,21 +554,19 @@ namespace BorrowedLight.Blessings
                         PlayMakerFSM.BroadcastEvent("BOX DOWN YN");
                         PlayMakerFSM.BroadcastEvent("BOX DOWN");
                         convo.SetState("Idle");
-                        ShowPrompt(master, true);
-                        HeroController h = HeroController.instance;
-                        if (h != null) { h.StartAnimationControl(); h.RegainControl(); }
+                        GameManager.instance.StartCoroutine(Declined(master));
                         BorrowedLightMod.Instance.Log($"Blade feats: {npc}'s offer declined; the voucher is kept");
                     }));
                 }
                 hero.RelinquishControl();
                 hero.StopAnimationControl();
-                // 0.9.221: the Knight faces the master and holds the voucher out (the quick map's
-                // pose), and the master's "Listen" is put away until it's over.
+                // 0.9.221: the Knight faces the master, the voucher in hand (TakeOut), and the master's "Listen" is
+                // put away until it's over.
                 if (master != null)
                 {
                     if (master.transform.position.x < hero.transform.position.x) hero.FaceLeft(); else hero.FaceRight();
                 }
-                GameManager.instance.StartCoroutine(Hub.CorniferMap.HoldOut(hero));
+                GameManager.instance.StartCoroutine(TakeOut(hero));   // nothing, if it's out already
                 ShowPrompt(master, false);
                 convo.SetState(ask);
                 ItemChanger.Util.YNUtil.OpenYNDialogue(master, $"Spend a training voucher on {ArtName(art)}?", true);
@@ -536,10 +575,20 @@ namespace BorrowedLight.Blessings
             catch (Exception e)
             {
                 BorrowedLightMod.Instance.LogWarn($"Blade feats: the Yes/No box couldn't open ({e.Message}); the voucher is spent without asking");
+                voucherOut = false;
                 HeroController h = HeroController.instance;
                 if (h != null) { h.StartAnimationControl(); h.RegainControl(); }
                 Train(npc, art, master);
             }
+        }
+
+        /// <summary>No: the voucher put away first, then the Knight is the player's again.</summary>
+        private static IEnumerator Declined(GameObject master)
+        {
+            yield return PutAway();
+            ShowPrompt(master, true);
+            HeroController h = HeroController.instance;
+            if (h != null) { h.StartAnimationControl(); h.RegainControl(); }
         }
 
         private static void CloseBoxesAndHud()
@@ -597,6 +646,7 @@ namespace BorrowedLight.Blessings
             HeroController hero = HeroController.instance;
             if (convo == null || hero == null || !convo.FsmStates.Any(x => x.Name == "Roar"))
             {
+                voucherOut = false;
                 BorrowedLightMod.Instance.LogWarn($"Blade feats: no teaching to play for {npc} ({(convo == null ? "no conversation machine" : "no Roar state")})");
                 Run.FinaleCard.Show($"{npc.ToUpperInvariant()}'S DOJO", ArtName(art).ToUpperInvariant(), "Trained, by the Blade's mark.");
                 yield break;
@@ -616,7 +666,14 @@ namespace BorrowedLight.Blessings
             while (Time.time - began < 45f && convo != null)
             {
                 string now = convo.ActiveStateName;
-                if (now != last) { path.Add(now); last = now; stateAt = Time.time; }
+                if (now != last)
+                {
+                    path.Add(now);
+                    last = now;
+                    stateAt = Time.time;
+                    // The cutscene and its message over: the room fades back in over a second, and the voucher goes as it's seen.
+                    if (now == "Fade Back") StartCoroutineOn(PutAway(0.6f));
+                }
                 if (now == "Talk End" || now == "Talk Finish" || now == "End" || now == "Idle" || now == "Repeat") break;
                 // The message read and gone, with the machine left waiting on it: on to the bow.
                 if (now == "Get Msg" && Time.time - stateAt > 1f && !finishing)
@@ -629,6 +686,7 @@ namespace BorrowedLight.Blessings
             float took = Time.time - began;
             finishing = false;
             yield return new WaitForSeconds(0.5f);
+            yield return PutAway();   // if the room never faded back as it should
             wordsFor = null;
             SlideHud("IN");
             hero = HeroController.instance;
@@ -747,7 +805,7 @@ namespace BorrowedLight.Blessings
             else if (low.Contains("concentrate energy into the nail")) now = "past the first ring, until a second one forms.";
             else if (low.StartsWith("release the button"))
                 now = art == "Dash" ? "Release while dashing to cut clean through the first foe in your path."
-                    : art == "Great" ? "Release to strike every foe within reach, one after another."
+                    : art == "Great" ? "Release to paint a stroke across every foe within reach, one after another."
                     : "Release while holding up or down to spin a ward that turns blows aside.";
             if (wordsLogged.Add(sheet + "/" + key))
                 BorrowedLightMod.Instance.Log($"Blade feats: the teaching asked for {sheet}/{key}: \"{orig}\"{(now != orig ? $" -> \"{now}\"" : "")}");

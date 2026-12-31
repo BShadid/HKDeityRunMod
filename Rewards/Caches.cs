@@ -4,6 +4,7 @@ using ItemChanger;
 using ItemChanger.Internal;
 using ItemChanger.Locations;
 using ItemChanger.Placements;
+using ItemChanger.UIDefs;
 using ItemChanger.Util;
 using UnityEngine;
 
@@ -83,6 +84,13 @@ namespace BorrowedLight.Rewards
                     flingType = FlingType.DirectDeposit,   // stay put: a fling could land in a pit
                 };
                 AbstractPlacement p = location.Wrap();
+                // 0.10.3: Kingsoul is no ordinary charm item. ItemChanger hands it out in steps, the White Fragment
+                // first, so an offer of Kingsoul gave half a charm that does nothing. Without the steps it's whole.
+                if (item is ItemChanger.Items.WhiteFragmentItem) item.RemoveTags<ItemChanger.Tags.ItemChainTag>();
+                // 0.10.2: the prompt names the charm by its preview name, so what it costs to wear and trades as goes there.
+                int charm = item is ItemChanger.Items.WhiteFragmentItem ? 36 : Economy.CharmExchange.NumberOf(cache.options[i]);
+                if (charm > 0 && item.UIDef is MsgUIDef shown && !(shown is SplitUIDef))
+                    item.UIDef = new SplitUIDef { name = shown.name, shopDesc = shown.shopDesc, sprite = shown.sprite, preview = new OfferedCharmName { charm = charm, own = shown.name } };
                 p.Add(item);
                 // The free cost gives each option a Yes/No prompt naming it, so the player can look first.
                 if (p is ISingleCostPlacement priced) priced.Cost = new ChoiceCost { cacheId = cache.cacheId };
@@ -105,6 +113,17 @@ namespace BorrowedLight.Rewards
 
             BorrowedLightMod.Instance.Log($"Opened cache {cache.cacheId} in {scene}: {string.Join(", ", cache.options)}" +
                 (cache.picks > 1 ? $" (take {cache.picks})" : ""));
+        }
+
+        /// <summary>0.10.16: an opened cache's choice undone (its descent was abandoned): every option lies where it was laid out, to choose from again.</summary>
+        internal static void LayOutAgain(string cacheId)
+        {
+            string groupPrefix = $"{Prefix}{cacheId}_";
+            foreach (AbstractPlacement p in Ref.Settings.GetPlacements().Where(p => p.Name.StartsWith(groupPrefix)))
+            {
+                foreach (AbstractItem item in p.Items) item.RefreshObtained();
+                if (p is ISingleCostPlacement priced) priced.Cost = new ChoiceCost { cacheId = cacheId };   // the one taken had been agreed to: ask again
+            }
         }
 
         private static int Stable(string s)
@@ -131,8 +150,14 @@ namespace BorrowedLight.Rewards
         /// </summary>
         private static List<float> SpreadAround(Vector3 hero, int count)
         {
-            float leftRoom = Room(hero, Vector2.left);
-            float rightRoom = Room(hero, Vector2.right);
+            float leftRoom = Room(hero, Vector2.left, 0.6f);
+            float rightRoom = Room(hero, Vector2.right, 0.6f);
+            // 0.10.2: short of room, they may lie nearer the edge, so there's more between them.
+            if (Spacing * (count - 1) > leftRoom + rightRoom)
+            {
+                leftRoom = Room(hero, Vector2.left, 0.25f);
+                rightRoom = Room(hero, Vector2.right, 0.25f);
+            }
             var xs = new List<float>();
             if (count <= 1) { xs.Add(hero.x); return xs; }
 
@@ -151,7 +176,7 @@ namespace BorrowedLight.Rewards
         }
 
         /// <summary>How far the floor runs from the Knight in one direction, short of a wall and of a drop.</summary>
-        private static float Room(Vector3 from, Vector2 direction)
+        private static float Room(Vector3 from, Vector2 direction, float margin)
         {
             RaycastHit2D wall = Physics2D.Raycast(from, direction, 10f, TerrainMask);
             float limit = wall.collider != null ? Mathf.Max(0f, wall.distance - 0.8f) : 10f;
@@ -165,7 +190,7 @@ namespace BorrowedLight.Rewards
                 Vector2 probe = new Vector2(from.x + direction.x * d, from.y);
                 RaycastHit2D down = Physics2D.Raycast(probe, Vector2.down, from.y - floorY + 1.5f, TerrainMask);
                 if (down.collider == null || down.point.y < floorY - 1f)
-                    return Mathf.Max(0f, d - step - 0.6f);   // the edge, less a margin
+                    return Mathf.Max(0f, d - step - margin);   // the edge, less a margin
             }
             return limit;
         }
@@ -206,6 +231,29 @@ namespace BorrowedLight.Rewards
             }
             BorrowedLightMod.Instance.Log($"Chose {args.Item?.name} from {cacheId}" + (picks > 1 ? $" ({chosen} of {picks}; the rest fade)" : ""));
         }
+    }
+
+    /// <summary>
+    /// A charm on offer, as its prompt names it (0.10.2): its name, then its notches under the blessing and its trade value
+    /// (Hub/CharmWorth.cs). Saved by ItemChanger, so public fields and a parameterless constructor.
+    /// </summary>
+    public class OfferedCharmName : IString
+    {
+        public int charm;
+        public IString own;   // the item's own name (0.10.3; null in offers opened before)
+
+        [Newtonsoft.Json.JsonIgnore]
+        public string Value
+        {
+            get
+            {
+                // Without ItemChanger's " [3]" after it: the line below says the same.
+                string name = System.Text.RegularExpressions.Regex.Replace(own?.Value ?? Economy.CharmExchange.Name(charm), @"\s*\[\d+\]$", ""), worth = Hub.CharmWorth.Line(charm);
+                return worth == null ? name : $"{name}\n{worth}";
+            }
+        }
+
+        public IString Clone() => new OfferedCharmName { charm = charm, own = own?.Clone() };
     }
 
     /// <summary>

@@ -207,15 +207,16 @@ namespace BorrowedLight.Blessings
                 releasedLevel2 = false;
                 bool trained = LS != null && LS.BladeArtsTrained.Contains(kv.Key);
                 BorrowedLightMod.Instance.Log($"Blade overcharge: {kv.Key} Slash let go from the second charge ({(trained ? "trained" : "not trained: as usual")})");
+                try { Released?.Invoke(kv.Key, trained); }
+                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Blade overcharge: {e}"); }
                 if (trained)
                 {
                     // Dash Slash's is put up by the delayed cut (0.9.173): at its first foe, in step with the
                     // flash, or as the dash ends if it meets none.
-                    if (kv.Key == "Dash") { }
+                    // Great Slash's stays away while the Shade Stroke paints (0.10.15, user): a white crescent under black ink.
+                    if (kv.Key == "Dash" || (kv.Key == "Great" && ShadeStroke.Painting)) { }
                     else Backdrop(kv.Key, releasedPos);   // returns the picture; not needed here
                 }
-                try { Released?.Invoke(kv.Key, trained); }
-                catch (Exception e) { BorrowedLightMod.Instance.LogError($"Blade overcharge: {e}"); }
             }
         }
 

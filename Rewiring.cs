@@ -41,6 +41,8 @@ namespace BorrowedLight
             foreach (TransitionPoint tp in ExitsIn(scene))
             {
                 if (!tp.isADoor || !LoopChain.TryGetTarget(scene, tp.gameObject.name, out _)) continue;
+                // 0.10.6: a dream's way in is no door. Won near it, the dream sent the Knight out of the well, not to Grimm's tent.
+                if (tp.gameObject.name.StartsWith("door_dream")) continue;
                 Collider2D c = tp.GetComponent<Collider2D>();
                 Vector2 at = c != null && c.enabled ? (Vector2)c.bounds.ClosestPoint(hero.transform.position) : (Vector2)tp.transform.position;
                 float d = Vector2.Distance(at, hero.transform.position);

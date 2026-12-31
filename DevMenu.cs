@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using BorrowedLight.Challenges;
@@ -23,6 +24,20 @@ namespace BorrowedLight
                 description: "Courses open any time between descents, as often as you like; no deaths on them",
                 saver: v => { BorrowedLightMod.GS.DevMode = v == 1; BorrowedLightMod.Instance.Log($"Dev mode {(v == 1 ? "on" : "off")}"); },
                 loader: () => BorrowedLightMod.GS.DevMode ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Play deity intro sequences",
+                values: new[] { "No", "Yes" },
+                description: "At the start of a run: the blessing's poem, its opening and the credits (the Shell's, so far)",
+                saver: v => { BorrowedLightMod.GS.DeityIntros = v == 1; BorrowedLightMod.Instance.Log($"Deity intro sequences {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.DeityIntros ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Tithe marks by the cards",
+                values: new[] { "Hidden", "Shown" },
+                description: "On the blessing menu: the tithes of each blessing's best run, beside its card",
+                saver: v => { BorrowedLightMod.GS.CardTitheMarks = v == 1; BorrowedLightMod.Instance.Log($"Tithe marks by the cards {(v == 1 ? "shown" : "hidden")}"); },
+                loader: () => BorrowedLightMod.GS.CardTitheMarks ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Copper Nail over skins",
@@ -130,6 +145,13 @@ namespace BorrowedLight
                 loader: () => BorrowedLightMod.GS.TestFinale ? 1 : 0),
 
             new IMenuMod.MenuEntry(
+                name: "Unlock all difficulties",
+                values: new[] { "Off", "On" },
+                description: "Testing: any blessing starts at any difficulty, with as much of it as is built (Zealot plays as Devout)",
+                saver: v => { BorrowedLightMod.GS.UnlockAllDifficulties = v == 1; BorrowedLightMod.Instance.Log($"Dev: all difficulties {(v == 1 ? "unlocked" : "as found")}"); },
+                loader: () => BorrowedLightMod.GS.UnlockAllDifficulties ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
                 name: "All tithes found",
                 values: new[] { "Off", "On" },
                 description: "Testing: every built tithe can be chosen on the Tithes menu",
@@ -137,11 +159,25 @@ namespace BorrowedLight
                 loader: () => BorrowedLightMod.GS.UnlockAllTithes ? 1 : 0),
 
             new IMenuMod.MenuEntry(
+                name: "Show wins",
+                values: new[] { "Off", "Everything", "With all tithes", "A mix" },
+                description: "Testing: the blessing menu as if these runs had been won",
+                saver: v => { BorrowedLightMod.GS.TestWins = v; BorrowedLightMod.Instance.Log($"Dev: show wins {v}"); },
+                loader: () => Math.Min(BorrowedLightMod.GS.TestWins, 3)),
+
+            new IMenuMod.MenuEntry(
                 name: "Tablet every descent",
                 values: new[] { "Off", "On" },
                 description: "Testing: from the next new descent, each holds a tithe's tablet, found ones too",
                 saver: v => { BorrowedLightMod.GS.TestTablets = v == 1; BorrowedLightMod.Instance.Log($"Dev: tablet every descent {(v == 1 ? "on" : "off")}"); },
                 loader: () => BorrowedLightMod.GS.TestTablets ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Echo next descent",
+                values: new[] { "Off", "On" },
+                description: "Testing: each new descent ends as descent 12 does, in a beaten guardian's dream. Dying there is real",
+                saver: v => { BorrowedLightMod.GS.TestEcho = v == 1; BorrowedLightMod.Instance.Log($"Dev: echo next descent {(v == 1 ? "on" : "off")}"); },
+                loader: () => BorrowedLightMod.GS.TestEcho ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Dream loops now",

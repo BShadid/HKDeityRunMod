@@ -38,7 +38,7 @@ A run is twelve descents from Dirtmouth, then one final fight.
 3. **Find the ability.** Each descent places one new ability along its path. Earlier rooms hide locked side branches that only that ability opens, each ending in a reward.
 4. **Beat the guardian.** The descent ends at a guardian. When it falls, you choose its reward (a charm, plus a charm notch, Pale Ore or a stronger Grimmchild) and every exit leads home.
 5. **Spend it in Dirtmouth.** A report grades the descent. Back in town, the folk you rescued along the way open shops, a charm exchange and the Nailmasters' dojos.
-6. **Face the Pure Vessel.** After the twelfth descent, the well leads to a dream fight in Godhome. Win and the run is complete, and the well keeps going into Godhome's hardest fights.
+6. **Face the Pure Vessel.** The twelfth descent ends in a dream: one of the guardians you've beaten, as something fiercer remembers it. The empty, grassy corridor before a dream is your last chance to turn back or change your build. After it, the well leads to a dream fight in Godhome. Win and the run is complete, and the well keeps going into Godhome's hardest fights.
 
 ### Guardians by descent
 
@@ -47,7 +47,8 @@ A run is twelve descents from Dirtmouth, then one final fight.
 | 1–3 | False Knight, Hornet Protector, Gruz Mother, Brooding Mawlek, Massive Moss Charger |
 | 4–6 | Mantis Lords, Dung Defender, Crystal Guardian, Broken Vessel |
 | 7–9 | Soul Master, Flukemarm, Nosk, Hive Knight |
-| 10–12 | Watcher Knights, Traitor Lord, Hornet Sentinel, Enraged Guardian, The Collector |
+| 10–11 | Watcher Knights, Traitor Lord, Hornet Sentinel, Enraged Guardian, The Collector |
+| 12 | The dream of a guardian you've already beaten this run |
 
 A guardian never repeats within a run, and you only meet one you can beat with the abilities you'll have by then.
 
@@ -55,7 +56,8 @@ A guardian never repeats within a run, and you only meet one you can beat with t
 
 - **Each foe pays Geo once a descent.** Foes that come back when you re-enter a room drop nothing the second time.
 - **A descent is all or nothing.** Save and quit inside one and you wake on the Dirtmouth bench. You keep the ability you found, but the Geo goes back and the next drop replays the same descent, so you can't reroll a bad one.
-- **Tithes make runs harder by choice.** Tablets found in descents unlock optional challenges, such as The Hunt, where a Shade chases you once you fall behind. Clear the descent and that tithe is yours to switch on in later runs. Each blessing also has a tithe of its own; once you've found one, **Devout** on the blessing menu switches them on.
+- **Every charm has two numbers.** Its notches are what it takes to wear, as your blessing sets them. Its trade value is what Divine and the exchange machine go by, and no blessing changes it.
+- **Tithes make runs harder by choice.** Tablets found in descents unlock optional challenges, such as The Hunt, where a Shade chases you once you fall behind. Clear the descent and that tithe is yours to switch on in later runs. Each blessing also has a tithe of its own; once you've found it, it's what makes a **Devout** run, one step up from Follower on the blessing menu's **difficulty** slider. A box round a blessing's card means you've won with it at that difficulty, and the marks beside it are the tithes you had on.
 
 ## The deities
 
@@ -64,7 +66,7 @@ Each deity makes some charms cheaper and others dearer, and offers two favors yo
 | Deity | Motto | Cheaper | Dearer | Medium favor | Hard favor |
 | --- | --- | --- | --- | --- | --- |
 | The Blade | The nail is enough | Nail charms, 1 less | Spell and soul charms, 1 more | **Restless:** each parry adds 3% attack speed, up to 30%, until you Focus or rest | **Deep Cut:** nail hits wound foes, up to 60% more nail damage on one |
-| The Sage | Power drawn from soul | Spell and soul charms, 1 less; spells arrive fully upgraded | Nail charms, 1 more | **Quickened:** spells cast 30% faster | **Stormblade:** with 33 soul, nail arts call down lightning; and **Storm Cloak:** for 99 soul, turn back the next 3 blows |
+| The Sage | Power drawn from soul | Spell and soul charms, 1 less; spells arrive fully upgraded | Nail charms, 1 more | **Quickened Mind:** chain different spells, and each that hits gives back up to two thirds of its soul; being hurt breaks the chain, and so do 5 seconds without a hit | **Stormblade:** with 33 soul, nail arts call down lightning; and **Storm Cloak:** for 99 soul, turn back the next 3 blows |
 | The Shell | Endure, and endure | Defense charms, 1 less | Nail charms, 1 more; nail upgrades cost 50% more | **Lifeseed Graft:** throw lifeseeds that feed on foes; pop them with a nail art to get the mask back | **Bulwark:** brace behind a shield that stuns what strikes it |
 | The Brood | Never fight alone | Brood charms, 1 less; Grimmchild is free, and Glowing Womb's hatchlings cost no soul | Mobility charms, 1 more | **Broodmother:** 1-notch brood charms are free | **Mitosis:** hatchlings, weaverlings and Grimmchild come in twos |
 | The Excess | More than you can bear | The 3 guardians without a notch give a Charm Token: copy a charm at the exchange machine; worn together, the pair doubles its effect | Guardians give 4 notches in a run, not 7 | **Unbearable:** overcharm a second time | **Excess Pays:** 10% more damage for every notch over the limit |
@@ -92,7 +94,6 @@ Each deity makes some charms cheaper and others dearer, and offers two favors yo
 Borrowed Light is in beta, so expect rough edges.
 
 - The finale and some guardian fights are still being tested in play.
-- Descent 12 draws from the descent 10–11 guardians until its own guardian is built.
 - Placeholder art stands in for the deity portraits.
 
 **Reporting a bug:** open an issue on [GitHub](https://github.com/BShadid/HKDeityRunMod/issues) with what happened, your deity, and your `ModLog.txt` from the game's save folder. The mod logs each descent in detail, so the log usually shows the cause.

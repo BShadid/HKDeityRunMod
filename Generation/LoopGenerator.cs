@@ -483,6 +483,29 @@ namespace BorrowedLight.Generation
         }
 
         /// <summary>
+        /// 0.10.2 (user: three charms bunched on a tiny ledge in Fungus3_26, one hard to tell from the next): spots with
+        /// under 4 tiles of floor from wall or edge to wall or edge, measured from the game's own rooms. A charm shrine
+        /// is never put on one, as its charms lie 1.6 apart; an ability, being one thing, still may be. A set, not an
+        /// array: see RandoDataLoader.PickupPools.
+        /// </summary>
+        public static readonly HashSet<string> TooNarrowForShrine = new HashSet<string>
+        {
+            "Hallownest_Seal-Fog_Canyon_East", "Geo_Rock-Cliffs_Main_4", "Geo_Rock-Crossroads_Before_Fungal_Dupe_2",
+            "Geo_Rock-Cliffs_Main_2", "Geo_Rock-Crossroads_Aspid_Arena_Dupe_2", "Geo_Rock-Crossroads_Aspid_Arena",
+            "Geo_Rock-Greenpath_Waterfall", "Thorns_of_Agony", "Geo_Rock-Greenpath_Obbles_Fool_Eater",
+            "Geo_Rock-Above_Mantis_Lords_2", "Geo_Rock-Crystal_Peak_Mimic_Grub", "Geo_Rock-Above_Mask_Maker_2",
+            "Geo_Rock-Greenpath_Hunter's_Journal", "Crystal_Heart", "Geo_Rock-Greenpath_Below_Toll",
+            "Geo_Rock-Deepnest_By_Mantis_Lords_Requires_Claw_3", "Geo_Rock-City_of_Tears_Lemm", "Geo_Rock-King's_Station",
+            "Geo_Rock-Greenpath_Below_Hornet", "Geo_Rock-Mantis_Village_Above_Claw_Dupe", "Geo_Rock-Love_Key",
+            "Geo_Rock-Below_Gorb_Dupe", "Vessel_Fragment-Stag_Nest", "Geo_Rock-Cliffs_Main_1",
+            "Geo_Rock-Beast's_Den_Below_Herrah", "Geo_Rock-Abyss_1", "Geo_Rock-Abyss_2",
+            "Geo_Rock-Basin_Tunnel", "Geo_Rock-Waterways_Tuk", "Geo_Rock-Hive_Outside_Bench",
+            // No floor found under these in the room's files.
+            "Geo_Rock-Crossroads_Aspid_Arena_Dupe_1", "Geo_Rock-Fungal_Below_Shrumal_Ogres", "Geo_Rock-Fungal_After_Cornifer",
+            "Geo_Rock-Crystal_Peak_Dive_Egg_Dupe", "Geo_Rock-Abyss_3", "Flukenest",
+        };
+
+        /// <summary>
         /// The loop's charm shrine: a pickup spot on the main path, reachable with what the player
         /// has at that point, other than the ability's spot. Any room will do.
         /// </summary>
@@ -493,7 +516,7 @@ namespace BorrowedLight.Generation
             {
                 int room = i + 1;
                 foreach (string spot in State(chain[i].Key, chain[i].Value, ItemsFor(room)).Pickups)
-                    if (spot != abilityLocation) spots.Add(new KeyValuePair<int, string>(room, spot));
+                    if (spot != abilityLocation && !TooNarrowForShrine.Contains(spot)) spots.Add(new KeyValuePair<int, string>(room, spot));
             }
             if (spots.Count == 0)
             {
@@ -518,7 +541,7 @@ namespace BorrowedLight.Generation
                 string scene = chain[i].Key, entry = chain[i].Value;
                 IReadOnlyDictionary<string, int> items = ItemsFor(i + 1);
                 foreach (var rock in State(scene, entry, items).Rocks)
-                    if (rock.Key != abilityLocation && Leads(scene, entry, rock.Value, GateOf(links[i].Exit), items)) spots.Add(new KeyValuePair<int, string>(i + 1, rock.Key));
+                    if (rock.Key != abilityLocation && !TooNarrowForShrine.Contains(rock.Key) && Leads(scene, entry, rock.Value, GateOf(links[i].Exit), items)) spots.Add(new KeyValuePair<int, string>(i + 1, rock.Key));
             }
             if (spots.Count == 0) return;
             var pick = spots[new Random(unchecked(seed * 13 + 0x60CC)).Next(spots.Count)];

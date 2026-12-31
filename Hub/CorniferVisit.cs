@@ -62,7 +62,7 @@ namespace BorrowedLight.Hub
             {
                 string entry = layout.MainPath[i].Entry;
                 string g = GateOf(entry);
-                if (SceneOf(entry) == layout.GuardianScene || SceneOf(entry) == lostScene) continue;
+                if (SceneOf(entry) == layout.GuardianScene || SceneOf(entry) == lostScene || SceneOf(entry) == LoopPlans.DreamThreshold) continue;
                 if (!(g.StartsWith("left") || g.StartsWith("right"))) continue;
                 candidates.Add(i);
             }

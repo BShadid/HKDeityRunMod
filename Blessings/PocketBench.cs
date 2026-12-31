@@ -176,6 +176,7 @@ namespace BorrowedLight.Blessings
             if (ls == null || !ls.PocketVisit) return false;
             int spent = ls.PocketGeoOut - (PlayerData.instance?.geo ?? ls.PocketGeoOut);
             ls.LoopStartGeo -= spent;
+            Economy.LoopCharms.VisitEnds(ls);
             ls.PocketVisit = false;
             ls.LoopActive = true;
             BorrowedLightMod.Instance.Log($"Pocket bench: the game loaded during a visit to Dirtmouth; the descent counts as abandoned{(spent > 0 ? $" ({spent} Geo spent in town stays spent)" : "")}");
@@ -505,6 +506,7 @@ namespace BorrowedLight.Blessings
             PlayerData pd = PlayerData.instance;
             soulKept = pd.MPCharge + pd.MPReserve;
             LS.PocketGeoOut = pd.geo;
+            Economy.LoopCharms.VisitBegins();
             departedAt = Time.time;
             LS.PocketVisit = true;
             LS.LoopActive = false;
@@ -546,6 +548,7 @@ namespace BorrowedLight.Blessings
             soulKept = pd.MPCharge + pd.MPReserve;
             int spent = LS.PocketGeoOut - pd.geo;
             LS.LoopStartGeo -= spent;   // Geo spent in town isn't the descent's loss
+            Economy.LoopCharms.VisitEnds(LS);
             float away = Time.time - departedAt;
             if (departedAt > 0f) BorrowedLightMod.Instance.ShiftLoopClock(away);
             LS.PocketVisit = false;

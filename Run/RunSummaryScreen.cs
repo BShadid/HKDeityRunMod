@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -116,16 +117,19 @@ namespace BorrowedLight.Run
 
             Label(won ? "THE PURE VESSEL FALLS" : "RUN OVER", heading, 64, new Vector2(0, 380), TextAnchor.MiddleCenter, won ? gold : white, 1600f);
             Label(won ? (alone ? "A vessel that answers to no god, and still not empty" : "A vessel blessed, and not emptied")
-                      : ls.FinaleOutcome == "lost" ? "The god-made vessel still stands" : "The descent ends here",
+                      : ls.FinaleOutcome == "lost" ? "The god-made vessel still stands" : Endless.FellTo != null ? $"The descent ends in a dream: {Endless.FellTo}" : "The descent ends here",
                 body, 36, new Vector2(0, 300), TextAnchor.MiddleCenter, grey, 1600f);
 
             int total = Finale.TotalSeconds();
             string time = total < 0 ? "—" : total >= 3600 ? $"{total / 3600}:{total % 3600 / 60:00}:{total % 60:00}" : $"{total / 60}:{total % 60:00}";
             string grades = ls.LoopReports.Count == 0 ? "—" : string.Join("  ", ls.LoopReports.Select(r => r.Grade ?? "?"));
+            // The difficulty stands with the blessing, apart from the tithes (0.10.10).
+            bool devout = Tithes.DifficultyOf(ls.Tithes, ls.Deity ?? "Alone") >= Blessings.BestWin.Devout;
+            List<string> chosen = Tithes.Chosen(ls.Tithes);
             string favors = !ls.LeftFavor && !ls.RightFavor ? "none" : ls.LeftFavor && ls.RightFavor ? "both" : ls.LeftFavor ? "Medium" : "Hard";
             var rows = new (string, string, Color)[]
             {
-                ("Blessing", deityName, white),
+                ("Blessing", devout ? $"{deityName}, Devout" : deityName, devout ? gold : white),
                 ("Descents cleared", $"{ls.LoopsCompleted} of {BorrowedLightMod.GS.FinaleAfterLoop}", white),
                 ("Pure Vessel", ls.FinaleOutcome == "won" ? "defeated" : ls.FinaleOutcome == "lost" ? "fell to it" : "not reached", ls.FinaleOutcome == "won" ? gold : ls.FinaleOutcome == "lost" ? red : grey),
                 ("Grades", grades, white),
@@ -133,8 +137,7 @@ namespace BorrowedLight.Run
                 ("Folk sent home", $"{ls.Rescued.Count}", white),
                 ("Challenges cleared", alone ? "—" : favors, white),
                 ("Nightmares", ls.Nightmares == 0 ? "none" : ls.Nightmares.ToString(), ls.Nightmares == 0 ? white : red),
-                ("Tithes", ls.Tithes == null || ls.Tithes.Count == 0 ? "none" : $"{Tithes.Names(ls.Tithes)} (weight {Tithes.Weight(ls.Tithes)})",
-                    ls.Tithes == null || ls.Tithes.Count == 0 ? white : gold),
+                ("Tithes", chosen.Count == 0 ? "none" : Tithes.Names(chosen), chosen.Count == 0 ? white : gold),
             };
             float y = 180f;
             foreach (var (label, value, color) in rows)

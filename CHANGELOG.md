@@ -4,6 +4,258 @@ Every build's notes, newest first. The mod was called Deity Run until 0.9.224. W
 
 **How the numbers work, from 0.10.0:** the middle number is a milestone on the [road to 1.0](docs/ROAD_TO_1.0.md), and the last one counts the builds within it, starting over at 0. 0.10 comes after 0.9.
 
+## 0.10.26
+
+**Quickened Mind's chain has to be earned.** (User.)
+
+- **It's forgotten after 5 seconds without a spell doing harm**, so it won't last from one fight to the next. The white drains out of the marks as the time runs, and any spell that hurts a foe fills them again.
+- **Any damage to the Knight breaks it**, to begin with. The marks shake. A blow that Storm Cloak turns back does no damage, so the chain holds.
+- A spell already on its way is still paid what it was promised.
+- Its description says so.
+
+New settings: `QuickenedMindHold`, `QuickenedMindHurtBreaks`.
+
+## 0.10.25
+
+- **Quickened Mind is the color of the Sage's lightning**, a white barely blue, in its orbs and its marks. It was violet, which the game keeps for overcharming; its soul is white, and none of the Soul Sanctum's pictures that were measured had any violet. (Raised by the user.)
+- **Its chime is half as loud** (user).
+
+New setting: `QuickenedMindChimeVolume`, in place of `QuickenedMindSoundVolume`.
+
+## 0.10.24
+
+- **Quickened Mind's orbs have no trails** (user): the chime as they land is the cue. They keep their size and violet glow.
+
+## 0.10.23
+
+**Quickened Mind, clearer and without an end.** (From the user's notes.)
+
+- **The chain goes on for as long as the spells vary.** A spell gives back a third of its cost for each other kind cast since it was last cast itself. Going round all three keeps giving 22; back and forth between two keeps giving 11; a repeat gives nothing. It used to start over after the third.
+- **The marks say what each spell would give back now**: "+11" or "+22" under it, white with a violet glow at its best, an outline while it would give nothing. A cast's number swells as it hits.
+- **They're centered under the soul vessel.** Storm Cloak's icon moves below them while they're up.
+- **The soul orbs stand out**: larger, violet, with a trail; a flash where they leave the foe and where they reach the Knight, and a chime as the first one lands, higher for two.
+- Its description says the new rule.
+
+New settings: `QuickenedMindGoesOn`, `QuickenedMindOrbSize`, `QuickenedMindSound`, `QuickenedMindSoundVolume`, `QuickenedMindHudMiddle`. Gone: `QuickenedMindHudLeft`.
+
+## 0.10.22
+
+**Quickened Mind** (the user's design), the last part of 0.10. It replaces Quickened, the Sage's medium favor, which cast spells 30% faster.
+
+- **Different spells in a row give soul back.** The first is full price. A different second gives back a third of its cost, and the third kind two thirds; then the chain starts again. A repeat starts it over. There's no time limit.
+- **It pays only if the spell hits a foe**, once per cast. A miss still moves the chain along.
+- **The soul flies home from the foe** as soul orbs, each worth a third of the spell's cost: 11, or 8 with Spell Twister.
+- **The chain shows by the soul vessel**: a mark for each spell the Knight has, an outline until it's cast and white once it's in the chain. As many as are lit, so many orbs the next different spell gives. Nothing shows until there are two spells.
+- Flukenest's flukes count as their spell, and so does the great fluke's cloud with Defender's Crest.
+
+**The Shell's opening:** "Safety" starts only once the Knight has landed, from its first note (user). It came up with the sky, faded and came back: high over Dirtmouth, the Knight is outside the town's music.
+
+New settings: `QuickenedMindOrbs`, `QuickenedMindOrbsPerCast`, `QuickenedMindOrbSpeed`, `QuickenedMindHudLeft`, `QuickenedMindHudTop`, `QuickenedMindHudSize`. Gone: `SageCastSpeed`. Removed file: `Blessings/SageQuickCast.cs`.
+
+## 0.10.21
+
+**The Shell's opening, with the intros on.** (All of it the user's.)
+
+- **The whole poem stays up 3 seconds longer.** The cocoon can be struck exactly when it could before, and the first strike sends the poem off early.
+- **"Hatch" and the attack button's picture** come up at the foot of the screen after 5 seconds with nothing pressed, once the poem is gone. A strike puts them away; another 5 idle seconds bring them back.
+- **The hatching is much louder**: Descending Dark's landing and a wet burst over the cocoon's own soft break.
+
+New settings: `IntroPoemStay`, `IntroPromptAfter`, `ShellHatchBoom`.
+
+## 0.10.20
+
+- **The Shell's poem is in shades of blue** (user): the palest for the first line, to lifeblood's own for the third. In 0.10.19 the lines had the difficulty slider's colours.
+
+## 0.10.19
+
+**The Shell's opening, tidied.** (All of it the user's.) The first two hold with the intros on or off.
+
+- **The cocoon hangs lower**, all of its blue in view, the end of its stem at the top of the screen.
+- **Nothing of it is left behind**: the stem stayed over Dirtmouth's bench, and half of the shell dropped along with the Knight. Both are gone.
+- **The poem is in italics, and each line weighs more than the last**: larger, then bolder, and in its difficulty's colour from the blessing menu's slider (white, gold, red).
+- **Dev mode's options: "Unlock all difficulties"**. Any blessing starts at any difficulty, with as much of it as is built: Zealot shows the whole poem and otherwise plays as Devout.
+
+New setting: `UnlockAllDifficulties`. Gone: `ShellHatchLookUp`.
+
+## 0.10.18
+
+**The Shell's intro, after a first look.** (All of it the user's.)
+
+- **The camera pans aside for the credits**, where the Knight used to slide: their lifeblood goes along with them, and the sky moves as it should.
+- **A quarter of the lifeblood** comes off them.
+- **The credits are two blocks** that fade in and out in the same place, 5 seconds each. They rolled.
+- **The poem's lines** have 3, 5 and 3 seconds.
+- **It can be skipped** once it's been seen to its end, in any save. A press asks, a second one skips: in the poem, to the cocoon; in the sky, straight to the last fall.
+
+New settings: `IntroPoemTimes`, `IntroCreditsTime`. Gone: `IntroPoemHold`, `IntroPoemLinger`, `IntroCreditsSpeed`.
+
+## 0.10.17
+
+**The Shell falls from the sky.** (The user's design; `Hub/DeityIntro.cs`, `Hub/ShellHatch.cs`.) Off unless **Play deity intro sequences** is on in the mod's options, which is No to begin with; off, a Shell run hatches as before.
+
+- **The difficulty's poem** comes up a line at a time under the cocoon: one line at Follower, two at Devout, all three at Zealot. The cocoon can't be struck until it has gone.
+- **The Knight falls out of the cocoon and keeps falling**, through the dark and into the sky over Dirtmouth, dripping lifeblood that streams up behind them. The player doesn't have them yet.
+- **They drift to the left and the credits roll** up the right; then back to the middle, the HUD comes in, and they come down through the sky to the town and land flat in front of the bench, in a splash of lifeblood. The two lifeseeds are there. From the landing on they're the player's.
+- Dirtmouth's music comes in with the sky.
+- Quitting to the title before the hatching is over no longer leaves its flag set, which could have kept a second Shell run in the same session from hatching.
+
+New settings: `DeityIntros`, `IntroPoemFade`, `IntroPoemHold`, `IntroPoemLinger`, `IntroSkyFade`, `IntroCreditsSpeed`.
+
+## 0.10.16
+
+**Charms go back with an abandoned descent, and the way out of the well.** (All of it the user's.)
+
+- **An abandoned descent takes its charms back**, as it does its Geo (`Economy/LoopCharms.cs`). Whatever the Knight took in it comes off, and the choice is there again on the replay: a shrine's or a guardian's charms, or Quirrel's finds, lie where they were laid out, and the Fluke Hermit will deal again. Charms bought or traded in town on a pocket bench's visit stay as they are. A descent begun on an earlier build keeps its charms if it's abandoned.
+- **After the first descent the Knight climbs out of the well to the right**, facing the sign to the plaza; after the others, to the left. It went by the way they last faced.
+- The Shade Stroke's words after the training: "Release to **paint a stroke across** every foe within reach, one after another."
+- The bumpers' screenshot now ends by saying that that was the whole joke.
+
+## 0.10.15
+
+**The Shade Stroke stops the world.** (All of it the user's, from playing 0.10.14.)
+
+- **The world freezes while the strokes are painted**, one after another, 0.09 s apart; then it starts again and every cut lands in the same moment. The Knight is gathered from the ink just before. Who's struck, how many strokes and how hard are as they were.
+- **The ink is over everything.** Nothing in the front or the back of a room hides a stroke. Only the room's own drifting particles, such as the Fungal Wastes' spores, pass before it, as they do before the Knight.
+- **No white flash under it.** While it paints, the Great Slash's flash, its slash and its white backdrop stay away. With no foe in reach it's the usual Great Slash, with all three.
+- **LT and RT never move the cursor** on the blessing menu, wherever it is. On the logo, they put the description away and slide the cards; it comes back once the cursor has left the logo and returned.
+- **The training voucher** comes out before the Nailmaster speaks and is put away as the room fades back in after the training, before their last words. Say No and the Knight puts it away too.
+- **Hold a bumper on the blessing menu** and something builds (`Blessings/BumperTease.cs`). Press the other one.
+
+New settings: `ShadeStrokePace`, `ShadeStrokeHold`. Gone: `ShadeStrokeInterval`, `ShadeStrokeWet`.
+
+## 0.10.14
+
+**The Shade Stroke, and forcing a locked difficulty.**
+
+- **The trained Great Slash is the Shade Stroke** (user; `Blessings/ShadeStroke.cs`). Sheo teaches it, and now it's painted: the Knight bursts into black ink and paints a brush stroke across each foe, and the ink gathers them back where they stood. Strokes are sized to their foe, move with it, and break into drops as they dry. They're Sheo's own strokes, turned to void, with the sound of his brush. Its targets, pace and damage haven't changed. Its settings are named `ShadeStroke…` now.
+- **A locked difficulty can be forced** (user), as the game lets you overcharm. Keep confirming the card: it shakes harder each time, and on the sixth press it gives way and the run begins. Clear a descent and that blessing's tithe is found for good. What isn't built yet can't be forced.
+- The difficulty slider is there from the start, so there's something to force. It used to wait for a blessing's tithe to be found.
+- The first difficulty is called **Follower** (user), not Pilgrim.
+
+## 0.10.13
+
+**The blessing menu, after trying the slider (user).**
+
+- **LT and RT slide the blessing cards** from anywhere on the page, and the cursor stays where it is. With the description open, they close it.
+- The first difficulty is called **Pilgrim**, to go with Devout and Zealot. It was Normal.
+- The difficulty and the Tithes stand a line higher, clear of Back and Go Alone. Both columns are a little further out, so the selection arrows clear the panel between them.
+- Left from the logo goes to Back again.
+
+## 0.10.12
+
+**One box for a win, and a slider for the difficulty (user).**
+
+- **A difficulty slider** at the bottom left of the blessing menu, across from the Tithes (`Blessings/DifficultySlider.cs`): Normal, Devout, Zealot. The next run starts at what it says. It replaces the Devout switch, and like it appears once a blessing's own tithe has been found.
+- **It also picks which wins the cards show.** A card has the box round it, and its tithes' marks beside it, if you've won with that blessing at that difficulty. Move the slider from Devout to Zealot and the boxes of blessings won only at Devout go.
+- **The box is the only sign of a win.** Devout's crest and Zealot's light are gone.
+- **A run starts at the difficulty chosen, or not at all.** Before, a blessing whose tithe wasn't found yet started a Devout run without it. Now its card is fainter and the panel says why.
+- Zealot is on the slider, but can't be started until it's built (0.12).
+- Dev mode: "Show wins" is now everything, everything with all tithes, or a mix that changes with the slider.
+
+## 0.10.11
+
+**The blessing cards are kept clear for their art (user).**
+
+- **Nothing is drawn on a card any more.** Devout's crest stands over the blessing's name, the tithes of its best win run down the card's right side, and the closed border's second line is outside the card. Zealot's light stays off it too.
+- **The tithe marks can be hidden**: "Tithe marks by the cards", in the mod's options. Go Alone's panel and the Tithes page keep theirs.
+- **Fixed: with Devout on, the Shell's text ran into "Medium challenge reward".** The panel is a little taller, and the challenges' columns a little wider, so the Lifeseed Graft fits on its line.
+
+## 0.10.10
+
+**The blessing cards show their best win, with the difficulty first (user).**
+
+- **One run, not several added up.** A card shows the best single run won with its blessing: the harder difficulty first, then the most tithes, then the latest. Winning with everything on at once shows more than winning piece by piece.
+- **The difficulty stands apart from the tithes, and each step adds one thing** (`Blessings/CardHonours.cs`). Any win closes the card's dotted border into a double line. Devout adds a crest at the top, the King's Brand. Zealot lights the card up in the blessing's own colour, such as lifeblood blue for the Shell. (Zealot itself comes in 0.12; dev mode shows how it will look.)
+- The run's other tithes are the small marks at the bottom. A blessing's own tithe no longer has one: it's what makes a run Devout.
+- **Go Alone** has no card, so a win frames its button, and the panel names the tithes it was won with.
+- The Tithes button no longer counts Devout, and the Tithes page, the Blessing page and the run summary name it apart from the tithes.
+- Dev mode: "Show wins" replaces "All tithe marks", with each step on its own and a mix.
+
+## 0.10.9
+
+**The tithes: no more weights, and a mark for every win.**
+
+- **Tithes have no weights any more** (user). They were numbers beside the names that nothing used. The Tithes button now counts how many are on.
+- **Tithe marks** (user; `Blessings/TitheMarks.cs`): win a run with a tithe on, and that blessing's card on the blessing menu wears the tithe's mark from then on, like the stake stickers on Balatro's jokers. Runs already won count. Go Alone has no card, so its marks show in the panel while its button is selected.
+- **On the Tithes page** each tithe has its mark beside it: bright if the blessing in focus has won with it, faint if not. The selected tithe also names every blessing that has. A blessing's own tithe has its mark beside the Devout switch.
+- Dev mode: "All tithe marks" shows them all, to look at. Nothing is recorded.
+
+## 0.10.8
+
+**From the third echo played (0.10.7, Failed Champion).**
+
+- **A countdown over the child being woken** (user; `SwarmQueueHud` in `Blessings/DevouringSwarm.cs`): while Dream Nail + Down is held, a dark circle lies over the first charm in the starved queue and is wiped away clockwise from the top. When it's gone, the child wakes, and the circle starts over on the next. Let go, and there's no circle. It replaces the light that rose up the icon from the bottom; the icon is at full brightness under the circle. `SwarmCircleOpacity` (0.5) is how dark it is.
+- **Hive_04 is no longer left by its lower left exit** (user; `Logic/RandoDataLoader.cs`, `OwnGates`). A wall on the way there breaks only when a large bee charges it, so with the bees dead there was no way on. The room can still be entered from that side, for the shard on that side of the wall. Nothing else is placed there from the room's other doors. The other things the bees smash are platforms in open air, which bar nothing.
+- **Children leave the practice dummy alone** (user; `Blessings/ChildAim.cs`, `Blessings/SwarmWeaver.cs`). Grimmchild already did. Hatchlings took anything on the enemy layer for a foe, and hung on the dummy without ever landing a bite. Weaverlings bit it, and it counted as a meal. Now only a creature is a target or food: not the dummy, crystal lasers or bushes.
+- **Fixed: a Grimmchild with its wings out, still,** beside the Knight on Dirtmouth's bench (user). Brought into a room the quick way, it starts following with no animation playing, and gets one only when it turns or hurries. It now flies from the start.
+- The stuck watch no longer reports the Knight as held while several children are woken in a row (log only).
+
+## 0.10.7
+
+**From the second echo played (0.10.6, the Sisters of Battle).**
+
+- **The Knight wakes on Dirtmouth's bench after a dream** (user; `Run/BenchWaking.cs`), stirring and sitting up as on loading a save, where they used to stand outside Grimm's tent. The descent's report comes about a second after they've sat up (`BenchReportDelay`), and they stay seated while it's read. Soul is kept. The reward still waits right of the well. The Pure Vessel's dream ends in the run's summary, as before.
+- **A Yes/No before the dream** (user; `Run/DreamDoorstep.cs`, `DreamAsks`): at the far end of the quiet room the game's own box asks "Enter the dream? There is no way back out of it." Yes goes on; No leaves the Knight where they are, and they're asked again once they've stepped away and come back. The words are `DreamAskText`.
+- **The plaza sign stands further right of the well** (user; `PlazaSignRightOfWell`, 11 units, was 5), clear of the reward that waits there and of the charms it opens into. Reaching for one read the other.
+
+## 0.10.6
+
+**From the first echo played (0.10.5, the Soul Tyrant).**
+
+- **A quiet room before every dream fight** (user; `Run/Endless.cs`, `LoopPlans.DreamThreshold`): a guardian's room can be walked back out of until the fight begins, but a dream started the moment the last room was left. Now the last exit leads to a short, flat, empty corridor (Fungus1_25), with the dream past its far side. Go back the way you came, open the Pocket Bench, take your time. It's the same room every time, and no longer turns up anywhere else in a descent. Nobody lost, and no Cornifer, is ever placed in it. The dreams past the last descent have it too. The Pure Vessel doesn't: the well leads to it from Dirtmouth.
+- **Kingsoul can be traded** (user; `Economy/CharmExchange.cs`), with Divine or at the exchange machine, at its trade value of 5. Traded away, it can turn up in an offer again. As before, a trade never gives it.
+- **Fixed: Mitosis left hatchlings without twins in about half the rooms** (`Blessings/BroodMitosis.cs`). The game sends the same hatchlings back out in each new room, and they were only seen as new if the mod happened to look while they were out of sight. Each room's are now looked at afresh once it has settled. Twins keep their own hunger from room to room as before.
+- **Fixed: where the Knight wakes from a dream.** With the fight won near where they came in, they climbed out of the well instead of waking by Grimm's tent, and hung for a moment before landing. The dream's way in was taken for one of the descent's doors.
+- Dev mode's "Echo next descent" doesn't draw the same echo twice in a run while there are others left.
+
+## 0.10.5
+
+**Descent 12's guardian, and new music for Dirtmouth.**
+
+- **Descent 12 ends in an echo** (`Run/Endless.cs`, `EchoGuardian`): the dream of a guardian already beaten this run, in its harder form, drawn at random. False Knight returns as Failed Champion, Broken Vessel as Lost Kin, Dung Defender as White Defender, Soul Master as Soul Tyrant, the Mantis Lords as the Sisters of Battle, and Nosk as Winged Nosk. Fought at Attuned (`EchoBossLevel`), or Ascended with Ascended Dreams on. Its reward waits right of the well, and the Pure Vessel is next.
+- **Dying in it ends the run,** and is recorded as a loss, with the run's summary. (Dreams were only watched for a death after a win.)
+- A run that has already drawn descent 12's guardian keeps it. With none beaten that has an echo, descent 12 draws from tier IV as before.
+- Tablets that lie only in a dream don't turn up in descent 12: they're for after a win.
+- **Fixed: a new run begun after losing one in a dream,** without closing the game, could never finish a descent. The lost run's marks weren't cleared for a new save.
+- The Soul Tyrant's dream ends as his second body falls, not when the arena says so 10 seconds later. The three echoes known only by the arena's word now count as bosses for Eviscerate, and the finisher can land on the last Sister.
+- **Dirtmouth plays "Safety"** (user; `Run/TownMusic.cs`, `TownSafety`), the song from the trams, clean: the gramophone sound is the tram's own effect, not part of the recording. The houses on the street have it wherever they played the town's theme. A Knight who goes alone still hears only the wind.
+- Dev mode: "Echo next descent" ends each new descent as descent 12 ends. `ForceGuardian` picks which echo.
+
+## 0.10.4
+
+**A loophole in Devouring Swarm, closed (user).**
+
+- **Children keep their hunger through a change of charms** (`Blessings/DevouringSwarm.cs`, `Blessings/SwarmWeaver.cs`): Glowing Womb or Weaversong taken off and put back on at a bench brought starved children back fed, for no soul. The game also makes three new weaverlings whenever any charm changes, so swapping something else fed them too. A child that goes this way now leaves its hunger to the one that takes its place: the starved come back starved, and wait to be woken. The same holds for hatchlings the game takes away at a hazard, and for Mitosis twins. Logged the first 12 times: `Swarm: a … went with a change of charms, … from starving; …`.
+- **Starved weaverlings no longer pile up:** out of the world, a starved one never heard that the charms had changed, and stayed while three more came. The extra ones go after 3 seconds.
+- Another save loaded in the same session no longer takes up the last one's hunger.
+
+## 0.10.3
+
+**From the 0.10.2 Brood playtest (descent 6, and Mitosis).**
+
+- **An offer of Kingsoul gives Kingsoul** (`Rewards/Caches.cs`): it gave the White Fragment, half a charm that can't be worn, as ItemChanger hands that charm out in steps. A save left with only a fragment gets the whole charm as it loads (`Blessings/BlessingRules.cs`, `MendKingsoul`; logged as `Kingsoul: this save had only a White Fragment …`). Its prompt now has the two numbers too: they were missing because it isn't an ordinary charm item.
+- **Glowing Womb taken off** (`Blessings/Companions.cs`): a hatchling that missed the Womb's one call to leave stayed for good. Any still about 3 seconds later is sent away (`WombStrayTime`), twins included. Logged: `Companions: … still about … after Glowing Womb came off; sent away`.
+- **Defender's Crest put on or taken off:** hatchlings already out kept their old form, as the game only looks at the crest as one hatches. They change where they are, at rest or in flight. Logged: `Companions: … hatchling(s) changed form where they were`.
+- **No more flickering between companions:** Grimmchild and its twin were drawn at exactly the same depth, and hatchlings and weaverlings at random ones that could fall together. Each now has a depth of its own.
+- **Devouring Swarm's hunger, rebalanced (user):** a full child lasts 60 s, not 90, and a new or woken one starts with 30, not 45. A bite still puts back 30. The colours and cries come at the same times as before (`SwarmFullFor`, `SwarmNewFor`, `SwarmPaleOver`, in place of `SwarmBelly` and `SwarmStartsWith`).
+- **The dung cloud under Devouring Swarm** is 60% of the game's size, in what it hurts as well as how it looks (`SwarmCloudSize`: 1.8 across each way, not 3), and has lost its orange flash and bright streaks.
+- **The stuck watch** no longer counts an open inventory as the Knight being held (log only).
+
+## 0.10.2
+
+**Fixes and tweaks from the 0.10.1 Brood playtest (five descents, Devout). None of it is meant to make Devouring Swarm easier.**
+
+- **Out of the room at a sealed exit** (`Safety/SafeGround.cs`; Crossroads_08's doorway to the hot springs, with no dash): the Knight was set back down on the very lip of the ledge above, as the ground check looked only under their middle and found the rock's slanted side. They slid off it and, with nothing to stop the slide, drifted through the doorway while sealed exits weren't answering. A spot now needs level floor under both feet, the Knight can't move sideways until they're up again, and if they still end up outside the room they come back in by the way they came (logged as a warning).
+- **The hitch at Iselda's letter** (`Hub/Letters.cs`): the next descent, about 0.3 s of work, was laid out as she began to read. It's done as her shop loads. Logged: `Letters: the next descent laid out as the shop loaded (… ms), before the letter is read`.
+- **Devouring Swarm: gorging** (`SwarmBelly` 90, `SwarmBiteBuys` 30, `SwarmStartsWith` 45): a full child lasts 90 s, and each bite puts back 30, up to full. Before, any bite filled a child for 45 s. New and woken children, and a Grimmchild that has just lost a level, start with 45 s, as they always had, so the full 90 has to be earned. The paling and the red pulse still come over the last 45 and 18 seconds.
+- **Devouring Swarm: the hungry cry out** as their red flashing starts (18 s left; two yips) and again with 8 s left (three, higher), as the flashing is hard to see in dark or misty themes. Children who get there together share a cry. Made from Grimmchild's own voice, pitched well up (`SwarmCrySound`, `SwarmCryVolume`, `SwarmCryPitch`, `SwarmCryAt`, `SwarmCryAgainAt`). Logged the first 12 times: `Swarm: … cries out, 18 s from starving`.
+- **Hatchlings no longer hatch again after every bite:** the game's hatchling takes its script being switched back on for being born, with the burst, the blood and the sound. After a bite's rest, or a hunt that found nothing, it now simply flies on, with a quiet plop when it may bite again (`SwarmReadySound`, `SwarmReadyVolume`). The rest is longer by the hatching's length, so bites come no sooner. A child woken from starving still hatches in full.
+- **The dung cloud under Devouring Swarm** no longer shakes the camera, and a hatchling's small burst stands in for its explosion (`SwarmCloudVolume`). Its size and damage are the same, and without the tithe the base game's burst is untouched.
+- **Two numbers for every charm** (`Hub/CharmWorth.cs`, `CharmWorthShown`): the notches it takes to wear under the blessing, and its trade value, which is what Divine and the exchange machine go by. At the end of each charm's description (charm screen and shops), under its name in the prompt at a shrine or a guardian's offer, and on the exchange's screen. The prompt's line for a second pick was too long for its box and got cut ("You can take one more after it."); it's shorter now.
+- **Charm shrines keep off narrow floors** (`LoopGenerator.TooNarrowForShrine`): the floor at every pickup spot was measured from the game's rooms, and 30 with under 4 tiles, and six where no floor was found, no longer hold a shrine. In 60 simulated runs, 73 of 720 descents had one there; now none do, and 1 of 720 has no shrine. Where floor is still short, the three charms use more of it.
+- **The plaza's rooms** (`Run/LoopStyle.cs`, `Hub/Market.cs`): the City of Tears' music plays on through Queen's Station and all the rooms off the plaza, in the City's own indoor mix under a roof (`PlazaMusic`), and no bench in any of them can be rested on, Leg Eater's included.
+- **Room log:** foes that respawn when a room is come back to without a rest were already counted. They're now counted against the last visit's own kills, said as it happens (`Room log: back in … without a rest: 7 of the 9 foe(s) killed on the last visit are back`), and not counted when the Knight has rested in between.
+
 ## 0.10.1
 
 **Two tweaks from the 0.10.0 Shell playtest.**

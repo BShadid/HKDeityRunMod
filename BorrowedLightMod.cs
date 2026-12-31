@@ -62,7 +62,7 @@ namespace BorrowedLight
         }
 
         /// <summary>The rescuable NPCs, loaded from their home rooms so they can stand in Dirtmouth.</summary>
-        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).Concat(Hub.ShellScouts.PreloadNames()).Concat(Challenges.HollowKnightBoss.PreloadNames()).Concat(Challenges.CellJobbers.PreloadNames()).Concat(Challenges.KnockoutPose.PreloadNames()).Concat(Hub.ShellPoster.PreloadNames()).ToList();
+        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(TownMusic.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(ShadeStroke.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).Concat(Hub.ShellScouts.PreloadNames()).Concat(Challenges.HollowKnightBoss.PreloadNames()).Concat(Challenges.CellJobbers.PreloadNames()).Concat(Challenges.KnockoutPose.PreloadNames()).Concat(Hub.ShellPoster.PreloadNames()).ToList();
 
         public override void Initialize(Dictionary<string, Dictionary<string, UnityEngine.GameObject>> preloadedObjects)
         {
@@ -71,6 +71,8 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Hub: couldn't keep the preloaded NPCs: {e}"); }
             try { LoopStyle.Save(preloadedObjects); LoopStyle.Hook(); }
             catch (Exception e) { LogError($"Loop style: couldn't keep the preloaded rooms: {e}"); }
+            try { TownMusic.Save(preloadedObjects); TownMusic.Hook(); }
+            catch (Exception e) { LogError($"Town music: couldn't keep the tram's song: {e}"); }
             try { SageLightningArts.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Sage: couldn't keep the preloaded Charged Lumafly: {e}"); }
             try { ExchangeSites.Save(preloadedObjects); }
@@ -81,6 +83,8 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Shell: couldn't keep the preloaded lifeseed: {e}"); }
             try { SwarmScout.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Swarm: couldn't find Divine's eating: {e}"); }
+            try { ShadeStroke.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Blade: couldn't keep Sheo's brush: {e.Message}"); }
             try { BladeIai.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Blade: the webbed Knight: {e.Message}"); }
             try { Hub.CorniferVisit.Save(preloadedObjects); }
@@ -156,14 +160,22 @@ namespace BorrowedLight
                     IsBorrowedLight = BorrowedLightModeConstructor.Starting,
                     Deity = BorrowedLightModeConstructor.Starting ? BorrowedLightModeConstructor.ChosenDeity : null,
                 };
+                LS.Difficulty = LS.IsBorrowedLight && LS.Deity != "Alone" ? Tithes.Difficulty : 0;
                 LS.ShellHatchDue = LS.IsBorrowedLight && LS.Deity == "Shell" && GS.ShellHatch;   // 0.9.285
                 if (LS.IsBorrowedLight && BorrowedLightModeConstructor.ChosenTithes != null)
                 {
                     LS.Tithes = new HashSet<string>(BorrowedLightModeConstructor.ChosenTithes);
-                    if (LS.Tithes.Count > 0) Log($"Tithes for this run: {Tithes.Names(LS.Tithes)} (weight {Tithes.Weight(LS.Tithes)})");
+                    string forced = Tithes.Forced != null && Tithes.Forced == LS.Deity ? Tithes.OwnFor(LS.Deity)?.Id : null;
+                    if (forced != null && LS.Tithes.Contains(forced)) { LS.ForcedTithe = forced; Log($"Tithes: {Tithes.Get(forced)?.Name} was forced, not found yet"); }
+                    Tithes.Forced = null;
+                    if (LS.Tithes.Count > 0) Log($"Tithes for this run: {Tithes.Names(LS.Tithes)}");
                 }
                 BorrowedLightModeConstructor.Starting = false;
                 LoopChain.SetLayout(null);
+                // 0.10.5: a run lost in a dream left its marks (Endless.Fell, Finale's held arena) on the next
+                // one begun in the same session, whose descents would then never have ended.
+                Finale.OnLoad();
+                Endless.OnLoad();
                 if (LS.IsBorrowedLight) Log("New Borrowed Light run");
                 // The Brood's Grimmchild before Dirtmouth first loads, so the Troupe's tents are
                 // there from the start. If the save isn't ready yet, the first room gives it instead.
@@ -178,10 +190,12 @@ namespace BorrowedLight
             ItemChangerSetup.Hook();
             EnemyGeo.Hook();
             Caches.Hook();
+            Economy.LoopCharms.Hook();
+            Hub.ShellHatch.Hook();
             RarityShine.Hook();
             Safety.StuckWatch.Hook();
             InventoryNail.Hook();
-            SageQuickCast.Hook();
+            QuickenedMind.Hook();
             Hub.ChallengeCall.Hook();
             Hub.ElderbugShrink.Hook();   // 0.9.241: 1% smaller per descent
             ReturnToEntrance.Hook();
@@ -203,6 +217,7 @@ namespace BorrowedLight
             GuardianRewards.HookGrimmLevel();
             ChildAim.Hook();
             BroodKin.Hook();
+            Companions.Hook();   // 0.10.3: hatchlings' forms and strays; each companion's depth
             ShadeAlly.Hook();
             ExcessFavors.Hook();
             AreaTitles.Hook();
@@ -224,6 +239,7 @@ namespace BorrowedLight
             GrimmTent.Hook();
             Stags.Hook();
             Letters.Hook();
+            Hub.CharmWorth.Hook();   // 0.10.2: notches and trade value in each charm's description
             Hub.CharmHint.Hook();   // 0.9.295
             Hub.CorniferMap.Hook();   // 0.9.213: a read letter's map, on Quick Map in its descent
             Wanderers.Hook();
@@ -521,7 +537,7 @@ namespace BorrowedLight
             LoopLayout layout = null;
             // (A layout made early as a world loop isn't used for a dream loop, or the other way round:
             // dev mode's "Dream loops now" can change which it is, 0.9.73.)
-            if (LS.PendingLayout != null && LS.PendingLoop == loop && LS.PendingLayout.Dream == Endless.IsDreamLoop(loop))
+            if (LS.PendingLayout != null && LS.PendingLoop == loop && LS.PendingLayout.Dream == Endless.IsDreamLoop(loop) && Endless.UpToDate(loop, LS.PendingLayout))
             {
                 if (LS.PendingAbilities == AbilitySignature()) { layout = LS.PendingLayout; Log($"Loop {loop}: using the layout generated early (for Cornifer's letter)"); }
                 else Log($"Loop {loop}: abilities changed since it was generated early; generating it again");
@@ -549,6 +565,7 @@ namespace BorrowedLight
             PocketBench.Clear(LS);
             loopStartTime = UnityEngine.Time.time;
             LS.LoopStartGeo = PlayerData.instance.geo;
+            Economy.LoopCharms.OnLoopStart();
             LS.LettersThisLoop.Clear();
             LS.LoopRoomsEntered = 0;
             LoopStats.OnLoopStart();
@@ -614,7 +631,7 @@ namespace BorrowedLight
             LoopLayout replay = ReplayLayout(loop);
             if (replay != null) return replay;
             if (LS.PendingLayout != null && LS.PendingLoop == loop && LS.PendingAbilities == AbilitySignature()
-                && LS.PendingLayout.Dream == Endless.IsDreamLoop(loop)) return LS.PendingLayout;
+                && LS.PendingLayout.Dream == Endless.IsDreamLoop(loop) && Endless.UpToDate(loop, LS.PendingLayout)) return LS.PendingLayout;
             if (LS.RunSeed == 0)
             {
                 LS.RunSeed = GS.FixedSeed != 0 ? GS.FixedSeed : new Random().Next(1, int.MaxValue);
@@ -667,7 +684,7 @@ namespace BorrowedLight
 
                 // The guardian, fixed the first time the loop is generated: beatable with what the
                 // Knight has by the end of the loop, and not one already fought this run.
-                // Past the last loop in a won save (0.9.73), the loop ends in a Godhome dream instead; it's
+                // Descent 12 (0.10.5), and every one past it in a won save (0.9.73), ends in a Godhome dream instead; it's
                 // still shaped around a world guardian's way in, any one that fits.
                 GuardianInfo dream = Endless.IsDreamLoop(loop) ? Endless.ArenaFor(loop, LS.RunSeed) : null;
                 GuardianPick pick = dream != null ? ShapeFor(loop, data, after) : PickGuardian(loop, data, after);
@@ -883,10 +900,12 @@ namespace BorrowedLight
         private static LoopLayout Dreamed(LoopLayout layout, GuardianInfo dream) =>
             dream != null ? Endless.IntoDream(layout, dream) : layout;
 
-        /// <summary>A loop past the last: any world guardian's way in that fits, fought or not, to shape it around.</summary>
+        /// <summary>A loop that ends in a dream: any world guardian's way in that fits, fought or not, to shape it around.</summary>
         private GuardianPick ShapeFor(int loop, LogicData data, IReadOnlyDictionary<string, int> items)
         {
-            var chosen = GuardianPool.Choose(loop, LS.RunSeed, data, items, new List<string>());
+            // 0.10.6: one entered from the side, if there is one: the quiet room before the dream is walked through.
+            var chosen = GuardianPool.Choose(loop, LS.RunSeed, data, items, new List<string>(), r => r.Entry.StartsWith("left") || r.Entry.StartsWith("right"))
+                ?? GuardianPool.Choose(loop, LS.RunSeed, data, items, new List<string>());
             if (chosen.HasValue)
                 return new GuardianPick { Id = chosen.Value.guardian.Id, Entry = chosen.Value.route.Entry, Exit = chosen.Value.route.Exit };
             Log($"Loop {loop}: no world guardian's way in fits to shape it around; False Knight's");
@@ -917,7 +936,7 @@ namespace BorrowedLight
         }
 
         /// <summary>
-        /// A loop is all or nothing: the Geo it gave is taken back, and the next drop down the
+        /// A loop is all or nothing: the Geo and the charms it gave are taken back, and the next drop down the
         /// well replays the same loop. Same seed, same rooms, so abandoning can't reroll a loop.
         /// </summary>
         private static int? geoHeldOver;
@@ -947,6 +966,8 @@ namespace BorrowedLight
             int gained = PlayerData.instance.geo - LS.LoopStartGeo;
             PlayerData.instance.geo = System.Math.Max(0, LS.LoopStartGeo);
             Hub.Letters.UndoLoop(LS);
+            try { Economy.LoopCharms.TakeBack(LS); }   // 0.10.16 (user): its charms too
+            catch (Exception e) { LogError($"Loop charms: {e}"); }
             Run.RoomTweaks.RespawnGeoRocks();
 
             LS.LoopActive = false;
@@ -1001,6 +1022,20 @@ namespace BorrowedLight
             if (loopStartTime.HasValue) loopStartTime += seconds;
         }
 
+        /// <summary>
+        /// Up out of the well (0.10.16, user): to the right after the first descent, so the player looks that way and sees
+        /// the plaza's sign; to the left after the rest. The game's own gate goes by the way the Knight last faced.
+        /// </summary>
+        private void ComeOut(bool right)
+        {
+            TransitionPoint well = UnityEngine.Object.FindObjectsOfType<TransitionPoint>()
+                .FirstOrDefault(t => t.gameObject.scene.name == LoopChain.HubScene && t.gameObject.name == LoopChain.HubReturnGate);
+            if (well == null) { LogWarn("The well's gate wasn't found; the Knight comes out the way they faced"); return; }
+            well.alwaysEnterRight = right;
+            well.alwaysEnterLeft = !right;
+            Log($"Up out of the well, to the {(right ? "right" : "left")}");
+        }
+
         private void EndLoop()
         {
             Safety.ControlRestore.CancelDiveOnArrival();   // a dive out of the arena's floor comes along
@@ -1010,7 +1045,9 @@ namespace BorrowedLight
             LS.LoopsCompleted++;
             LS.LettersThisLoop.Clear();   // a finished loop's letters are kept
             ShellLifeblood.BankOnReturn();   // before anything else can touch the Knight's lifeblood
+            Economy.LoopCharms.OnLoopEnd();
             RespawnAtHomeBench();
+            ComeOut(LS.LoopsCompleted == 1);
             LoopPlacements.ExpireLeftovers(LS.LoopsCompleted);
             RoomTweaks.RespawnGeoRocks();
             RoomTweaks.ResetMantisRespect();

@@ -49,7 +49,9 @@ namespace BorrowedLight.Run
             RoomTally t = Tally(name);
             t.Visits++;
             if (t.Visits > 1) t.Returns++;
-            GameManager.instance.StartCoroutine(Measure(name));
+            int killed = t.KilledSince;
+            t.KilledSince = 0;
+            GameManager.instance.StartCoroutine(Measure(name, killed));
         }
 
         /// <summary>A blow landed, before the Knight's health changes.</summary>
@@ -69,7 +71,10 @@ namespace BorrowedLight.Run
 
         public static void Killed()
         {
-            if (scene != null && LS != null) Tally(scene).Kills++;
+            if (scene == null || LS == null) return;
+            RoomTally t = Tally(scene);
+            t.Kills++;
+            t.KilledSince++;
         }
 
         /// <summary>One of the Brood's young starved.</summary>
@@ -168,20 +173,29 @@ namespace BorrowedLight.Run
             return t;
         }
 
-        /// <summary>The room's size, once the game has worked it out.</summary>
-        private static IEnumerator Measure(string name)
+        /// <summary>
+        /// The room's size, once the game has worked it out, and the foes there. Come back to with no rest since (a rest
+        /// brings back others), the foes beyond those left alive have respawned just by the room loading again:
+        /// logged, and kept in RoomHistory for the Director. 0.10.2: counted from the last visit's own foes and kills;
+        /// until then from the whole descent's kills, which ran ahead after a second return.
+        /// </summary>
+        private static IEnumerator Measure(string name, int killed)
         {
             yield return new WaitForSeconds(1f);
             GameManager gm = GameManager.instance;
             if (gm == null || gm.sceneName != name || LS == null || !LS.RoomTallies.TryGetValue(name, out RoomTally t)) yield break;
             t.Width = Mathf.RoundToInt(gm.sceneWidth);
             t.Height = Mathf.RoundToInt(gm.sceneHeight);
+            int before = t.Here, rests = LS.RoomTallies.Values.Sum(r => r.Rests);
+            bool rested = rests != t.RestsThen;
+            t.Here = RoomFoes.CountNow(name) + t.KilledSince;   // with any killed in this first second
+            t.RestsThen = rests;
             if (t.Visits > 1)
             {
-                // Come back to: foes beyond those left alive have respawned without a rest.
-                int left = Math.Max(0, (RoomFoes.Count(name, RoomFoes.Infected) ?? 0) - t.Kills);
-                int back = RoomFoes.CountNow(name) - left;
-                if (back > 0) t.Refilled = Math.Max(t.Refilled, back);
+                if (killed <= 0 || before < 0 || rested) yield break;
+                int back = Math.Max(0, Math.Min(killed, t.Here - Math.Max(0, before - killed)));
+                if (back > t.Refilled || t.RefilledOf == 0) { t.Refilled = back; t.RefilledOf = killed; }
+                BorrowedLightMod.Instance.Log($"Room log: back in {name} without a rest: {back} of the {killed} foe(s) killed on the last visit are back");
                 yield break;
             }
             try { t.Parryable = Math.Max(t.Parryable, RoomFoes.ParryableNow(name)); }
@@ -254,7 +268,7 @@ namespace BorrowedLight.Run
             if (t != null) { Add(t.Parryable, "parryable foe(s)"); Add(t.Parries, "parried"); }
             if (t != null)
             {
-                Add(t.Refilled, "foe(s) back on returning");
+                if (t.RefilledOf > 0) parts.Add($"{t.Refilled} of {t.RefilledOf} killed foe(s) back on returning");
                 Add(t.Rests, "rest(s)");
                 Add(t.Starved, "starved");
                 if (t.StarvedSeconds >= 1f) parts.Add($"{Mathf.RoundToInt(t.StarvedSeconds)}s with a child starved");
@@ -315,7 +329,7 @@ namespace BorrowedLight.Run
                 sum.Kills += kv.Value.Kills;
                 sum.Rests += kv.Value.Rests;
                 sum.Returns += kv.Value.Returns;
-                sum.Refilled = Math.Max(sum.Refilled, kv.Value.Refilled);
+                if (kv.Value.RefilledOf > 0 && (kv.Value.Refilled > sum.Refilled || sum.RefilledOf == 0)) { sum.Refilled = kv.Value.Refilled; sum.RefilledOf = kv.Value.RefilledOf; }
                 sum.Starved += kv.Value.Starved;
                 sum.StarvedSeconds += kv.Value.StarvedSeconds;
                 sum.DrySeconds += kv.Value.DrySeconds;

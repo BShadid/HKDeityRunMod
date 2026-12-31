@@ -357,6 +357,12 @@ namespace BorrowedLight.Blessings
             group.alpha = Hud.Visibility(group.alpha, want);
             if (group.alpha == 0f) return;
             if (icon.sprite == null) icon.sprite = CloakIcon();
+            // 0.10.23: below Quickened Mind's marks while they're up, under the soul vessel like them.
+            float foot = QuickenedMindHud.Foot;
+            iconRect.anchoredPosition = foot > 0f
+                ? new Vector2(BorrowedLightMod.GS.QuickenedMindHudMiddle, -foot - 6f - Size / 2f)
+                : new Vector2(BorrowedLightMod.GS.ShellShieldHudLeft + Size / 2f, BorrowedLightMod.GS.ShellShieldHudTop - Size / 2f);
+            foreach (Graphic g in new Graphic[] { back, front, count }) if (g != null) g.transform.position = iconRect.position;
 
             float left = SageLightningArts.CloakCooldownLeft;
             if (front != null && front.gameObject.activeSelf != SageLightningArts.CloakWorn) front.gameObject.SetActive(SageLightningArts.CloakWorn);

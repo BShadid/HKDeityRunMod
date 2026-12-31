@@ -70,7 +70,7 @@ namespace BorrowedLight.Hub
             for (int i = 1; i < layout.MainPath.Count; i++)
             {
                 string entry = layout.MainPath[i].Entry;
-                if (SceneOf(entry) == layout.GuardianScene || !SideDoor(GateOf(entry))) continue;
+                if (SceneOf(entry) == layout.GuardianScene || SceneOf(entry) == LoopPlans.DreamThreshold || !SideDoor(GateOf(entry))) continue;
                 candidates.Add(i);
             }
             if (candidates.Count == 0)
@@ -78,7 +78,7 @@ namespace BorrowedLight.Hub
                 // Short loops (test lengths) may have no room entered by a side door: any room but
                 // the guardian's will do, the first included; they'll stand by one of its side doors.
                 for (int i = 0; i < layout.MainPath.Count; i++)
-                    if (SceneOf(layout.MainPath[i].Entry) != layout.GuardianScene) candidates.Add(i);
+                    if (SceneOf(layout.MainPath[i].Entry) != layout.GuardianScene && SceneOf(layout.MainPath[i].Entry) != LoopPlans.DreamThreshold) candidates.Add(i);
             }
             if (candidates.Count == 0)
             {

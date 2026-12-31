@@ -121,7 +121,7 @@ namespace BorrowedLight.Blessings
             foreach (RaycastHit2D hit in Physics2D.BoxCastAll(body.bounds.center, size, 0f, dir, reach))
             {
                 HealthManager hm = hit.collider != null ? hit.collider.GetComponentInParent<HealthManager>() : null;
-                if (hm != null && !hm.isDead && hm.hp > 0 && BladeEviscerate.Live(hm.gameObject, scene)) return true;
+                if (hm != null && !hm.isDead && hm.hp > 0 && ShadeStroke.Live(hm.gameObject, scene)) return true;
             }
             return false;
         }

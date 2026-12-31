@@ -12,17 +12,18 @@ namespace BorrowedLight.Blessings
     /// <summary>
     /// The Tithes menu (0.9.80), opened from the blessing menu: a toggle for each tithe, for the
     /// next run. A tithe not yet found shows locked, with a hint at where its tablet lies. The list
-    /// is every built tithe for any run; the blessings' own come with the blessing menu's Devout
-    /// switch instead (pass 3). Choices are kept in the global settings, so the next run's menu
+    /// is every built tithe for any run; the blessings' own come with the blessing menu's
+    /// difficulty instead (pass 3; a slider from 0.10.12). Choices are kept in the global settings, so the next run's menu
     /// starts as the last one was left.
     /// </summary>
     internal sealed class TithePage
     {
-        private const float RowTop = 240f, RowStep = 64f;   // 0.9.233: seven rows (Uncontrolled) clear the description at -250
+        private const float RowTop = 240f, RowStep = 64f, MarkX = -300f;   // 0.9.233: seven rows (Uncontrolled) clear the description at -250
 
         public readonly MenuPage Page;
         private readonly Func<string> deity;   // the blessing in focus on the blessing menu
         private readonly List<(TitheDef Def, SmallButton Button)> rows = new List<(TitheDef, SmallButton)>();
+        private readonly List<TitheMarks.Mark> marks = new List<TitheMarks.Mark>();   // each row's tithe's mark (0.10.9)
         private readonly MenuLabel about, total;
         private GameObject lastSelected;
 
@@ -41,12 +42,13 @@ namespace BorrowedLight.Blessings
                 TitheDef def = t;
                 b.OnClick += () => Toggle(def);
                 rows.Add((t, b));
+                marks.Add(new TitheMarks.Mark(Page.self.transform, 46f));
             }
 
             about = Label("", 30, new Vector2(0f, -250f), 1300f);
-            total = Label("", 30, new Vector2(0f, -330f), 1200f);
+            total = Label("", 30, new Vector2(0f, -350f), 1200f);
             total.Text.color = new Color(1f, 0.82f, 0.35f);
-            Page.backButton.MoveTo(new Vector2(-740f, -440f));   // bottom left, as on the blessing page (0.9.169)
+            Page.backButton.MoveTo(new Vector2(-772f, -440f));   // bottom left, as on the blessing page (0.9.169)
 
             Page.BeforeHide += () => Run.Hitches.MenuPage(null);
             Page.AfterShow += () =>
@@ -62,8 +64,8 @@ namespace BorrowedLight.Blessings
         public static HashSet<string> Chosen => BorrowedLightMod.GS.ChosenTithes;
 
         /// <summary>
-        /// The tithes this run would start with: those chosen and found on the menu, and with Devout
-        /// on, the blessing's own if it has been found.
+        /// The tithes this run would start with: those chosen and found on the menu, and at
+        /// Devout, the blessing's own if it has been found.
         /// </summary>
         public static HashSet<string> ForRun(string deityId)
         {
@@ -73,11 +75,11 @@ namespace BorrowedLight.Blessings
             return ids;
         }
 
-        /// <summary>"Tithes", or "Tithes (2)" with the weight switched on, for the blessing menu's button.</summary>
+        /// <summary>"Tithes", or "Tithes (2)" with two on, for the blessing menu's button.</summary>
         public static string ButtonText(string deityId)
         {
-            int w = Tithes.Weight(ForRun(deityId));
-            return w > 0 ? $"Tithes ({w})" : "Tithes";
+            int n = Tithes.Chosen(ForRun(deityId)).Count;   // the difficulty is chosen apart (0.10.10)
+            return n > 0 ? $"Tithes ({n})" : "Tithes";
         }
 
         private IEnumerable<(TitheDef Def, SmallButton Button)> Visible() => rows;
@@ -115,15 +117,22 @@ namespace BorrowedLight.Blessings
         private void Refresh()
         {
             Color gold = new Color(1f, 0.82f, 0.35f), plain = Color.white, dim = new Color(0.55f, 0.55f, 0.6f);
-            foreach (var (t, b) in rows)
+            var won = new HashSet<string>((BestWin.Of(deity(), Tithes.Difficulty)?.Tithes ?? new List<TitheDef>()).Select(t => t.Id));
+            for (int i = 0; i < rows.Count; i++)
             {
+                var (t, b) = rows[i];
                 bool found = Tithes.Found(t.Id), on = found && Chosen.Contains(t.Id);
+                // Bright if it's one of the focused card's best win, at the difficulty chosen. One not yet found keeps its secret.
+                if (found || won.Contains(t.Id)) marks[i].Show(t.Id, new Vector2(MarkX, RowTop - i * RowStep), won.Contains(t.Id));
+                else marks[i].Hide();
                 b.Text.text = !found ? "Locked" : $"{t.Name}: {(on ? "On" : "Off")}";
                 b.Text.color = !found ? dim : on ? gold : plain;
             }
-            int w = Tithes.Weight(ForRun(deity()));
+            List<string> run = Tithes.Chosen(ForRun(deity()));
             TitheDef own = Tithes.DevoutFor(deity());
-            total.Text.text = w > 0 ? $"Weight {w}: {Tithes.Names(ForRun(deity()))}{(own != null ? $" ({own.Name} by Devout)" : "")}" : "No tithes: the run as it comes";
+            string devout = own != null && Tithes.Difficulty == BestWin.Devout ? $"Devout ({own.Name})" : null;
+            total.Text.text = run.Count > 0 ? $"This run: {Tithes.Names(run)}{(devout != null ? $", and {devout}" : "")}"
+                : devout != null ? $"This run: {devout}" : "No tithes: the run as it comes";
             Describe(EventSystem.current?.currentSelectedGameObject);
         }
 
@@ -134,7 +143,7 @@ namespace BorrowedLight.Blessings
             if (row.Def == null) { about.Text.text = ""; return; }
             TitheDef t = row.Def;
             about.Text.text = Tithes.Found(t.Id)
-                ? $"<b>{t.Name}</b> (weight {t.Weight}): {t.Text}"
+                ? $"<b>{t.Name}</b>: {t.Text}"
                 : $"Not yet found. {t.Hint}";
         }
 

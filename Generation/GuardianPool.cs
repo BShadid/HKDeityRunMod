@@ -60,6 +60,14 @@ namespace BorrowedLight.Generation
         /// </summary>
         public string[] FinalBodies = new string[0];
 
+        internal GuardianInfo Last(params string[] bodies) { FinalBodies = bodies; return this; }
+
+        /// <summary>
+        /// 0.10.5: more bodies that are the guardian's own (start of the name), whose deaths don't end the fight:
+        /// it's told another way. For what goes by who the boss is (GuardianTracker.IsBoss).
+        /// </summary>
+        public string[] Bodies = new string[0];
+
         /// <summary>How many of BossObjects must die (the Watcher Knights are six).</summary>
         public int BossCount = 1;
 
@@ -70,8 +78,8 @@ namespace BorrowedLight.Generation
     }
 
     /// <summary>
-    /// The guardian pools: four tiers, three loops each (loop 12, the echo, draws from tier IV until
-    /// the echoes are built). Each loop's guardian is drawn from its tier by the run's seed, never
+    /// The guardian pools: four tiers, three loops each (loop 12 is the echo's: Run/Endless.cs; it draws
+    /// from tier IV only if no guardian beaten has one). Each loop's guardian is drawn from its tier by the run's seed, never
     /// repeats within a run, and must be beatable with what the Knight has by the end of the loop.
     ///
     /// Routes were checked against the Randomizer's logic with tools/guardians.py. Arena routes
@@ -132,7 +140,7 @@ namespace BorrowedLight.Generation
                 Routes = { R("left1") },
                 Flags = new[] { "killedHiveKnight" }, BossObjects = new[] { "Hive Knight" } },
 
-            // Tier IV: loops 10-11 (and 12 until the echoes exist)
+            // Tier IV: loops 10-11 (and 12 if no guardian beaten has an echo: Run/Endless.cs)
             new GuardianInfo { Id = "Watcher_Knights", Name = "Watcher Knights", Tier = 4, Scene = "Ruins2_03",
                 // Six knights, no single flag: all six falling ("Black Knight 1" to "6"), or the
                 // arena's walls coming down, ends it. The fight is a scene of its own, loaded on top
@@ -169,7 +177,7 @@ namespace BorrowedLight.Generation
         /// Returns null if none fits.
         /// </summary>
         public static (GuardianInfo guardian, GuardianRoute route)? Choose(int loop, int runSeed, LogicData data,
-            IReadOnlyDictionary<string, int> items, ICollection<string> foughtThisRun)
+            IReadOnlyDictionary<string, int> items, ICollection<string> foughtThisRun, Func<GuardianRoute, bool> only = null)
         {
             var rng = new Random(unchecked(runSeed * 13 + loop * 104729));
             int tier = TierFor(loop);
@@ -178,7 +186,7 @@ namespace BorrowedLight.Generation
             foreach (GuardianInfo g in All.Where(c => c.Tier == tier && !foughtThisRun.Contains(c.Id)))
             {
                 if (g.Requires != null && !foughtThisRun.Contains(g.Requires)) continue;
-                List<GuardianRoute> routes = g.Routes.Where(r => Works(g, r, data, items, foughtThisRun)).ToList();
+                List<GuardianRoute> routes = g.Routes.Where(r => (only == null || only(r)) && Works(g, r, data, items, foughtThisRun)).ToList();
                 if (routes.Count > 0) options.Add((g, routes[rng.Next(routes.Count)]));
             }
 
@@ -186,7 +194,7 @@ namespace BorrowedLight.Generation
             for (int t = tier - 1; options.Count == 0 && t >= 1; t--)
                 foreach (GuardianInfo g in All.Where(c => c.Tier == t && !foughtThisRun.Contains(c.Id) && c.Requires == null))
                 {
-                    List<GuardianRoute> routes = g.Routes.Where(r => Works(g, r, data, items, foughtThisRun)).ToList();
+                    List<GuardianRoute> routes = g.Routes.Where(r => (only == null || only(r)) && Works(g, r, data, items, foughtThisRun)).ToList();
                     if (routes.Count > 0) options.Add((g, routes[rng.Next(routes.Count)]));
                 }
 

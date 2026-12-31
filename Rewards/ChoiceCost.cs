@@ -28,9 +28,10 @@ namespace BorrowedLight.Rewards
                 BorrowedLight.BorrowedLightMod.Instance.Log($"Choice: the Yes/No prompt asked for{(cacheId != null ? $" ({cacheId})" : "")} in {GameManager.instance?.sceneName}");
             }
             if (text != null) return text;
+            // At most 40 letters: ItemChanger cuts a cost's text there (0.10.2: the Excess's line was cut short).
             int left = cacheId == null ? 1 : Caches.PicksLeft(cacheId);
             // The Excess takes two: the first pick leaves the others where they are.
-            if (left > 1) return left == 2 ? "Take this one? You can take one more after it." : $"Take this one? You can take {left - 1} more after it.";
+            if (left > 1) return left == 2 ? "Take this one? Then one more." : $"Take this one? Then {left - 1} more.";
             return "Take this one? The others will fade.";
         }
         public override bool HasPayEffects() => false;

@@ -130,11 +130,15 @@ namespace BorrowedLight.Logic
         /// time. Fungus1_15 from the right to Sheo's door: Mothwing Cloak, and Crystal Heart with either
         /// claw or Monarch Wings with the right claw. Fungus1_09 from the right to the left: every movement ability
         /// (cloak, both claws, Crystal Heart, wings). The other way across keeps the logic it had.
+        /// 0.10.8 (user): Hive_04's lower left exit is behind a wall only a charging Hive Guardian can break, so with none
+        /// left alive on the right side of it there was no way on. It's never a way out of the room; coming in by it
+        /// leads only to the shard this side of the wall (StricterPickups). Of everything the bees smash (the rest are platforms in open air), it alone bars a way.
         /// </summary>
         public static readonly Dictionary<string, string> OwnGates = new Dictionary<string, string>
         {
             { "Fungus1_15[door1]", "Fungus1_15[door1] | Fungus1_15[right1] + LEFTDASH + RIGHTDASH + (LEFTSUPERDASH + RIGHTSUPERDASH + (LEFTCLAW | RIGHTCLAW) | WINGS + RIGHTCLAW)" },
             { "Fungus1_09[left1]", "Fungus1_09[left1] | Fungus1_09[right1] + LEFTDASH + RIGHTDASH + LEFTCLAW + RIGHTCLAW + LEFTSUPERDASH + RIGHTSUPERDASH + WINGS" },
+            { "Hive_04[left2]", "Hive_04[left2]" },
         };
 
         private static string Stricter(string scene, string gate, string logic)
@@ -149,6 +153,7 @@ namespace BorrowedLight.Logic
         public static readonly Dictionary<string, string> StricterPickups = new Dictionary<string, string>
         {
             { "Wanderer's_Journal-Greenpath_Lower", "RIGHTCLAW" },
+            { "Mask_Shard-Hive", "Hive_04[left2]" },   // 0.10.8: behind the same wall
         };
 
         private static void LoadPickups(Assembly rando, LogicData data)
