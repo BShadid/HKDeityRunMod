@@ -14,8 +14,8 @@ namespace BorrowedLight.Blessings
     /// The HUD's "Low Health FX" machine (Hud Canvas/Health) only looks at "overcharmed" when it
     /// starts, on loading a save ("Overcharmed Init") and when the HUD comes back in ("Overcharmed?"):
     /// so a change at a bench showed nothing until the next save and load (0.9.29's log). Here,
-    /// when the Knight's overcharm changes (none, once, twice), the streak is put right at once: the objects those two states switch on are found by reading their
-    /// actions, and they're switched on or off to match. Overcharmed twice, they turn
+    /// when the Knight's overcharm changes (none, some, far over: ExcessFavors.Hot), the streak is put right at once: the objects those two states switch on are found by reading their
+    /// actions, and they're switched on or off to match. Far over, they turn
     /// ExcessDoubleColor (hue only, so the game's fades still work).
     ///
     /// The whole machine is written to the log once (ScoutHudOvercharm), every state and action,
@@ -23,7 +23,7 @@ namespace BorrowedLight.Blessings
     /// </summary>
     internal static class HudOvercharm
     {
-        private static int shown = -1;           // what the streak shows: 0 none, 1 once, 2 twice
+        private static int shown = -1;           // what the streak shows: 0 none, 1 purple, 2 crimson
         private static PlayMakerFSM fsm;
         private static readonly List<GameObject> streak = new List<GameObject>();
         private static readonly Dictionary<Component, Color> gameColors = new Dictionary<Component, Color>();
@@ -41,7 +41,7 @@ namespace BorrowedLight.Blessings
         {
             PlayerData pd = PlayerData.instance;
             if (pd == null || !pd.GetBool(nameof(PlayerData.overcharmed))) return 0;
-            return ExcessFavors.DoubleOvercharmed ? 2 : 1;
+            return ExcessFavors.Hot ? 2 : 1;
         }
 
         private static void Update()
@@ -128,12 +128,12 @@ namespace BorrowedLight.Blessings
                 go.SetActive(status > 0);
                 Tint(go, status == 2);
             }
-            BorrowedLightMod.Instance.Log($"HUD overcharm: the streak {(status == 0 ? "off" : status == 1 ? "on" : "on, " + BorrowedLightMod.GS.ExcessDoubleName)} (was {(was == 0 ? "off" : was == 1 ? "on" : "twice")})");
+            BorrowedLightMod.Instance.Log($"HUD overcharm: the streak {(status == 0 ? "off" : status == 1 ? "on" : "on, crimson")} (was {(was == 0 ? "off" : was == 1 ? "on" : "twice")})");
         }
 
         private static void Tint(GameObject go, bool hot)
         {
-            Color to = ExcessFavors.UnbearableColors.Hot;
+            Color to = ExcessFavors.OverColors.Hot;
             foreach (SpriteRenderer r in go.GetComponentsInChildren<SpriteRenderer>(true)) Recolour(r, hot, to);
             foreach (tk2dSprite s in go.GetComponentsInChildren<tk2dSprite>(true)) Recolour(s, hot, to);
             foreach (ParticleSystem p in go.GetComponentsInChildren<ParticleSystem>(true))
@@ -151,10 +151,10 @@ namespace BorrowedLight.Blessings
 
         private static void Recolour(Component c, bool hot, Color to)
         {
-            Color now = ExcessFavors.UnbearableColors.Get(c);
+            Color now = ExcessFavors.OverColors.Get(c);
             if (!gameColors.ContainsKey(c)) gameColors[c] = now;
             Color target = hot ? to : gameColors[c];
-            ExcessFavors.UnbearableColors.Set(c, new Color(target.r, target.g, target.b, now.a));
+            ExcessFavors.OverColors.Set(c, new Color(target.r, target.g, target.b, now.a));
         }
     }
 }

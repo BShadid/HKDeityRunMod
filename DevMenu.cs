@@ -131,6 +131,27 @@ namespace BorrowedLight
                 loader: () => 0),
 
             new IMenuMod.MenuEntry(
+                name: "Midnight Snack: ring again",
+                values: new[] { "-", "Give it back" },
+                description: "Testing (0.11.29): the Excess's bell can be rung again in this descent",
+                saver: v => { if (v == 1 && BorrowedLightMod.LS != null) { Blessings.MidnightSnack.Clear(BorrowedLightMod.LS); BorrowedLightMod.Instance.Log("Dev: the bell can be rung again this descent"); } },
+                loader: () => 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Excess's dinner: begin at",
+                values: new[] { "1 Starters", "2 The main", "3 Dessert", "4 The throne" },
+                description: "Testing (0.11.29): the course the Excess's medium course begins at, by Dirtmouth's left exit",
+                saver: v => { BorrowedLightMod.GS.DinnerStart = v + 1; BorrowedLightMod.Instance.Log($"Dev: the Excess's dinner begins at {v + 1}"); },
+                loader: () => Math.Max(0, Math.Min(3, BorrowedLightMod.GS.DinnerStart - 1))),
+
+            new IMenuMod.MenuEntry(
+                name: "Excess's high table: begin at",
+                values: new[] { "Round 1", "Round 2", "Round 3", "Round 4", "Round 5", "Round 6" },
+                description: "Testing (0.11.36): the round the Excess's hard course begins at, by Dirtmouth's right exit",
+                saver: v => { BorrowedLightMod.GS.HighTableStart = v + 1; BorrowedLightMod.Instance.Log($"Dev: the Excess's hard course begins at round {v + 1}"); },
+                loader: () => Math.Max(0, Math.Min(5, BorrowedLightMod.GS.HighTableStart - 1))),
+
+            new IMenuMod.MenuEntry(
                 name: "Force rescue all vendors",
                 values: new[] { "Off", "On" },
                 description: "Testing: everyone who can be lost counts as rescued (vendors, Nailmasters, Bretta); from the next room",
@@ -185,6 +206,27 @@ namespace BorrowedLight
                 description: "Testing, in a won save: every loop ends in a Godhome dream, as past loop 12",
                 saver: v => { BorrowedLightMod.GS.TestEndless = v == 1; BorrowedLightMod.Instance.Log($"Dev: dream loops now {(v == 1 ? "on" : "off")}"); },
                 loader: () => BorrowedLightMod.GS.TestEndless ? 1 : 0),
+
+            new IMenuMod.MenuEntry(
+                name: "Sage's course: begin in",
+                values: new[] { "1 Vary it", "2 Keep it going", "3 Don't get hurt", "4 All of it" },
+                description: "Testing (0.11.0): the room the Sage's medium course begins in, by Dirtmouth's left exit",
+                saver: v => { BorrowedLightMod.GS.MindCourseStart = v + 1; BorrowedLightMod.Instance.Log($"Dev: the Sage's course begins in room {v + 1}"); },
+                loader: () => Math.Max(0, Math.Min(3, BorrowedLightMod.GS.MindCourseStart - 1))),
+
+            new IMenuMod.MenuEntry(
+                name: "Sage's climb: begin in",
+                values: new[] { "1 The stair", "2 Watcher Knights", "3 Lurien's room" },
+                description: "Testing (0.11.18): the room the Sage's hard course begins in, by Dirtmouth's right exit",
+                saver: v => { BorrowedLightMod.GS.StormStart = v + 1; BorrowedLightMod.Instance.Log($"Dev: the Sage's climb begins in room {v + 1}"); },
+                loader: () => Math.Max(0, Math.Min(2, BorrowedLightMod.GS.StormStart - 1))),
+
+            new IMenuMod.MenuEntry(
+                name: "Sage's right exit, climb done",
+                values: new[] { "Training ground", "The climb again" },
+                description: "Testing (0.11.26): where Dirtmouth's right exit leads a Sage who has made the climb",
+                saver: v => { BorrowedLightMod.GS.StormAgain = v == 1; BorrowedLightMod.Instance.Log($"Dev: after the climb, the right exit leads to {(v == 1 ? "the climb again" : "the training ground")}"); },
+                loader: () => BorrowedLightMod.GS.StormAgain ? 1 : 0),
 
             new IMenuMod.MenuEntry(
                 name: "Reset challenge rewards",

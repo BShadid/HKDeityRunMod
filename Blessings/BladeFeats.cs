@@ -283,7 +283,8 @@ namespace BorrowedLight.Blessings
                 foreach (FieldInfo f in ui.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public))
                     if (f.FieldType == typeof(ItemChanger.IString) && f.GetValue(ui) == null) f.SetValue(ui, new ItemChanger.BoxedString(""));
                 Safety.ControlRestore.Holding = true;   // the prompt holds the Knight; not to be handed back under it
-                ui.SendMessage(ItemChanger.MessageType.Big, () => Safety.ControlRestore.Holding = false);
+                Action pause = Safety.ControlRestore.NoPause();
+                ui.SendMessage(ItemChanger.MessageType.Big, () => { Safety.ControlRestore.Holding = false; pause(); });
                 BorrowedLightMod.Instance.Log($"Blade feats: the training voucher's prompt shown{(ja ? " (in Japanese)" : "")}");
                 if (ja) GameManager.instance.StartCoroutine(JapaneseFonts(new[] { "修行券", "刃の神より", "一撃も受けぬ" }));
             }

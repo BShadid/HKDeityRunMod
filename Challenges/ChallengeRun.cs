@@ -50,6 +50,7 @@ namespace BorrowedLight.Challenges
             {
                 try { Redirect(self.sceneName, info); }
                 catch (Exception e) { BorrowedLightMod.Instance.LogError($"Challenge door check failed: {e}"); }
+                MindCourse.Quiet = Active && (Current?.Id == MindCourse.Id || Current?.Id == StormCourse.Id) && Current.Has(info.SceneName);
                 orig(self, info);
             };
             ModHooks.TakeHealthHook += SpareDeath;
@@ -65,6 +66,7 @@ namespace BorrowedLight.Challenges
                 }
                 if (Active)
                 {
+                    MindCourse.Quiet = false;
                     LS.ChallengeQuitClean = true;   // a proper Save and Quit: the save made now says so
                     BorrowedLightMod.Instance.Log($"Challenge: Save and Quit on the {LS.ChallengeSide} course{(onSafeSpot ? ", on a safe spot" : "")}");
                 }
@@ -92,6 +94,7 @@ namespace BorrowedLight.Challenges
                 ChallengeCourse c = ChallengeCourses.All.FirstOrDefault(x => x.TownLeadsTo == info.SceneName);
                 if (c == null) return;
                 c = ChallengeCourses.For(c.Side);
+                if (c.Side == "Right" && TrainingGround.Open && !LS.LoopActive && !LS.PocketVisit) { TrainingGround.Go(info); return; }
                 string refusal = Refusal(c);
                 if (refusal != null)
                 {
@@ -107,9 +110,17 @@ namespace BorrowedLight.Challenges
             // Inside a course, only its own rooms and home: anything else goes back where it came from.
             ChallengeCourse course = Current;
             if (course == null) return;
-            int here = course.IndexOf(from);
-            if (here < 0) return;
+            int here = course.IndexOf(from), side = course.SideOf(from);
+            if (here < 0 && side < 0) return;
             string to = info.SceneName;
+            if (here < 0)
+            {
+                // A side room leads back to its own, and nowhere else.
+                if (to == course.Rooms[side].Scene || to == LoopChain.HubScene || to.StartsWith("Menu_") || to.StartsWith("Quit_")) return;
+                info.SceneName = from;
+                info.EntryGateName = course.Rooms[side].SideEntry;
+                return;
+            }
             // 0.9.261: an exit whose own machine sends the Knight to its base-game room (the temple's door).
             CourseRoom room = course.Rooms[here];
             if (room.ExitLeadsTo != null && to == room.ExitLeadsTo && here + 1 < course.Rooms.Count)
@@ -119,7 +130,7 @@ namespace BorrowedLight.Challenges
                 info.EntryGateName = course.Rooms[here + 1].Entry;
                 return;
             }
-            if (to == LoopChain.HubScene || course.IndexOf(to) >= 0 || to.StartsWith("Menu_") || to.StartsWith("Quit_")) return;
+            if (to == LoopChain.HubScene || course.Has(to) || to.StartsWith("Menu_") || to.StartsWith("Quit_")) return;
             BorrowedLightMod.Instance.Log($"Challenge: {from} led to {to}; back into {from}[{course.Rooms[here].Entry}]");
             info.SceneName = from;
             info.EntryGateName = course.Rooms[here].Entry;
@@ -136,6 +147,7 @@ namespace BorrowedLight.Challenges
             {
                 Dictionary<string, int> have = Abilities.Current();
                 if (c.Needs.Any(n => !have.TryGetValue(n, out int v) || v <= 0)) return c.NeedsText;
+                if (c.Also?.Invoke() is string also) return also;
             }
             if (BorrowedLightMod.GS.DevMode) return null;   // dev mode: any time, as often as you like
             if ((c.Side == "Left" && LS.LeftFavor) || (c.Side == "Right" && LS.RightFavor))
@@ -167,9 +179,14 @@ namespace BorrowedLight.Challenges
             saveOnArrival = true;
             ending = null;
 
-            info.SceneName = c.Rooms[0].Scene;
-            info.EntryGateName = c.Rooms[0].Entry;
-            BorrowedLightMod.Instance.Log($"Challenge: {c.Side} attempt {n + 1} begins{(BorrowedLightMod.GS.DevMode ? " (dev mode)" : "")}, {c.Name}: in at {c.Rooms[0].Scene}[{c.Rooms[0].Entry}]" +
+            int first = 0;
+            if (c.Id == MindCourse.Id) { MindCourse.OnStart(); first = MindCourse.FirstRoom; }
+            if (c.Id == StormCourse.Id) { StormCourse.OnStart(); first = StormCourse.FirstRoom; }
+            if (c.Id == DinnerParty.Id) DinnerParty.OnStart();
+            if (c.Id == HighTable.Id) HighTable.OnStart(info);
+            info.SceneName = c.Rooms[first].Scene;
+            info.EntryGateName = c.Rooms[first].Entry;
+            BorrowedLightMod.Instance.Log($"Challenge: {c.Side} attempt {n + 1} begins{(BorrowedLightMod.GS.DevMode ? " (dev mode)" : "")}, {c.Name}: in at {c.Rooms[first].Scene}[{c.Rooms[first].Entry}]" +
                                      (c.DeathIsReal ? "; death is real" : "; a death sends you home"));
         }
 
@@ -195,16 +212,30 @@ namespace BorrowedLight.Challenges
 
             ChallengeCourse c = Current;
             if (c == null) return;
-            int i = c.IndexOf(scene);
-            if (i < 0) return;
+            int i = c.IndexOf(scene), side = c.SideOf(scene);
+            if (i < 0 && side < 0) return;
 
             SafeGround.Reset();
-            Wire(c, i);
+            if (c.Id == DinnerParty.Id || c.Id == HighTable.Id) DinnerParty.Prepare(scene);   // its door, before the doors are seen to
+            if (i >= 0) Wire(c, i);
+            else
+            {
+                CourseRoom of = c.Rooms[side];
+                foreach (TransitionPoint tp in Object.FindObjectsOfType<TransitionPoint>().Where(t => t.gameObject.scene.name == scene))
+                    if (SameGate(tp.gameObject.name, of.SideEntry)) Point(tp, of.Scene, of.SideGate);
+                    else Rewiring.Seal(scene, tp);
+                i = side;
+            }
             if (c.Id == "ShellInACell") ShellInACell.OnRoomEntered(scene);
+            else if (c.Id == MindCourse.Id) MindCourse.OnRoomEntered(scene);
+            else if (c.Id == StormCourse.Id) StormCourse.OnRoomEntered(scene);
+            else if (c.Id == DinnerParty.Id) DinnerParty.OnRoomEntered(scene);
+            else if (c.Id == HighTable.Id) DinnerParty.OnRoomEntered(scene, true);
             List<SafeSpot> spots = c.Safe.Where(s => s.Scene == scene).ToList();
-            safeRoom = spots.Any(s => s.Gate == null);
+            safeRoom = spots.Any(s => s.Gate == null && s.At == null);
             safeRadius = spots.Select(s => s.Radius).DefaultIfEmpty(5f).Max();
-            safeHere = spots.Where(s => s.Gate != null).Select(s => ArrivalPoint(scene, s.Gate)).Where(p => p.HasValue).Select(p => p.Value).ToList();
+            safeHere = spots.Where(s => s.Gate != null).Select(s => ArrivalPoint(scene, s.Gate)).Where(p => p.HasValue).Select(p => p.Value)
+                .Concat(spots.Where(s => s.At.HasValue).Select(s => (Vector3)s.At.Value)).ToList();
             onSafeSpot = safeRoom;
             BorrowedLightMod.Instance.Log($"Challenge: room {i + 1} of {c.Rooms.Count}, {scene}" +
                                      (safeRoom ? "; a safe room" : safeHere.Count > 0 ? $"; {safeHere.Count} safe spot(s)" : ""));
@@ -226,10 +257,16 @@ namespace BorrowedLight.Challenges
                 // 0.9.280 (user: couldn't leave the arena): a tall doorway can be two transition points, the
                 // second named "left1 (1)"; it was sealed (a hazard respawn) though it's the same way out.
                 if (SameGate(gate, room.Exit) && i + 1 < c.Rooms.Count) Point(tp, c.Rooms[i + 1].Scene, c.Rooms[i + 1].Entry);
+                else if (SameGate(gate, room.SideGate)) Point(tp, room.SideScene, room.SideEntry);
                 else if (SameGate(gate, room.Entry))
                 {
                     if (i == 0) Point(tp, LoopChain.HubScene, c.TownGate);
                     else Point(tp, c.Rooms[i - 1].Scene, c.Rooms[i - 1].Exit);
+                }
+                else if (gate.StartsWith("door_dream"))   // 0.11.22: where a dream lets the Knight out is no way out (Lurien's, in the middle of his floor)
+                {
+                    Collider2D dream = tp.GetComponent<Collider2D>();
+                    if (dream != null) dream.enabled = false;
                 }
                 else Rewiring.Seal(room.Scene, tp);
             }
@@ -258,7 +295,7 @@ namespace BorrowedLight.Challenges
             if (!Active || ending != null) return;
             HeroController hero = HeroController.instance;
             if (hero == null) return;
-            bool safe = safeRoom || (safeHere.Count > 0 && hero.cState.onGround
+            bool safe = !(StormCourse.Fighting && Current?.Id == StormCourse.Id) && !HighTable.Lent && (safeRoom || safeHere.Count > 0 && hero.cState.onGround
                                      && safeHere.Any(p => Vector2.Distance(p, hero.transform.position) <= safeRadius));
             if (safe != onSafeSpot)
             {
@@ -296,7 +333,8 @@ namespace BorrowedLight.Challenges
         // ---------------------------------------------------------------- the way out
 
         /// <summary>The token: the course is cleared.</summary>
-        public static void Finish(string side)
+        /// <param name="said">Its words have been said already (0.11.3: the Sage's, on the shaman's own card): straight home.</param>
+        public static void Finish(string side, bool said = false)
         {
             ChallengeCourse c = Current;
             if (c == null || c.Side != side)
@@ -305,6 +343,7 @@ namespace BorrowedLight.Challenges
                 return;
             }
             ending = "clear";
+            if (c.Id == StormCourse.Id) TrainingGround.OpenLift();
             if (side == "Left") LS.LeftFavor = true; else LS.RightFavor = true;
             LS.ChallengeClears.TryGetValue(side, out int n);
             LS.ChallengeClears[side] = n + 1;
@@ -315,8 +354,11 @@ namespace BorrowedLight.Challenges
             if (favor != null && favorName != null) favor = $"<b>{favorName}</b>: {favor}";
             if (favor != null && side == "Right" && d.RightExtraName != null) favor += $".<br><b>{d.RightExtraName}</b>: {d.RightExtraFavor}";
             BorrowedLightMod.Instance.Log($"Challenge: {side} course cleared; favor granted: {favor ?? "(none: Go Alone)"}");
+            if (said && c.WalkOut) { WayOutOpen(c); return; }   // 0.11.22: and out on their own feet (the Sage's climb)
+            if (said) { GameManager.instance.StartCoroutine(SendHomeSoon(c, 0.8f)); return; }
             string text = d == null || LS.Deity == "Alone"
                 ? "The course is run, start to finish.<br>No god watched. That was the point."
+                : side == "Left" && d.LeftWon != null ? $"The course is run, start to finish.<page>{d.Name} is pleased.<br><b>{favorName}</b>: {d.LeftWon}"
                 : $"The course is run, start to finish.<page>{d.Name} is pleased.<br>{favor}." +
                   ((side == "Left" ? d.LeftHow : d.RightHow) is string how ? $"<page>{how}" : "");
             // 0.9.279 (user): from Shell in a Cell the Knight walks out of the arena themselves: its way in now
@@ -454,6 +496,9 @@ namespace BorrowedLight.Challenges
         private static void End(string how)
         {
             BorrowedLightMod.Instance.Log($"Challenge: the {LS.ChallengeSide} attempt ends: {how}" + (how == "nightmare" ? $" (nightmares: {LS.Nightmares})" : ""));
+            MindCourse.OnEnd();
+            StormCourse.OnEnd();
+            HighTable.OnEnd();
             LS.ChallengeSide = null;
             LS.ChallengeQuitClean = false;
             ending = null;

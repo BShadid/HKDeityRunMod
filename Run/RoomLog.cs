@@ -64,7 +64,7 @@ namespace BorrowedLight.Run
             t.Masks += damage;
             PlayerData pd = PlayerData.instance;
             if (pd != null && pd.GetInt("health") + pd.GetInt("healthBlue") - damage <= 1) t.Close++;
-            // The Excess's new weakness (not built): +1 damage for every 3 notches over, rounded up.
+            // What the Excess's rule adds to each hit (built in 0.11.29): +1 damage for every 3 notches over, rounded up.
             int over = pd != null ? pd.charmSlotsFilled - pd.charmSlots : 0;
             if (over > 0 && LS.Watch != null) LS.Watch.ExtraMasks += (over + 2) / 3;
         }

@@ -62,7 +62,7 @@ namespace BorrowedLight
         }
 
         /// <summary>The rescuable NPCs, loaded from their home rooms so they can stand in Dirtmouth.</summary>
-        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(TownMusic.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(ShadeStroke.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).Concat(Hub.ShellScouts.PreloadNames()).Concat(Challenges.HollowKnightBoss.PreloadNames()).Concat(Challenges.CellJobbers.PreloadNames()).Concat(Challenges.KnockoutPose.PreloadNames()).Concat(Hub.ShellPoster.PreloadNames()).ToList();
+        public override List<(string, string)> GetPreloadNames() => NpcRoster.PreloadNames().Concat(LoopStyle.PreloadNames()).Concat(TownMusic.PreloadNames()).Concat(ExchangeSites.PreloadNames()).Concat(SageLightningArts.PreloadNames()).Concat(ShadeAlly.PreloadNames()).Concat(ShellGrenade.PreloadNames()).Concat(SwarmScout.PreloadNames()).Concat(CarapaceBench.PreloadNames()).Concat(BladeIai.PreloadNames()).Concat(ShadeStroke.PreloadNames()).Concat(Hub.CorniferVisit.PreloadNames()).Concat(Hub.ChallengeCall.PreloadNames()).Concat(Hub.PromptArrow.PreloadNames()).Concat(Hub.ShellScouts.PreloadNames()).Concat(Challenges.HollowKnightBoss.PreloadNames()).Concat(Challenges.CellJobbers.PreloadNames()).Concat(Challenges.KnockoutPose.PreloadNames()).Concat(Hub.ShellPoster.PreloadNames()).Concat(Challenges.MindCourse.PreloadNames()).Concat(Challenges.StormCourse.PreloadNames()).Concat(Challenges.Retainer.PreloadNames()).Distinct().ToList();
 
         public override void Initialize(Dictionary<string, Dictionary<string, UnityEngine.GameObject>> preloadedObjects)
         {
@@ -99,6 +99,16 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Jobbers: {e}"); }
             try { Challenges.KnockoutPose.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Knockout: {e}"); }
+            try { Challenges.MindCourse.Save(preloadedObjects); Challenges.MindCourse.Hook(); }
+            catch (Exception e) { LogError($"Sage's course: {e}"); }
+            try { Challenges.TrainingGround.Hook(); }
+            catch (System.Exception e) { LogError($"Training ground: {e}"); }
+            try { Hub.PromptArrow.Hook(); }
+            catch (System.Exception e) { LogError($"Prompt arrow's words: {e}"); }
+            try { Challenges.StormCourse.Save(preloadedObjects); Challenges.StormCourse.Hook(); }
+            catch (Exception e) { LogError($"Sage's climb: {e}"); }
+            try { Challenges.Retainer.Save(preloadedObjects); }
+            catch (Exception e) { LogError($"Retainers: couldn't keep them: {e}"); }
             try { Hub.ShellPoster.Save(preloadedObjects); }
             catch (Exception e) { LogError($"Poster: {e}"); }
             try { Hub.ShellScouts.Save(preloadedObjects); Modding.ModHooks.HeroUpdateHook += () => { Hub.ShellScouts.LogKnight(HeroController.instance); Hub.ClipDump.Maybe(HeroController.instance); }; }
@@ -196,6 +206,8 @@ namespace BorrowedLight
             Safety.StuckWatch.Hook();
             InventoryNail.Hook();
             QuickenedMind.Hook();
+            Hub.SaveSlotBlessing.Hook();
+            Safety.PointerErrors.Hook();
             Hub.ChallengeCall.Hook();
             Hub.ElderbugShrink.Hook();   // 0.9.241: 1% smaller per descent
             ReturnToEntrance.Hook();
@@ -232,6 +244,7 @@ namespace BorrowedLight
             ShellGrenade.Hook();
             PalePlancha.Hook();
             PocketBench.Hook();   // 0.9.242: the Shell's bench home, once a descent
+            MidnightSnack.Hook();   // 0.11.29: the Excess's bell, once a descent
             DirtmouthFigures.Hook();
             SlyShop.Hook();
             Market.Hook();
@@ -496,6 +509,8 @@ namespace BorrowedLight
             catch (Exception e) { LogError($"Exchange: couldn't set up {scene}: {e}"); }
             try { Market.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Market: {e}"); }
+            try { Challenges.TrainingGround.OnRoomEntered(scene); }
+            catch (Exception e) { LogError($"Training ground: {e}"); }
             try { Challenges.ChallengeRun.OnRoomEntered(scene); }
             catch (Exception e) { LogError($"Challenge: {e}"); }
             GuardianTracker.OnRoomEntered(scene);
@@ -563,6 +578,7 @@ namespace BorrowedLight
             LS.GuardianDefeated = false;
             LS.PaidEnemies.Clear();
             PocketBench.Clear(LS);
+            MidnightSnack.Clear(LS);
             loopStartTime = UnityEngine.Time.time;
             LS.LoopStartGeo = PlayerData.instance.geo;
             Economy.LoopCharms.OnLoopStart();
@@ -936,7 +952,7 @@ namespace BorrowedLight
         }
 
         /// <summary>
-        /// A loop is all or nothing: the Geo and the charms it gave are taken back, and the next drop down the
+        /// A loop is all or nothing: everything it gave but the ability is taken back, and the next drop down the
         /// well replays the same loop. Same seed, same rooms, so abandoning can't reroll a loop.
         /// </summary>
         private static int? geoHeldOver;
@@ -966,12 +982,13 @@ namespace BorrowedLight
             int gained = PlayerData.instance.geo - LS.LoopStartGeo;
             PlayerData.instance.geo = System.Math.Max(0, LS.LoopStartGeo);
             Hub.Letters.UndoLoop(LS);
-            try { Economy.LoopCharms.TakeBack(LS); }   // 0.10.16 (user): its charms too
+            try { Economy.LoopCharms.TakeBack(LS); }   // 0.10.16 (user): its charms too; 0.10.27: all but the ability
             catch (Exception e) { LogError($"Loop charms: {e}"); }
             Run.RoomTweaks.RespawnGeoRocks();
 
             LS.LoopActive = false;
             PocketBench.Clear(LS);
+            MidnightSnack.Clear(LS);
             LS.PaidEnemies.Clear();
             LS.Links.Clear();
             LS.AbandonedLayout = LS.Layout;   // 0.9.229: the replay goes the same way, to the same spots
@@ -1042,6 +1059,7 @@ namespace BorrowedLight
             bool feeDue = Tithes.IsOn(Tithes.Quota);   // asked while the loop is still on (a trial counts)
             LS.LoopActive = false;
             PocketBench.Clear(LS);
+            MidnightSnack.Clear(LS);
             LS.LoopsCompleted++;
             LS.LettersThisLoop.Clear();   // a finished loop's letters are kept
             ShellLifeblood.BankOnReturn();   // before anything else can touch the Knight's lifeblood

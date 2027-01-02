@@ -477,7 +477,7 @@ For easier testing, set `SteelSoul` to `false`.
 | 506 | The well's shrine | Drop down the well in a new run (or load a run) | Where the Hallownest Seal lay in Crossroads_01, a pickup shining in the loop's best rarity. Log: `Well shrine: a charm shrine at Hallownest_Seal-Crossroads_Well` |
 | 507 | Opening it later | Leave it shut through a loop's end, open it in a later loop | Still there; its charms are from that loop's tiers, none owned or lying out. Log: `Well shrine opened in loop N: …`; the next run has its own |
 | 508 | Well shrine placed | Start a descent in a run from before 0.9.202 | `Well shrine: a charm shrine at Hallownest_Seal-Crossroads_Well` at the loop's start; it's in Crossroads_01 |
-| 509 | Quickened | *(Replaced by Quickened Mind in 0.10.22: rows 1011–1018.)* | |
+| 509 | Quickened | *(Replaced by Resonance in 0.10.22: rows 1011–1018.)* | |
 | 510 | Challenge call, left | Get both claw halves, come home | Once free in Dirtmouth: the Knight stops, faces left, looks up for 2 s, then moves again. Log: `Challenge call: the left course is open …`, `the Knight's look clips: …`. Not again after |
 | 511 | Challenge call, ways in | The right course's abilities: buy the last at Sly's and walk out; or save and quit and load at the bench | The call comes after leaving the shop, or after standing up from the bench, not during the loop report |
 | 512 | Chain lightning | Stormblade, Great Slash into a group | The bolt jumps foe to foe, at most 6, each once; soul comes back. Log: `Sage: Great Slash's chain struck N: a -> b -> … for 20 each; N soul back` |
@@ -979,7 +979,7 @@ For easier testing, set `SteelSoul` to `false`.
 | 1008 | Strike once, then wait; then pause with "Hatch" showing | "Hatch" shows after 5 seconds, goes on the next strike, and hides under the pause menu. On the keyboard it shows the key; on a controller, its button. |
 | 1009 | The last strike | A deep, loud blast with a wet burst in it, its rumble running under the start of the fall. Not harsh or crackling. Log: `Hatch: the burst sounds: hero_void_quake_impact, explosion_4_wet`, with no "(not loaded)". |
 | 1010 | A new Shell run, the intros on | Silence but for the wind and the burst until the Knight lands; then "Safety" comes up from its beginning. The same after skipping the sky. Quit to the title during the fall: its music plays. |
-| 1011 | A Sage run, dev mode's "Grant favors: Left", with Shade Soul alone | No marks by the soul vessel, and casting costs what it always did. Log per cast: `Quickened Mind: Shade Soul for 33 soul, …`. |
+| 1011 | A Sage run, dev mode's "Grant favors: Left", with Shade Soul alone | No marks by the soul vessel, and casting costs what it always did. Log per cast: `Resonance: Shade Soul for 33 soul, …`. |
 | 1012 | With Dive as well: Shade Soul, then Dive, into a foe | *(The marks changed in 0.10.23.)* As Shade Soul is cast, Dive's mark fills in with "+11". As Dive strikes, one orb flies to the Knight and gives 11, and its "+11" swells and goes. |
 | 1013 | All three round and round, all hitting | *(Changed in 0.10.23.)* 0, then 11, then 22 back, and 22 for every cast after that. The next one due glows with "+22" (violet until 0.10.25, now the lightning's pale blue-white). |
 | 1014 | The same spell twice; then A, B, A, B | *(Changed in 0.10.23.)* The repeat gives nothing, and the others keep what they were worth. Going back and forth gives 11 each time. |
@@ -990,11 +990,235 @@ For easier testing, set `SteelSoul` to `false`.
 | 1019 | Look at the marks before any cast, and after each | Centered under the soul vessel, and clear of the Geo counter's "+" and "-". Before any cast: three outlines, no numbers. Easy to tell what to cast next without being told. |
 | 1020 | Hit with a spell worth 22, in a busy fight | *(No trails from 0.10.24.)* Two orbs with a pale blue-white glow (0.10.25), a flash on the foe, a flash on the Knight, and a chime as they land. None of it hides the foe's own attacks. The orbs can still be told from the white of the spells, and from lifeblood. |
 | 1021 | Miss with a spell worth 11 or 22 | Its number dims, then fades. No chime. |
-| 1022 | Hit with a spell, then do nothing | The white drains from the top of the marks over 5 seconds; then they're outlines with no numbers. Log: `Quickened Mind: the chain is broken: 5 s without a spell doing harm`. Between two ordinary fights it's always gone. |
+| 1022 | Hit with a spell, then do nothing | The white drains from the top of the marks over 5 seconds; then they're outlines with no numbers. Log: `Resonance: the chain is broken: 5 s without a spell doing harm`. Between two ordinary fights it's always gone. |
 | 1023 | Keep casting and hitting in a fight; then nail hits alone | Every spell that does harm fills the marks again, a repeat too. The nail doesn't. A cast just before the time runs out still counts if it hits. |
 | 1024 | With a chain going, get hurt: by a foe, by spikes, with lifeblood | The marks shake and go out. A spell that was already cast and then hits still pays. |
 | 1025 | With a chain going, take a blow on Storm Cloak | The chain holds. |
 | 1026 | A guardian, played well and played badly | To judge: is 5 seconds fair through his pauses, and is losing it all to one hit too harsh? |
+| 1027 | **0.10.27, all on a descent begun on this build.** Take a mask shard or a vessel fragment from a hidden cache, save and quit, load | The inventory shows as many as before the descent. Log: `Loop charms: the abandoned loop's taken back: 1 mask shard …; offered again: L…B…`. |
+| 1028 | Drop down the well again and go to that cache | The shard and the fragment both lie where they were. Taking one asks first, and the other fades. |
+| 1029 | With three shards already held (or two fragments), take one more in a descent, save and quit, load | The new mask (or vessel) is gone from the HUD and the pieces are back to three (or two). Nothing looks wrong in the HUD after sitting down and getting up. |
+| 1030 | Descent 1, or any odd one: beat the guardian, take the notch, use it for a charm if a bench allows, save and quit before leaving, load | The notch is gone. If the charms no longer fit, the last one put on is off, and the Knight isn't overcharmed. |
+| 1031 | Replay that descent to the arena | The guardian is counted as beaten, and the notch lies in the arena again. The charm offer is as it was left, or laid out again if one was taken. |
+| 1032 | Take Tiso's, Cloth's or Myla's gift, save and quit, load, and go back there | The gift lies where it was put down. They don't hand over a second one. |
+| 1033 | Pick up a 100 Geo pickup (or Zote's Geo), save and quit, load, and go back there | It's there again. |
+| 1034 | Shell: take a shard or Pale Ore in a descent, visit town by the pocket bench, buy a shard or fragment from Sly, go back, save and quit, load | Sly's stays; the descent's goes back. |
+| 1035 | Finish a descent after taking any of these | All of it is kept. The next abandoned descent doesn't touch it. |
+| 1036 | The Excess, descents 3, 7 or 11: the guardian's Charm Token. The Brood, descents 2 or 4: Grimmchild's growth. Take it, save and quit before leaving, load | The token count, or Grimmchild's level, is back to what it was, and the pickup is in the arena on the replay. |
+| 1051 | "Sage's course: begin in" 2, 3 and 4 | Each begins in its room, with the ones before it solved. |
+| 1053 | Dirtmouth's left exit with any other deity | The basic test course, as before. |
+| 1052 | The Sage's course with Flukenest on, then Defender's Crest as well | The flukes, and the great fluke's cloud, strike the totems that ask for Soul, once a cast. |
+| 1059 | Room 2: cast one spell twice running | The second pays nothing, and that spell's mark is an outline until another is cast. |
+| 1061 | Before Dive (a real run after descent 3): take the course, then go home | Dive and Shriek work in the course and are gone in Dirtmouth. |
+| 1071 | Room 1: cast at A from its left, toward B | Only A is struck, however far the spell flies. |
+| 1073 | Room 3: wound the Soul Warrior, then lose the chain | A mark over his head for each third gone, then they swell and go out with the sound of healing. To judge: are the marks easy to see, and is the sound clear? |
+| 1077 | Resonance in a descent | Its chime doesn't climb: one note for one orb, a higher one for two. |
+| 1079 | The blessing menu: click each stop of the difficulty slider with the mouse | It moves there, as before. |
+| 1086 | After the course, go home and look at the spells; before Shade Soul is found, and after | The same spells as before the course. |
+| 1092 | Pause the game while the chord sounds | It falls silent, and comes back after. |
+| 1094 | **0.11.5.** Room 4: look over the totems | No spell signs over any of them. |
+| 1095 | Room 4: climb in an order of your own, with only two spells in turn, and again with all three | Any spell strikes any totem. The shaman needs a different spell from the last totem. |
+| 1096 | Room 4: with a chain going, cast the same spell twice running, once at a totem and once at nothing | The chain is lost as the second is cast: the marks shake and go out, every totem lights. Log: `the chain is lost: … twice running`. |
+| 1101 | **0.11.7.** Room 4: listen from the first totem to the shaman | Louder than in 0.11.6. To judge: `MindCourseHumVolume`, 0.6. |
+| 1102 | Room 4: strike the last totem with Descending Dark or Abyss Shriek from close to the shaman | Only the totem is struck. He shines, hums his whole chord, and waits for another cast. |
+| 1103 | After striking the shaman, cast the same spell twice at the first totem | Nothing is lost: the marks don't shake, and the log has no `twice running`. |
+| 1109 | **0.11.11.** The Sage with both perks (dev mode's "Grant favors") and all three spells: land three different spells in one chain, then keep alternating | No charge for the first three; the three lights under Storm Cloak's icon grow clearer. From the fourth on, one fills with each different spell that hits. Log: `Resonance: a charge stored (1 of 3)`. |
+| 1110 | In that chain, land the same spell twice running, and miss with one | Neither stores a charge. |
+| 1111 | With a charge, use each nail art on a foe | Its lightning strikes and no soul is taken. Log: `… lightning for a charge (N left)`, then `6 soul back` for each foe struck. |
+| 1112 | With no charge and 33 soul; then with neither | The lightning costs 33 soul; then there's none. As before. |
+| 1113 | With three charges and a full vessel, raise Storm Cloak; then again once it's ready, with two charges and a full vessel | The first takes the charges and no soul. The second takes 99 soul and leaves the two charges. |
+| 1114 | With a chain going, hit only with nail arts for more than 5 seconds; then the same by walking into foes with the Cloak on | The marks fill again with each, and the chain holds. |
+| 1115 | While the Cloak's number counts down, land different spells | It drops by 2 with each. It never goes up while the Cloak is worn. |
+| 1116 | To judge, over a few real fights | Does it snowball? Three things to turn down: `SageChainSoul` (6), `SageChargesMost` (3), `SageChargesBreak` (`true`: charges are lost when the chain ends). |
+| 1123 | **0.11.12.** In the climb, hit a sentry with a charged nail | The lightning goes into it, and the nail is empty. |
+| 1126 | A descent through `Ruins2_01` after an attempt | As it always was: its nobles, levers and fight, and no statues. |
+| 1127 | **0.11.13** (1117 to 1122, 1124 and 1125 are replaced). Dev mode, a Sage, "Give course abilities". Leave Dirtmouth by the right exit | In at the foot of `Ruins2_01`, without music. A statue bars the way to the right; the nail only rings on him. Log: `… is ready: 4 statue(s)`. |
+| 1132 | Strike each statue with a charged nail | Lightning into his eye, then he breaks. Lumaflies swarm behind the stump, and the way is open. |
+| 1134 | Look at each statue and stump where it stands | Nothing in front of its head, and no gap to slip by where it bars the way. |
+| 1137 | **0.11.14** (1128 to 1131 and 1136 are replaced). In the climb, go up the great shaft, left along the top hall, and out by the left door | Now and then a flash at the door, with thunder. It leads to the watchtower with the bench. Log: `Ruins1_18 is ready`. |
+| 1142 | Go back to the watchtower | The glass is still broken. |
+| 1146 | After an attempt, a descent through `Ruins1_18` | The window is whole, and only rings. |
+| 1152 | Look at each statue's foot, and at a stump | The foot is behind the floor's edge. No lumaflies behind the stump, only shocks. |
+| 1153 | Watch a strike | The screen darkens half as much. To judge: `StormDim` (0.4), and how often things spark. |
+| 1157 | Jump and dash out to the left as far as possible; climb as high as possible | No wall and no ceiling. Once out of view, the Knight is put back. Nothing left hanging in the air. |
+| 1160 | Any sealed exit in a descent that puts the Knight back | The camera behaves as it did before the exit was touched. |
+| 1162 | After the second crack, wait 15 s | No lightning, on the glass or anywhere else in the room. |
+| 1164 | The same, striking in mid-air; then pausing during it | The Knight comes down in the pose. After the pause, control comes back. |
+| 1166 | Look at the roof from inside and outside | The spikes stand on it, the curved end meets the long part, and nothing black lies over it on the right. |
+| 1167 | Strike the roof's spikes from the side and from above; then touch them | The nail rings, and bounces the Knight up from above. Touching them costs a mask and puts the Knight back in the room, with the camera held. |
+| 1168 | Listen in the room, before and after the window breaks | The City's rain, dull at first and then open. To judge: `StormRain` (1). Log: `the City's rain: indoors found, outdoors found`. |
+| 1169 | **0.11.18.** In the watchtower, listen to ten strikes, before and after the window breaks | Each one that lands in view crackles as well as thunders. |
+| 1171 | Fall, or climb out of view, after standing on the roof | Put back a little to the left of the bench every time. Log: `Put back always at (74.4, 10.4, 0.0)`. |
+| 1172 | Clear the stair and leave by its top | The Watcher Knights' room, from below. (Or dev menu, "Sage's climb: begin in", 2.) |
+| 1173 | Ride the lift up and open the pause menu outside their door; then again anywhere else | Save and Quit works there, and is greyed out elsewhere. Using it ends the attempt: the Knight wakes in Dirtmouth. |
+| 1176 | Hit a knight with the nail, a nail art, each spell, and Flukenest | Everything rings off. |
+| 1177 | Swing at a suit of armour as it's struck, and at one that crackles | The nail is charged, both times. At other times the armour only rings. |
+| 1183 | After an attempt, a descent whose guardian is the Watcher Knights | All six, hurt by everything, with whole windows. |
+| 1184 | **0.11.19** (1133, 1135, 1138, 1141, 1170, 1174, 1178 to 1180 and 1182 are replaced). On the stair, go up the great shaft and left along the top hall | Dark, with the lanterns out. A small light about the Knight, and flashes at the door to the watchtower. A gate shuts behind them before the gap in the floor. |
+| 1186 | Come back from the watchtower with a charge | The top hall is shut to the right. Down the gap, the statue bars the corridor to the right; no gap to slip by. The charged nail lights the way. |
+| 1190 | Carry a charge from there to the top | Each stretch can be done in 12 s. |
+| 1191 | Go into the watchtower for the first time and wait | Two flashes at the screen's edge, and then a strike at the window. |
+| 1192 | Wait for twenty more strikes, before or after the window is broken | About half are out of sight, a quarter go straight down outside, and a quarter hit the window, or the bench. |
+| 1193 | Ride the lift in the second room, looking to the right | No husks in the rooms beside it, and no grub. |
+| 1194 | Walk into the knights' hall | One knight wakes. No knights in the background. Three suits of armour on the floor besides the three that fight. Log: `the hall is ready: 3 Watcher Knights, 4 bolts each; 3 empty suits of armour`. |
+| 1195 | Hit it with anything | Everything rings off. After about 4 seconds and three blows, lightning breaks both windows. Nothing falls by the Knight; the background goes half as dark. |
+| 1196 | The same, but only dodge | The windows break after about 14 seconds. |
+| 1197 | Hit a knight with a charged nail, also while it rolls | It's held for about a second, under a larger shock. Log: `struck by lightning, 1 of 4`. |
+| 1198 | Lure a knight to armour as it's struck | Nothing happens to the knight. |
+| 1199 | Fell the first, and take longer than 20 s over it | No other wakes until it's down. Then two do, about 2 seconds apart. |
+| 1200 | Fell all three | The doors open in about 7 s, and no more lightning lands. None of the other armour wakes. |
+| 1201 | Judge: the darkness (`StormNight`), the time blows ring off before the windows break (`StormKnightTries`), and the length of the fight (`StormKnightHits`, `StormKnightBetween`, `StormArmourHolds`) | A matter of taste. |
+| 1202 | **0.11.20** (1149, 1165, 1185 and 1187 to 1189 are replaced). Break the watchtower's window and wait for the strike | The bench breaks as it's struck. It glows pale and sparks hard, with shocks behind it. |
+| 1203 | Leave it alone for 20 s; then leave the room and come back | It still holds the charge, and is still broken. |
+| 1204 | Strike it | The nail is charged, and the bench goes quiet until the next strike on it. Standing by it as it's struck, without swinging, costs a mask. |
+| 1205 | Strike a statue once with nothing on the nail | It rings, its eye lights the room, and the failed Dream Gate is heard. Light and sound start together and fade together, in about a second and a half. |
+| 1206 | Strike it over and over, fast | Every blow rings. The sound is never heard over itself: it starts again after about 1.2 s. |
+| 1207 | Break a statue | His stump's light comes up over a quarter of a second, and stays as bright as the struck eye was. |
+| 1208 | From the corridor's stump go on: right, down, left, down, right through the arena | No gates. A statue bars the doorway to the shaft, with no gap to slip by. It breaks to the charge. Log: `5 statue(s)`. |
+| 1209 | Let the charge run out before him, and go back for another | The top hall's gate is open: back to the stump in the corridor. |
+| 1211 | Watch lightning strike the armour | It ends in the middle of the armour, not over it. |
+| 1212 | Look at armour that holds a charge | It glows faintly, with shocks behind it and light about it. It stops when the nail takes the charge, or after 3 s. |
+| 1213 | Take a charge from it, and land it on a knight | Soul both times: 11, then 22. Blows that ring off give none. |
+| 1214 | Judge: soul for the fight (`StormKnightSoul`, `StormArmourSoul`), and how dark the hall is (`StormNight2`) | A matter of taste. |
+| 1216 | In the knights' hall, stand by armour as it's struck, without swinging | No damage. The armour holds the charge. |
+| 1217 | After the windows break | Nothing left of them: no glass, no lead, no frame. |
+| 1218 | By the lift, before the hall, climb to the ceiling and strike it | It breaks in four blows, and leads up and right to an alcove with a soul totem where the rope was. No rope and no winch. About 50 soul. |
+| 1219 | After an attempt, a descent through the same room | The ceiling is whole, the rope is there, and cutting it drops the chandelier. |
+| 1220 | **0.11.22** (1181 is replaced). Leave the knights' room by its top. (Or dev menu, "Sage's climb: begin in", 3.) | Lurien's entrance hall, from below. A little dark, no music. Log: `Ruins2_Watcher_Room is ready: 3 statue(s)`. |
+| 1222 | Walk about his floor | He sleeps. No seal, no prompt by him, no husk. Far lightning behind the windows. Walking over the spot to the left of his bed does nothing. |
+| 1225 | Close the card | Control and the HUD come back. The telescope can't be used again. Log: `the Knight wakes with Stormblade`. |
+| 1226 | Use a nail art, if the Knight has one | It calls lightning. Dream Nail + Down does nothing yet. |
+| 1228 | Close the card while the lift is still moving, and again after it has stopped | The Knight is the player's either way, still on the lift. |
+| 1229 | Dream Nail + Down with 99 soul | Storm Cloak goes on. |
+| 1230 | Leave by the gap in the floor | Dirtmouth, its music back, and the Blessing page opens on the hard course's reward. Log: `Right course cleared`. |
+| 1231 | Jump off the lift at the top and fall down the shaft, if it can be done | The bolt still finds the Knight, in the air. |
+| 1232 | Die or give up before the telescope; then play on | Neither power is the Knight's outside the climb. |
+| 1233 | Judge: the second and a half (`StormScope`), the fling, how long it's black, and the cards' words (`DeityTable.cs`) | A matter of taste. |
+| 1239 | Look at Storm Cloak's card | The HUD's icon, the right way up, with lightning behind it. |
+| 1240 | Press the pause button over each card of the climb, and again once it's closed | Nothing over the card. Afterwards the menu opens as ever. |
+| 1243 | **0.11.24** (1215, 1235, 1237, 1238, 1241 and 1242 are replaced; 1234 and 1236 pass). Stand by a stump in the climb's first room, and walk away from it | The Charged Lumafly's gathering crackle, peaking as each shock shows, and gone about 16 units away. The log has no warning about `zap_bug_pt1`. |
+| 1245 | Ride Lurien's lift up | Each eye lights with a sound that's easily heard, a round clunk over a low thump. The log has no warning about `gg_sphere_switch`. |
+| 1250 | Put Storm Cloak on and watch the HUD's lightning | No black in any of it, and it doesn't jump. |
+| 1251 | Judge: the raised nail (`StormRaise`), the stumps (`StormBuzz`), the eyes (`StormEyeSound`), the buildup and the stop (`StormBuilds`, `StormStop`) | A matter of taste. |
+| 1253 | Watch the Knight wake and raise the nail | The telescope is as dark as the rest. The bolts meet the nail. |
+| 1254 | Close Stormblade's card, and use nail arts | Three charges, lit on the HUD with no icon over them. Each art's lightning takes one, and no soul. |
+| 1255 | Ride the lift down | It stops dead as the lightning strikes, chains and sound too, and stays so until the card is closed. Then it goes on to the bottom. |
+| 1258 | Listen to the rain in the watchtower and in Lurien's room | As loud as before, and it doesn't come round again every ten seconds. |
+| 1259 | Go home to Dirtmouth after the climb | Its music plays as ever. |
+| 1260 | **0.11.26** (1252, 1256 and 1257 pass). As a Sage who has made the climb, leave Dirtmouth by its right exit | The dummy's room in Kingdom's Edge, in from the left. Log: `Training ground: ready: the dummy at 30.2, a stump at 22.0, the totem at 56.2`. |
+| 1261 | Strike the stump three times, then use each nail art on the dummy | A charge lights on the HUD each time. The lightning strikes the dummy, it's knocked about, and Dash Slash holds it a moment. |
+| 1262 | Chain all three spells on the dummy | Resonance pays as it does on any foe, and stores charges once all three have landed. |
+| 1263 | Strike the dummy more than 25 times, with the nail and without | Soul for the nail. No hoppers. It never falls, drops nothing, and no error is in the log. |
+| 1264 | Dive on the breakable floor, right of the dummy | It holds, and the Dive lands. |
+| 1265 | Go on to the right, into the dark, and strike the totem more than 5 times | Soul every time. |
+| 1266 | Leave by the left | Dirtmouth's right exit, with its music. Its lift works from below. |
+| 1267 | Save and Quit there, and load again | Dirtmouth's bench, with no word about bad dreams. |
+| 1268 | After Storm Cloak's strike, step out of the shaft to the left | No window, frame or rain is left, and no wall. The Knight falls past the tower to the roof. |
+| 1269 | Land on the roof's spikes, and go out of the scene to the left | Put back at the top by the telescope both times. The spikes cost a mask, the sky nothing. The camera is there too, and the lift can be called. |
+| 1270 | Stand on the flat of the roof, by the shaft, and go back in | The Knight stands on it, not in it, and can drop back into the shaft. |
+| 1271 | Judge: the cracks (`StormCrackLight`), and where the stump stands | A matter of taste. |
+| 1272 | Without dev mode, a Sage's right exit before and after the climb | The climb, then the training ground. |
+| 1273 | **0.11.27.** In the training ground, without the Cloak, start a chain and jump into the dummy | The hurt sound, the stagger and the pause, the marks shake and the chain is gone. No mask or lifeblood is lost. Log: `Training ground: the Knight ran into the dummy: no mask lost`. |
+| 1274 | The same with Storm Cloak on, three times | Each takes one of the Cloak's 3, holds the chain and zaps the dummy, which stays where it is. After the third the Cloak starts to recover. |
+| 1275 | The same with one mask left | The Knight lives. |
+| 1276 | Shade Cloak through the dummy, and strike it from nail's length | Neither hurts. One blow of the nail, not two (soul as from one). |
+| 1277 | Cyclone Slash's lightning beside the dummy | It's struck and isn't pulled. |
+| 1278 | Strike the stump, then the dummy with the nail | One charge a blow on the HUD, and no static with the blow on the dummy. |
+| 1279 | In the climb's first room, strike a stump, then an eye | As before: the static charge lights the eye. |
+| 1280 | Judge: the stump's place and its sound (`StormTrainingBuzz`), the Cloak's arcs (`SageCloakFlicker`, `SageCloakShine`) | A matter of taste. |
+| 1281 | The HUD, from the top | Resonance's marks, the charges, Storm Cloak's icon, the nail arts the Knight knows. Nothing overlaps. |
+| 1282 | The arts on the HUD with a charge; with none and 33 soul; with neither; and as one calls lightning | Lit with a glow; lit; faint; the one used swells. |
+| 1283 | On the climb, between Stormblade and Storm Cloak | The marks, the charges and the arts, with no gap where the Cloak's icon will be. |
+| 1284 | **0.11.28.** Walk, dash and Crystal Heart under the dummy, both ways | Nothing happens to the Knight. |
+| 1285 | Spend Storm Cloak until it's recovering, store a charge, start a chain, lose a mask, then strike the switch right of the dummy | The orb drops and lights with Godhome's sound. The Cloak's icon is bright again with no countdown and can be put on; soul (reserve too) and masks are full; no charges, and the marks are empty. Log: `Training ground: started over: …`. |
+| 1286 | Strike it again once its orb is back up (1.4 s), and a few times more | It works every time. |
+| 1287 | Strike it with the Cloak still on | The Cloak comes off and is ready at once. |
+| 1288 | Leave the room, come back and strike it | The orb is up, and it works. |
+| 1289 | Judge: the switch's place, in the hollow, and its size | It sits in the snow, neither floating nor buried. |
+| 1290 | Clear the climb's third room: the three Luriens' eyes | They still sound as they light (the switch's own sound comes from the same object). |
+| 1291 | **0.11.29.** Excess, with the course abilities (dev mode), Dirtmouth's left exit | The Knight comes in at the left end of the throne room's hall. The throne, a Gorgeous Husk on it and a bell stand at the back, slightly blurred; four covered tables and six Retainers on the dais. Log: `Dinner party: the hall is laid: 6 Retainers, the host, his bell, the throne behind them`, with no `carried up`. |
+| 1292 | Walk up onto the dais | The host stirs, the bell rings and swings, the Retainers bow. Two Cowardly Husks and a Husk Dandy walk in from both ends and fight once they're in view. Nobody can leave the dais. |
+| 1293 | Beat them, then the two Gluttonous Husks | Each course begins only once the last is beaten, with the bell and the bow. None of them drops Geo. |
+| 1294 | Dessert | The host leaps from the throne, out of view, and lands in front, away from the Knight. He fights as he does in the City. His seat behind stays empty. |
+| 1295 | Once he's beaten | The throne and the bell come forward into focus over about two seconds, and the Retainers bow. The throne has its prompt. |
+| 1296 | Sit on the throne | The Retainers bow, the bell rings, and Midnight Snack's card comes with the Retainer's round picture. Pressing buttons at the card doesn't stand the Knight up. Afterwards the Knight can get up and walk out to Dirtmouth. |
+| 1297 | Die at the dinner; quit at the dinner, and go again | As in the other medium courses: home with nothing lost, and the next dinner is whole. |
+| 1298 | Judge: the throne's blur and size (`DinnerThroneDepth`, `DinnerThroneSize`), the guests (`DinnerStarters`, `DinnerMain`), and the time between courses | A matter of taste. Dev menu, "Excess's dinner: begin at", skips ahead. |
+| 1299 | With Midnight Snack, in a descent: Dream Nail + Down with foes and projectiles about | The bell rings, everything in the room stops where it is, the music pauses and "Safety" plays. A Retainer comes in a white flash and bows, and the charm screen opens. Log: `Midnight Snack: rung in …` and `Still: … held`. |
+| 1300 | Change charms there and close the screen | Charms go on and off as at a bench. Masks aren't healed. The Retainer bows and goes in a flash, the music goes on from where it was, and so does everything in the room. The Knight can't be hurt for 0.8 s. |
+| 1301 | Ring it again in the same descent; in the next | The picture on the HUD is faint and shakes, and nothing else happens. Bright again in the next descent. |
+| 1302 | Try it in the air; in a guardian's room; in Dirtmouth | Nothing, or the shake in a guardian's room. |
+| 1303 | Ring it in a fight with flying foes, in one with a battle gate, and in a room with a moving platform | All of it goes on as it was: no foe stuck, no gate left shut, no platform gone astray. Send the log if one is. |
+| 1304 | Ring it with Glowing Womb, Weaversong or Grimmchild on, and take the charm off or put it on | The companions come and go as at a bench. |
+| 1305 | Ring it with lifeblood masks; put on Lifeblood Heart; put on or take off Joni's Blessing | No masks gained or lost. Lifeblood charms give theirs at the next bench. |
+| 1306 | As the Excess, with no favor: at a bench, keep putting charms on | There's always room for one more. The label reads OVERCHARMED +1 for 1 to 3 notches over, +2 for 4 to 6, in crimson from +2. (Replaces 41, 191, 192, 194, 196, 197, 199–201 and 203.) |
+| 1307 | Take a hit at +1, +2 and +3, from a foe that deals 1 and one that deals 2; and from spikes | 1 or 2 masks, and that many more. Never doubled. |
+| 1308 | Wear more than 11 charms, copies included | The row of worn charms closes up and stays on the screen. At most 6 notches are drawn past the limit. |
+| 1309 | As any other blessing, overcharm | As in the base game: double damage, and no room past the first. |
+| 1310 | The Blessing page and the blessing menu, as the Excess | Same Again and Second Helping, then Midnight Snack with the Retainer's picture. No Unbearable or Thick Skin anywhere. |
+| 1311 | **0.11.30.** Start the Excess's dinner | The Knight jumps up through the hole in the floor and lands to its right. The shaft's lower part isn't seen. Standing still or stepping left doesn't lead out. (Replaces 1291's way in.) Log: `Dinner party: the hall's dark put away`, and no `carried up`. |
+| 1312 | Before walking up to the dais, drop down the hole | Home, as from any course left early. |
+| 1313 | The bell, for each course | All six Retainers bow at the same moment, with one loud cry together. |
+| 1314 | Look at the whole screen on the dais, and after being hit there | No dark closing in, and no darkened edges. Back in Dirtmouth, and in a dark room later, the edges are as they always were. |
+| 1315 | The host: stand on the ground as he lands, near and far; then be in the air; then dash as he lands; then Focus as he lands | Staggered for just under half a second, wherever you stand, with no mask lost; not in the air or dashing; the Focus is broken. Control always comes back. Log at the end: `N landings, N of them felt`. |
+| 1316 | Once he's beaten, strike the bell, from the left and from the right | It comes off its stand, rings, bounces three times and lies on its side on the floor, not too near the throne. "Take" shows over it. |
+| 1317 | Press Up by the bell | The Knight picks it up, the Retainers bow, and the card comes. Control comes back after it. Sitting on the throne afterwards gets a bow and no second card. |
+| 1318 | Another time: sit on the throne with the bell on its stand; and with it on the floor | The card, and the bell is gone from where it was. Getting up and walking out works. |
+| 1319 | Leave by the hole with Midnight Snack won | Dirtmouth, with the course cleared. |
+| 1320 | The HUD in a descent: before the bell is rung; after; and in the guardian's room with it unrung | Bright with a small bell at the lower right; grey with no bell; grey with a grey bell. |
+| 1321 | Judge: the stagger (`DinnerStagger`), the cry (`DinnerCryVolume`), the bell's size on the HUD (`SnackBellSize`), the word (`DinnerPrompt`) | A matter of taste. |
+| 1322 | **0.11.31.** Midnight Snack in a descent, with QoL installed | The charm screen opens after the Retainer's bow. Log: `the charm screen was refused; opened past the check`, and no `didn't open`. Charms can be changed, and the screen closes as usual. (1299 to 1305 can be tried now.) |
+| 1323 | Ring it by a tiktik, several times if need be (dev menu, "Midnight Snack: ring again"): on a flat side, and as it turns a corner | It stops, or finishes its turn and stops, and crawls on along its platform afterwards. Log: `Still: N crawlers (N still turning), …`. The same for other crawlers and walking foes. |
+| 1324 | Listen as the bell is rung and as the Retainer leaves | The room's music and "Safety" cross over in a quarter of a second, both ways. |
+| 1325 | The hall during the dinner | Retainers and tables stand on the floor, none of them in the air. The Retainer that answers the bell in a descent does too. |
+| 1326 | Walk to both edges of the platform during a course | The wall is at the edge itself, and the view doesn't drop near it. |
+| 1327 | Stand at an edge as a course is served | The guests from that side come along the hall's floor and hop up. None appears out of the air or gets stuck below. |
+| 1328 | The host: watch his leaps | Two heights, with the same windup. Both stagger. Log at the end: `… N short leaps`. |
+| 1329 | Take him to half health | He stops and rings, the Retainers bow with their cry, and a Kingsmould runs in from the right and fights. The host goes on. Log: `the host rings for a Kingsmould`, `the Kingsmould is at the table (80 health)`. |
+| 1330 | Beat the host first; another time the Kingsmould first | The throne comes forward only once both are beaten. |
+| 1331 | As the throne and the bell come forward | They pass behind the tables and the Retainers. The bell stands just right of the throne, and nothing overlaps it. |
+| 1332 | The word over the throne, and over the bell on the floor | "Claim" on both. Benches elsewhere still say "Rest". |
+| 1333 | Sit on the throne | Bow, bell, card. Then the view goes white and the Knight wakes on Dirtmouth's bench; the Blessing page shows the perk unlocking, and after it the Knight can get up as usual. No music starts on the throne. |
+| 1334 | Pick the bell up, then sit on the throne; another time, leave by the hole | No second card: a bow, white, and the bench. By the hole: Dirtmouth's left side, as before. |
+| 1335 | Judge: the short leap (`DinnerShortLeap`, `DinnerShortLeaps`), the Kingsmould's health (`DinnerGuardHealth`) and when it comes (`DinnerGuardAt`) | A matter of taste. |
+| 1336 | **0.11.32.** Knock the host's bell off its stand, leave it on the floor, and sit on the throne | No bell sounds; the bow, the card and the white as before. Log: `off its stand: not rung`. With the bell still on its stand, it rings. |
+| 1337 | Open the Blessing page (Inventory, then turn to it) | The cursor is on the first perk, around its icon and words. Up and down goes through the perks, cleared or not, and stops at either end. Attack or Jump on one does nothing. Log: `the cursor can be led to the perks`, `the cursor starts on perk 1 of N`. |
+| 1338 | Left and right from a perk | The page's arrows; back from either is the same perk. On an arrow, the next press that way turns the page. |
+| 1339 | Clear a challenge course | The page opens by itself with the cursor on the perk being unlocked, and the corners widen to its words. Opened again later, it starts on the first. |
+| 1340 | The Blessing page under Go Alone | No perks, so the cursor goes from arrow to arrow, as it did. |
+| 1341 | Midnight Snack: the shoulder buttons; then left off the first charm of each row and right off its end; then left off the first worn charm | The page never turns and the cursor stays on that charm. Log: `the charm screen is kept to (pages and edges)`. The screen closes as usual. |
+| 1342 | The same at a bench afterwards | The pages turn as they always did. |
+| 1343 | The charm screen during the snack | A note under the charms, clear of them and of the border. Lifeblood Heart and Core, Joni's Blessing, either Heart and Baldur Shell have a line that starts "Snack:" where the trade value was. At a bench, no note, and the trade value is back. |
+| 1344 | Wear a Lifeblood Heart in the snack, then rest at a bench | No lifeblood until the bench, then its usual masks. |
+| 1345 | Judge: the note's words and the "Snack:" lines; the corners' distance from the words on the Blessing page | A matter of taste. |
+| 1346 | **0.11.33.** The Blessing page, 1337 to 1340 again | The cursor starts on a perk and goes through them. Log: `the cursor can be led to the perks (the page's machine, "Empty UI", is in …)`, and no `can't be led`. |
+| 1347 | Clear a challenge course, and open the inventory as soon as the Knight wakes; then close it | The Blessing page opens by itself a moment later, with the cursor on the new perk. Log: `the inventory is open already; waiting for it to close`. Turned to the Blessing page by hand instead: the perk unlocks there, and nothing opens afterwards. |
+| 1348 | The bell on the HUD's Midnight Snack icon | Its rim is at the bottom and its loop at the top. |
+| 1349 | Ring the snack facing a wall or a ledge, with room only behind | The Knight turns round at once, and the Retainer appears before them. Log: `the Knight turns …, to the Retainer`. With room in front, they don't turn. |
+| 1350 | **0.11.34.** Midnight Snack's icon on the HUD with Baldur Shell worn | There's a clear gap between the two, and the bell is where it was on the icon. |
+| 1351 | **0.11.35.** With Infected on, find a pulsing Sporg on a ceiling or a wall (Fungus2_03 and Fungus2_04 have several), and come up to it from below | It uncurls and lobs spores, as the others do. If it had slept through the Knight's coming, log: `Mushroom Turret … had missed the Knight's coming (Dormant); told again, now Wake`. It can be struck once it's awake. |
+| 1352 | Other Infected foes | They behave as before: none attacks without the Knight near, or twice as often. |
+| 1353 | Beat the Kingsmould at the dinner, and look at its armour on the floor | Nothing flickers, also where pieces lie on each other. Log: `its armour lies in 12 pieces`. |
+| 1354 | **0.11.36.** An Excess run without Midnight Snack, every ability in hand: Dirtmouth's right exit | The Knight is turned back, and told there's nothing to put on the stand. With Midnight Snack won, they're let in. |
+| 1355 | Go in by the right exit | The view goes white over the Knight, with no black before or after it. It clears on the Knight asleep on the throne, who wakes and sits up. The throne stands in focus, its stand is empty, and there's no host. Log: `the Knight sleeps on the throne`, and no `the white was still up`. |
+| 1356 | On the throne, open the charm screen; then stand up and sit down again | Charms go on and off as at a bench. The word over the throne is "Sit". |
+| 1357 | At the stand, with notches empty and charms to fill them; then with two charms more than fit | "Place" shows over the stand. Each time the bell is refused, with a line saying why. Log: `refused: …`. |
+| 1358 | At the stand with every notch filled; the same one charm over; the same with every charm worn and notches to spare | The Knight puts the bell on its stand, and it rings. Log: `begins: … charms worn`. Walls stand at both ends of the dais. |
+| 1359 | Before the bell is on its stand: Save and Quit; and another time, leave by the hole in the floor | Both are allowed, and both end in Dirtmouth with the same charms on. Once the bell stands, Quit is greyed out. |
+| 1360 | Ring for round 1: strike the bell; in another round, press Up at it | It rings, the Retainers bow with their cry, and three charms appear over the dais. The note at the top right goes from "Ring for round 1 of 6" to "Round 1 of 6". |
+| 1361 | Stand by each of the three charms | "Take" over it, and a card at the top with its name, its notches, the damage and the price of a hit if it's taken, and what it does. The card is clear of the masks and the charms. |
+| 1362 | Take one while short of masks | It's put on at once and works (Longnail reaches further, Quick Slash is quicker). The masks and lifeblood stay as they were. Log: `goes on, on loan: …`, with the same masks as before. |
+| 1363 | Round 1 | A Cowardly Husk, a Husk Dandy and a Kingsmould come in from the ends. The bell can't be rung again until they're beaten. |
+| 1364 | Ring for round 2 with the Kingsmould's armour on the floor | The pieces shiver, fly together, and he gets up out of them, never on top of the Knight. Log: `the armour pulls itself together`. No pieces are left lying about. |
+| 1365 | Between rounds, wait and Focus | Nothing happens until the bell is rung, and Focus mends as usual. |
+| 1366 | Rounds 4 and 5 | A Gorgeous Husk comes in, and his landings shake the floor and stagger the Knight, as the host's did. |
+| 1367 | Beat round 6 | The Retainers bow. The bell can be knocked off its stand, lies on the floor with "Claim" over it, and is picked up. The card shows Excess Pays. Then the white, Dirtmouth's bench, and the Blessing page with the perk. |
+| 1368 | The charms after that | Exactly those worn on the throne. None of the lent ones are in the collection, unless they were before. Log: `the lent charms go back`. |
+| 1369 | Lose in dev mode partway | Back in Dirtmouth, with the lent charms gone and the Knight's own on. |
+| 1370 | Judge: the six rounds' difficulty, the Kingsmould's health (120, 160, 210, 270, 340, 500), and how many masks a hit costs by round 5 | A matter of taste. The log has each round's time, and the masks going in and coming out. |
+| 1371 | **0.11.37.** Beat round 6 and walk to the bell without striking it | "Claim" shows over the stand. Up takes the bell from it, and the card and the rest follow. Log: `the bell is claimed from its stand`. |
+| 1372 | The same, but strike the bell while "Claim" shows | The word goes, the bell falls, and it's claimed from the floor as before. Log: `… from the floor`. |
+| 1373 | At a bench as the Excess, two or more charms over: take off the last charm in the row | The cursor goes to the last charm left, and its name and words show. Log: `the charm screen's cursor was past the row's end`, and no `ArgumentNullException`. |
 | 151 | False Knight (or any guardian with a staggered or multi-phase fight: Soul Master, Broken Vessel) | The fight ends only when the guardian is really beaten: no reward after the first stagger. Log: `False Knight New died …` at each stagger (harmless), then `False Knight has fallen (flag …)`. |
 | 149 | Desolate Dive out of Dung Defender's arena's lower exit | Back in Dirtmouth with full control at once (ItemChanger's HorizontalTransitionQuakeCancel), not only after the loop report. |
 | 150 | Play loops and watch for a room whose music, ambience or colour reverts to its own | Log lines for that room: `Loop style: <room> wears …`, then `switched off …` or `left on …`, or `has no scene manager`. Send them with the room's name. |
@@ -1043,7 +1267,7 @@ For easier testing, set `SteelSoul` to `false`.
 | 31 | Beat Gruz Mother | Log: `Gruz Mother has fallen (…)` and `Crossroads_04[<gate>] now leads to Town[bot1]`. The way you came in now takes you to Dirtmouth and ends the loop. |
 | 32 | Repeat 30–31 with `"Massive_Moss_Charger"` | Same (confirmed in 0.0.14). |
 | 33 | In any arena, beat the guardian and leave **without** taking the pickup | It's waiting at the well in Dirtmouth. Log: `… it followed you home`. |
-| 34 | Beat a guardian, take the pickup, save and quit before leaving, reload | The loop is abandoned. Replaying it ends at the same guardian; the arena counts it as beaten (log: `already beaten earlier`), its exit leads home, and no second reward appears. |
+| 34 | Beat a guardian, take the pickup, save and quit before leaving, reload | The loop is abandoned. Replaying it ends at the same guardian; the arena counts it as beaten (log: `already beaten earlier`), its exit leads home, and (from 0.10.27) the pickup lies in the arena again, taken back with the rest of the descent. |
 | 35 | Watcher Knights (tier IV) | No flag tells the mod they fell, so the reward waits in Dirtmouth instead of the arena. |
 
 ### What to watch for

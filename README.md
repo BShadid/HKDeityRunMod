@@ -55,7 +55,7 @@ A guardian never repeats within a run, and you only meet one you can beat with t
 ### Rules worth knowing
 
 - **Each foe pays Geo once a descent.** Foes that come back when you re-enter a room drop nothing the second time.
-- **A descent is all or nothing.** Save and quit inside one and you wake on the Dirtmouth bench. You keep the ability you found, but the Geo goes back and the next drop replays the same descent, so you can't reroll a bad one.
+- **A descent is all or nothing.** Save and quit inside one and you wake on the Dirtmouth bench. You keep the ability you found. Everything else you gained goes back: Geo, charms, mask shards, vessel fragments, Pale Ore, notches and Charm Tokens. The next drop replays the same descent with all of it there to find again, so you can't reroll a bad one.
 - **Every charm has two numbers.** Its notches are what it takes to wear, as your blessing sets them. Its trade value is what Divine and the exchange machine go by, and no blessing changes it.
 - **Tithes make runs harder by choice.** Tablets found in descents unlock optional challenges, such as The Hunt, where a Shade chases you once you fall behind. Clear the descent and that tithe is yours to switch on in later runs. Each blessing also has a tithe of its own; once you've found it, it's what makes a **Devout** run, one step up from Follower on the blessing menu's **difficulty** slider. A box round a blessing's card means you've won with it at that difficulty, and the marks beside it are the tithes you had on.
 
@@ -66,10 +66,10 @@ Each deity makes some charms cheaper and others dearer, and offers two favors yo
 | Deity | Motto | Cheaper | Dearer | Medium favor | Hard favor |
 | --- | --- | --- | --- | --- | --- |
 | The Blade | The nail is enough | Nail charms, 1 less | Spell and soul charms, 1 more | **Restless:** each parry adds 3% attack speed, up to 30%, until you Focus or rest | **Deep Cut:** nail hits wound foes, up to 60% more nail damage on one |
-| The Sage | Power drawn from soul | Spell and soul charms, 1 less; spells arrive fully upgraded | Nail charms, 1 more | **Quickened Mind:** chain different spells, and each that hits gives back up to two thirds of its soul; being hurt breaks the chain, and so do 5 seconds without a hit | **Stormblade:** with 33 soul, nail arts call down lightning; and **Storm Cloak:** for 99 soul, turn back the next 3 blows |
+| The Sage | Power drawn from soul | Spell and soul charms, 1 less; spells arrive fully upgraded | Nail charms, 1 more | **Resonance:** chain different spells, and each that hits gives back up to two thirds of its soul; being hurt breaks the chain, and so do 5 seconds without a hit | **Stormblade:** for 33 soul, nail arts call down lightning; and **Storm Cloak:** for 99 soul, turn back the next 3 blows. With both perks, a chain that has held all three spells stores a charge with each one after, 3 at most: one pays for a nail art's lightning, three for the Cloak |
 | The Shell | Endure, and endure | Defense charms, 1 less | Nail charms, 1 more; nail upgrades cost 50% more | **Lifeseed Graft:** throw lifeseeds that feed on foes; pop them with a nail art to get the mask back | **Bulwark:** brace behind a shield that stuns what strikes it |
 | The Brood | Never fight alone | Brood charms, 1 less; Grimmchild is free, and Glowing Womb's hatchlings cost no soul | Mobility charms, 1 more | **Broodmother:** 1-notch brood charms are free | **Mitosis:** hatchlings, weaverlings and Grimmchild come in twos |
-| The Excess | More than you can bear | The 3 guardians without a notch give a Charm Token: copy a charm at the exchange machine; worn together, the pair doubles its effect | Guardians give 4 notches in a run, not 7 | **Unbearable:** overcharm a second time | **Excess Pays:** 10% more damage for every notch over the limit |
+| The Excess | More than you can bear | Overcharm without end. The 3 guardians without a notch give a Charm Token: copy a charm at the exchange machine; worn together, the pair doubles its effect | Every 3 notches over the limit, or part of 3, each hit hurts by 1 more. Guardians give 4 notches in a run, not 7 | **Midnight Snack:** once a descent, ring a bell to change your charms where you stand | **Excess Pays:** 10% more damage for every notch over the limit |
 | Go Alone | The purist's path | Wayward Compass is free | None | None | None |
 
 **The Many**, a seventh deity, is coming in version 1.1.
@@ -79,6 +79,10 @@ Each deity makes some charms cheaper and others dearer, and offers two favors yo
 **The Shell's Pocket Bench:** once a descent, hold Focus + Down on the ground. A bench appears inside a window onto Dirtmouth. Sit on it to visit town (the well stays shut), and sit on Dirtmouth's bench to go back. The descent's clock waits for you.
 
 **Controls for the Sage's Storm Cloak:** press Dream Nail + Down.
+
+**Controls for the Excess's Midnight Snack:** press Dream Nail + Down on the ground, anywhere in a descent but a guardian's room.
+
+**Practicing as the Sage:** once you've won the hard favor, Dirtmouth's right exit leads to a training dummy. Strike the crackling stump there to store charges, and the round switch to start over with Storm Cloak ready.
 
 ## Tips and getting unstuck
 

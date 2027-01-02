@@ -46,6 +46,7 @@ namespace BorrowedLight.Safety
 
         private static readonly List<Bounds> sealedExits = new List<Bounds>();
         private static Vector3? spot;
+        private static Vector3? always;           // 0.11.18: a room's one place to be put back, whatever ground they stood on last
         private static bool facingRight;
 
         /// <summary>True from touching a sealed exit until the Knight is back on their feet.</summary>
@@ -70,11 +71,21 @@ namespace BorrowedLight.Safety
         /// <summary>A new room: forget the old spot and sealed exits, and let go of the Knight.</summary>
         public static void Reset()
         {
-            spot = null;
+            spot = always = null;
             setDown = null;
             sealedExits.Clear();
             if (Busy) Release();
             LetGo();
+        }
+
+        /// <summary>From now until the next room, the Knight is always put back here: after a sealed exit, and after the game's own hazards.</summary>
+        public static void Always(Vector3 at, bool right)
+        {
+            always = spot = at;
+            facingRight = right;
+            HeroController hero = HeroController.instance;
+            if (hero != null) hero.SetHazardRespawn(at, right);
+            BorrowedLightMod.Instance.Log($"Put back always at {at} in {Rewiring.CurrentScene ?? "this room"}");
         }
 
         public static void AddSealedExit(Bounds area) => sealedExits.Add(area);
@@ -114,8 +125,9 @@ namespace BorrowedLight.Safety
                 if (b.SqrDistance(p) < min) return;
             if (!Firm(p)) return;
 
-            spot = p;
             landedSinceRespawn = true;
+            if (always.HasValue) return;
+            spot = p;
             facingRight = s.facingRight;
         }
 
@@ -270,12 +282,47 @@ namespace BorrowedLight.Safety
                     warned = true;
                 }
 
+                KeepCamera(hero);
                 if (elapsed >= rise && !waitingForRespawn) break;
                 yield return null;
                 if (mine != sequence || !Busy) yield break;
                 elapsed += Time.deltaTime;
             }
             Release();
+        }
+
+        private static bool cameraFailed;
+        private static readonly System.Reflection.FieldInfo holding = typeof(CameraController).GetField("currentLockArea",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+
+        /// <summary>The part of the room that holds the camera now, or nothing.</summary>
+        internal static CameraLockArea Holding(CameraController c) => c != null ? holding?.GetValue(c) as CameraLockArea : null;
+
+        /// <summary>
+        /// 0.11.16: the game's respawn tells the camera to follow the Knight, and counts on them coming back into a part of the
+        /// room that holds it still. A Knight put back without ever having left that part doesn't, so the camera stayed loose.
+        /// It's given back to the part they're in.
+        /// </summary>
+        private static void KeepCamera(HeroController hero)
+        {
+            if (cameraFailed) return;
+            try
+            {
+                CameraController c = GameManager.instance != null ? GameManager.instance.cameraCtrl : null;
+                CameraLockArea area = Holding(c);
+                if (area == null || !area.isActiveAndEnabled || c.camTarget == null || c.camTarget.mode != CameraTarget.TargetMode.FOLLOW_HERO) return;
+                Collider2D part = area.GetComponent<Collider2D>();
+                Vector3 p = hero.transform.position;
+                if (part == null || !part.OverlapPoint(p)) return;
+                c.lockZoneList.Remove(area);
+                c.LockToArea(area);
+                BorrowedLightMod.Instance.Log($"Sealed exit: the camera held again by {area.name}");
+            }
+            catch (System.Exception e)
+            {
+                cameraFailed = true;
+                BorrowedLightMod.Instance.LogWarn($"Sealed exit: the camera couldn't be held again: {e.Message}");
+            }
         }
 
         private static IEnumerator Watchdog(int mine)

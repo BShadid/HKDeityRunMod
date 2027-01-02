@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace BorrowedLight.Blessings
 {
     /// <summary>
-    /// The Sage's left favor, Quickened Mind (0.10.22, the user's design; it replaced Quickened, which cast spells 30%
+    /// The Sage's left favor, Resonance (Quickened Mind until 0.11.9, and still that in the code and the settings; 0.10.22, the user's design; it replaced Quickened, which cast spells 30%
     /// faster): casting different spells gives soul back. A spell gives back a third of its cost for each other kind cast
     /// since it was last cast itself, so the first is full price, a different second gives a third and the third kind two
     /// thirds, and a repeat gives nothing.
@@ -41,7 +41,7 @@ namespace BorrowedLight.Blessings
         internal sealed class Cast
         {
             public int Cost, Orbs;
-            public bool Paid;
+            public bool Paid, Hit;          // Hit: it has done harm, whatever it was owed
             public int Soul;                // what it gives back if it hits
             public float At, HitAt = -1f;   // when it was cast, and when it hit
         }
@@ -60,18 +60,23 @@ namespace BorrowedLight.Blessings
         private static bool warned;
 
         /// <summary>The soul this spell would give back if it were cast now, and hit.</summary>
-        public static int Worth(Spell kind) => SoulFor(NextCost, OrbsNow(kind));
+        public static int Worth(Spell kind) => Lent ? (Challenges.MindRoom.Here.PaysSpell(kind) ? NextCost : 0) : SoulFor(NextCost, OrbsNow(kind));
 
         /// <summary>What one orb is worth at the next cast's price.</summary>
         public static int Share => SoulFor(NextCost, 1);
 
         /// <summary>Its last cast in this room, or null.</summary>
-        public static Cast LastCast(Spell kind) => last.TryGetValue(kind, out Cast c) ? c : null;
+        public static Cast LastCast(Spell kind) => Lent ? Challenges.MindCourse.LastCast(kind) : last.TryGetValue(kind, out Cast c) ? c : null;
 
-        private static int NextCost => PlayerData.instance != null && PlayerData.instance.GetBool(nameof(PlayerData.equippedCharm_33)) ? 24 : 33;
+        internal static int NextCost => PlayerData.instance != null && PlayerData.instance.GetBool(nameof(PlayerData.equippedCharm_33)) ? 24 : 33;
+
+        /// <summary>In the Sage's medium course the marks, the orbs and the chime are the course's (0.11.0), by its own rule; the favor itself rests.</summary>
+        internal static bool Lent => Challenges.MindCourse.Running;
+
+        private static bool Listening => Active || Lent;
 
         public static bool Active =>
-            BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Sage" && BlessingRules.LeftFavor;
+            !Lent && BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Sage" && BlessingRules.LeftFavor;
 
         public static void Hook()
         {
@@ -83,23 +88,27 @@ namespace BorrowedLight.Blessings
             };
             On.HealthManager.Hit += (orig, self, hit) =>
             {
-                Spell? kind = Active && hit.Source != null ? KindOf(hit.Source.transform) : null;
+                Spell? kind = Listening && hit.Source != null ? KindOf(hit.Source.transform) : null;
                 if (kind == null || !Watching(kind.Value) || self == null || self.isDead) { orig(self, hit); return; }
                 int before = self.hp;
                 Vector3 at = Middle(self.gameObject);   // before the blow: it may not outlive it
+                int id = self.gameObject.GetInstanceID();
+                string name = self.name;
                 orig(self, hit);
-                try { if (self == null || self.isDead || self.hp < before) Landed(kind.Value, at); }
+                try { if (self == null || self.isDead || self.hp < before) Harmed(kind.Value, id, name, at); }
                 catch (Exception e) { Warn("a hit", e); }
             };
             // Flukenest's flukes take the health themselves, without a Hit.
             On.SpellFluke.DoDamage += (orig, self, obj, recursion, burst) =>
             {
-                HealthManager foe = Active && obj != null && Watching(Spell.Fireball) ? obj.GetComponent<HealthManager>() ?? obj.GetComponentInParent<HealthManager>() : null;
+                HealthManager foe = Listening && obj != null && Watching(Spell.Fireball) ? obj.GetComponent<HealthManager>() ?? obj.GetComponentInParent<HealthManager>() : null;
                 if (foe == null || foe.isDead) { orig(self, obj, recursion, burst); return; }
                 int before = foe.hp;
                 Vector3 at = Middle(foe.gameObject);
+                int id = foe.gameObject.GetInstanceID();
+                string name = foe.name;
                 orig(self, obj, recursion, burst);
-                try { if (foe == null || foe.isDead || foe.hp < before) Landed(Spell.Fireball, at); }
+                try { if (foe == null || foe.isDead || foe.hp < before) Harmed(Spell.Fireball, id, name, at); }
                 catch (Exception e) { Warn("a fluke's hit", e); }
             };
             // With Defender's Crest, the one great fluke bursts into a cloud that wears foes down: reaching one is the hit.
@@ -108,25 +117,30 @@ namespace BorrowedLight.Blessings
                 orig(self, other);
                 try
                 {
-                    if (!Active || other == null || !Watching(Spell.Fireball) || KindOf(self.transform) != Spell.Fireball) return;
+                    if (!Listening || other == null || !Watching(Spell.Fireball) || KindOf(self.transform) != Spell.Fireball) return;
                     HealthManager foe = other.GetComponent<HealthManager>() ?? other.GetComponentInParent<HealthManager>();
-                    if (foe != null && !foe.isDead && !foe.IsInvincible) Landed(Spell.Fireball, Middle(foe.gameObject));
+                    if (foe != null && !foe.isDead && !foe.IsInvincible) Harmed(Spell.Fireball, foe.gameObject.GetInstanceID(), foe.name, Middle(foe.gameObject));
                 }
                 catch (Exception e) { Warn("a cloud's hit", e); }
             };
             On.HeroController.TakeDamage += (orig, self, go, side, amount, hazard) =>
             {
                 PlayerData pd = PlayerData.instance;
-                int before = order.Count > 0 && pd != null ? pd.health + pd.healthBlue : 0;
+                int before = (order.Count > 0 || Lent) && pd != null ? pd.health + pd.healthBlue : 0;
                 orig(self, go, side, amount, hazard);
-                try { if (before > 0 && BorrowedLightMod.GS.QuickenedMindHurtBreaks && pd.health + pd.healthBlue < before) Break("the Knight was hurt", true); }
+                try
+                {
+                    if (before <= 0 || pd.health + pd.healthBlue >= before) return;
+                    if (Lent) Challenges.MindRoom.Here.Hurt();
+                    else if (BorrowedLightMod.GS.QuickenedMindHurtBreaks) Break("the Knight was hurt", true);
+                }
                 catch (Exception e) { Warn("a blow", e); }
             };
             On.SoulOrb.Zoom += (orig, self, doZoom) => self.GetComponent<MindOrb>() is MindOrb orb ? Landing(orig(self, doZoom), orb) : orig(self, doZoom);
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (from, to) =>
             {
                 last.Clear();   // what's still flying has been handed over by now, and nothing here was hit by a spell cast there
-                if (to.name.StartsWith("Menu_") || to.name == "Quit_To_Menu") { order.Clear(); }
+                if (to.name.StartsWith("Menu_") || to.name == "Quit_To_Menu") { Forget(); Charges = 0; }
             };
             QuickenedMindHud.Install();
         }
@@ -135,7 +149,7 @@ namespace BorrowedLight.Blessings
         {
             if (warned) return;
             warned = true;
-            BorrowedLightMod.Instance.LogWarn($"Quickened Mind: {what} went wrong: {e}");
+            BorrowedLightMod.Instance.LogWarn($"Resonance: {what} went wrong: {e}");
         }
 
         // ---------------------------------------------------------------- the chain
@@ -144,13 +158,15 @@ namespace BorrowedLight.Blessings
         private const float InFlight = 1.2f;      // a cast this fresh may yet hit: the chain waits for it
 
         /// <summary>When a blow last broke the chain, for the marks to show it.</summary>
-        public static float BrokenAt { get; private set; } = -100f;
+        public static float BrokenAt { get => Lent ? Challenges.MindCourse.BrokenAt : brokenAt; private set => brokenAt = value; }
+        private static float brokenAt = -100f;
 
         /// <summary>How much of the chain's time is left, 1 to 0.</summary>
         public static float Left
         {
             get
             {
+                if (Lent) return Challenges.MindCourse.Left;
                 float hold = BorrowedLightMod.GS.QuickenedMindHold;
                 return order.Count == 0 ? 0f : hold <= 0f ? 1f : Mathf.Clamp01(1f - (Time.time - heldAt) / hold);
             }
@@ -160,36 +176,114 @@ namespace BorrowedLight.Blessings
         public static void Tick()
         {
             if (order.Count == 0) return;
-            if (!Active) { order.Clear(); return; }
+            if (!Active) { Forget(); return; }
             if (BorrowedLightMod.GS.QuickenedMindHold > 0f && Left <= 0f && Time.time - castAt > InFlight)
                 Break($"{BorrowedLightMod.GS.QuickenedMindHold:0.#} s without a spell doing harm", false);
         }
 
+        private static void Forget()
+        {
+            order.Clear();
+            landed.Clear();
+        }
+
+        /// <summary>Something else holds the chain: a nail art's hit, its lightning's, or a blow that the Cloak turned back (0.11.11, user).</summary>
+        internal static void Sustain()
+        {
+            if (order.Count > 0) heldAt = Time.time;
+        }
+
+        // ---------------------------------------------------------------- charges, for the lightning (0.11.11, the user's rules)
+
+        private static readonly HashSet<Spell> landed = new HashSet<Spell>();   // the kinds that have done harm in this chain
+
+        /// <summary>
+        /// What the chain stores for the lightning, each worth a spell's soul. Once all three spells have landed in one chain,
+        /// every one after that which gives soul back stores a charge too: nothing before, so that it can't snowball early. A
+        /// nail art takes one in place of its soul and the Cloak takes three.
+        /// </summary>
+        internal static int Charges { get; private set; }
+        internal static float ChargedAt { get; private set; } = -100f;
+        /// <summary>All three have landed: the next one stores a charge.</summary>
+        internal static bool Charging => order.Count > 0 && landed.Count >= 3;
+        internal static bool Stores => Active && SageLightningArts.Active;
+
+        private static void Store()
+        {
+            if (!Stores) return;
+            int most = Mathf.Max(0, BorrowedLightMod.GS.SageChargesMost);
+            if (Charges >= most) return;
+            Charges++;
+            ChargedAt = Time.time;
+            BorrowedLightMod.Instance.Log($"Resonance: a charge stored ({Charges} of {most})");
+        }
+
+        /// <summary>All the charges there can be, at once: as each of the climb's powers is given, to try it with (0.11.25, user).</summary>
+        internal static void Fill()
+        {
+            int most = Mathf.Max(0, BorrowedLightMod.GS.SageChargesMost);
+            if (Charges >= most) return;
+            Charges = most;
+            ChargedAt = Time.time;
+            BorrowedLightMod.Instance.Log($"Resonance: all {most} charges given");
+        }
+
+        /// <summary>One charge, from something other than the chain: the training ground's stump (0.11.26).</summary>
+        internal static void Give()
+        {
+            int most = Mathf.Max(0, BorrowedLightMod.GS.SageChargesMost);
+            if (Charges >= most) return;
+            Charges++;
+            ChargedAt = Time.time;
+            BorrowedLightMod.Instance.Log($"Resonance: a charge given ({Charges} of {most})");
+        }
+
+        /// <summary>No chain and no charges, as at the start of a run (the training ground's switch, 0.11.28).</summary>
+        internal static void Fresh()
+        {
+            Forget();
+            last.Clear();
+            Charges = 0;
+        }
+
+        /// <summary>Takes so many charges, or none if there aren't that many.</summary>
+        internal static bool Spend(int count)
+        {
+            if (count <= 0 || Charges < count) return false;
+            Charges -= count;
+            return true;
+        }
+
+        /// <summary>A blow that costs no health and still breaks the chain: the practice dummy's (0.11.27).</summary>
+        internal static void Hurt(string why) { if (!Lent && BorrowedLightMod.GS.QuickenedMindHurtBreaks) Break(why, true); }
+
         private static void Break(string why, bool hurt)
         {
             if (order.Count == 0) return;
-            order.Clear();
+            if (BorrowedLightMod.GS.SageChargesBreak && Charges > 0) { BorrowedLightMod.Instance.Log($"Resonance: {Charges} charge(s) lost with the chain"); Charges = 0; }
+            Forget();
             if (hurt) BrokenAt = Time.time;
-            BorrowedLightMod.Instance.Log($"Quickened Mind: the chain is broken: {why}");
+            BorrowedLightMod.Instance.Log($"Resonance: the chain is broken: {why}");
         }
 
         private static void Took(HeroController hero, int amount)
         {
-            if (!Active) { order.Clear(); return; }
-            if (amount <= 0) return;
+            if (!Active) Forget();
+            if (!Listening || amount <= 0) return;
             if (spells == null || spells.gameObject != hero.gameObject)
                 spells = hero.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Spell Control");
             if (spells == null || !Casts.TryGetValue(spells.ActiveStateName ?? "", out Spell kind)) return;   // Focus, a nail art, the Cloak
 
+            if (Lent) { Challenges.MindRoom.Here.Cast(kind, amount); return; }
             int orbs = OrbsNow(kind), soul = SoulFor(amount, orbs);
             last[kind] = new Cast { Cost = amount, Orbs = orbs, Soul = soul, Paid = orbs <= 0, At = Time.time };
             castAt = Time.time;
             if (order.Count == 0) heldAt = Time.time;
-            if (!BorrowedLightMod.GS.QuickenedMindGoesOn && order.Contains(kind)) order.Clear();
+            if (!BorrowedLightMod.GS.QuickenedMindGoesOn && order.Contains(kind)) Forget();
             order.Remove(kind);
             order.Add(kind);
-            if (!BorrowedLightMod.GS.QuickenedMindGoesOn && order.Count >= 3) order.Clear();
-            BorrowedLightMod.Instance.Log($"Quickened Mind: {Name(kind)} for {amount} soul{(orbs > 0 ? $"; {soul} back in {orbs} orb(s) if it hits" : "; nothing back")}. Next: " +
+            if (!BorrowedLightMod.GS.QuickenedMindGoesOn && order.Count >= 3) Forget();
+            BorrowedLightMod.Instance.Log($"Resonance: {Name(kind)} for {amount} soul{(orbs > 0 ? $"; {soul} back in {orbs} orb(s) if it hits" : "; nothing back")}. Next: " +
                 string.Join(", ", new[] { Spell.Fireball, Spell.Dive, Spell.Scream }.Where(s => Level(s) > 0).Select(s => $"{Name(s)} +{Worth(s)}").ToArray()));
         }
 
@@ -226,12 +320,12 @@ namespace BorrowedLight.Blessings
         // ---------------------------------------------------------------- the hit
 
         /// <summary>Whether a hit of this spell's matters now: it's owed for, or there's a chain to hold.</summary>
-        private static bool Watching(Spell kind) => order.Count > 0 || Owed(kind);
+        private static bool Watching(Spell kind) => Lent || order.Count > 0 || Owed(kind);
 
         private static bool Owed(Spell kind) => last.TryGetValue(kind, out Cast c) && !c.Paid;
 
         /// <summary>Which spell this is part of: a dive's "Hit L" hangs from "Q Slam 2", a shriek's from "Scr Heads 2".</summary>
-        private static Spell? KindOf(Transform t)
+        internal static Spell? KindOf(Transform t)
         {
             for (int up = 0; t != null && up < 5; up++, t = t.parent)
             {
@@ -249,27 +343,64 @@ namespace BorrowedLight.Blessings
             return body != null && body.enabled ? body.bounds.center : foe.transform.position;
         }
 
+        /// <summary>A spell did harm: the course's business while it runs, else the favor's.</summary>
+        private static void Harmed(Spell kind, int foe, string name, Vector3 at)
+        {
+            if (Lent) Challenges.MindRoom.Here.Strike(kind, foe, name, at);
+            else Landed(kind, at);
+        }
+
         private static void Landed(Spell kind, Vector3 at)
         {
             heldAt = Time.time;
+            if (order.Contains(kind) && last.TryGetValue(kind, out Cast now) && !now.Hit)
+            {
+                now.Hit = true;
+                bool all = landed.Count >= 3;   // before this one
+                landed.Add(kind);
+                if (now.Orbs > 0)
+                {
+                    if (all) Store();
+                    SageLightningArts.Quicken();
+                }
+            }
             if (!Owed(kind)) return;
             Cast cast = last[kind];
             cast.Paid = true;
             cast.HitAt = Time.time;
             int soul = cast.Soul;
-            BorrowedLightMod.Instance.Log($"Quickened Mind: {Name(kind)} hit; {soul} of its {cast.Cost} soul comes back in {cast.Orbs} orb(s)");
+            BorrowedLightMod.Instance.Log($"Resonance: {Name(kind)} hit; {soul} of its {cast.Cost} soul comes back in {cast.Orbs} orb(s)");
+            Pay(at, soul, cast.Orbs);
+        }
+
+        /// <summary>
+        /// In the Sage's course, and only there (user, 0.11.2), the chime climbs a half step with every cast that pays, an
+        /// octave at most, from the note that three orbs have always had.
+        /// </summary>
+        private static float Climbing(int step) => Challenges.MindRoom.ChimePitch(step) ?? 1.12f * Mathf.Pow(2f, Mathf.Clamp(step, 0, 12) / 12f);
+
+        /// <summary>Soul flies home from here, in so many orbs.</summary>
+        internal static void Pay(Vector3 at, int soul, int orbs, int? step = null)
+        {
             Glow(at, 3.2f, 0.35f);
-            for (int i = 0; i < cast.Orbs; i++)
+            for (int i = 0; i < orbs; i++)
             {
-                int share = soul * (i + 1) / cast.Orbs - soul * i / cast.Orbs;   // the shares add up to the whole, whatever they round to
-                if (!Send(at, share, i, cast.Orbs)) Give(share);
+                int share = soul * (i + 1) / orbs - soul * i / orbs;   // the shares add up to the whole, whatever they round to
+                if (!Send(at, share, i, orbs, step)) Give(share);
             }
         }
+
+        /// <summary>Soul is being handed over right now, by an orb of ours (the Sage's course lets in no other).</summary>
+        internal static bool Giving { get; private set; }
 
         private static void Give(int soul)
         {
             HeroController hero = HeroController.instance;
-            if (soul > 0 && hero != null && PlayerData.instance != null) hero.AddMPCharge(soul);
+            if (soul <= 0 || hero == null || PlayerData.instance == null) return;
+            Giving = true;
+            try { hero.AddMPCharge(soul); }
+            finally { Giving = false; }
+            if (Lent) Challenges.MindRoom.Here.Arrived(soul);
         }
 
         // ---------------------------------------------------------------- the orbs
@@ -284,6 +415,7 @@ namespace BorrowedLight.Blessings
             public int Soul;
             public bool First;      // of its cast's: the one that's heard
             public int Orbs = 1;    // how many came with it
+            public int? Step;       // the course's: how far along its chain it was, or -1 for a totem's own soul
 
             public void Land()
             {
@@ -292,9 +424,10 @@ namespace BorrowedLight.Blessings
                 Give(soul);
                 HeroController hero = HeroController.instance;
                 if (hero != null) Glow(hero.transform.position, 2.6f, 0.3f);
-                if (!First) return;
+                if (!First || Step < 0) return;   // a totem's own soul is given in silence: only a chain is heard
                 AudioClip chime = Chime();
-                if (chime != null) Sfx.PlayLoud(chime, BorrowedLightMod.GS.QuickenedMindChimeVolume, Orbs > 1 ? 1.12f : 1f);   // two thirds rings higher
+                if (chime != null) Sfx.PlayLoud(chime, Step != null ? BorrowedLightMod.GS.MindCourseChimeVolume : BorrowedLightMod.GS.QuickenedMindChimeVolume,
+                    Step != null ? Climbing(Step.Value) : Orbs > 1 ? 1.12f : 1f);   // two thirds rings higher
             }
 
             /// <summary>Gone before it landed (the room was left): its soul isn't lost.</summary>
@@ -306,7 +439,7 @@ namespace BorrowedLight.Blessings
         }
 
         /// <summary>One orb off the foe: up and away from the Knight, then home, as the game's orbs fly.</summary>
-        private static bool Send(Vector3 at, int soul, int index, int count)
+        private static bool Send(Vector3 at, int soul, int index, int count, int? step)
         {
             if (template == null && !looked)
             {
@@ -314,7 +447,7 @@ namespace BorrowedLight.Blessings
                 // The game's pool holds the prefab, so it's always loaded.
                 SoulOrb found = Resources.FindObjectsOfTypeAll<SoulOrb>().OrderBy(o => o.gameObject.scene.IsValid() ? 1 : 0).FirstOrDefault(o => o.name.StartsWith("Soul Orb R"));
                 template = found != null ? found.gameObject : null;
-                if (template == null || awards == null) BorrowedLightMod.Instance.LogWarn("Quickened Mind: no soul orb to send; the soul is given at once");
+                if (template == null || awards == null) BorrowedLightMod.Instance.LogWarn("Resonance: no soul orb to send; the soul is given at once");
             }
             HeroController hero = HeroController.instance;
             if (template == null || awards == null || hero == null) return false;
@@ -327,6 +460,7 @@ namespace BorrowedLight.Blessings
             mind.Soul = soul;
             mind.First = index == 0;
             mind.Orbs = count;
+            mind.Step = step;
             Dress(go, orb);
             float away = at.x >= hero.transform.position.x ? 1f : -1f;
             float angle = (90f - away * (25f + 50f * (count > 1 ? index / (count - 1f) - 0.5f : 0f))) * Mathf.Deg2Rad;
@@ -374,13 +508,13 @@ namespace BorrowedLight.Blessings
             {
                 chimeName = name;
                 chime = name.Length > 0 ? Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c.name == name) : null;
-                if (chime == null && name.Length > 0) BorrowedLightMod.Instance.LogWarn($"Quickened Mind: the sound \"{name}\" isn't loaded");
+                if (chime == null && name.Length > 0) BorrowedLightMod.Instance.LogWarn($"Resonance: the sound \"{name}\" isn't loaded");
             }
             return chime;
         }
 
         /// <summary>A soft light that swells and fades: where an orb leaves the foe, and where it reaches the Knight.</summary>
-        private static void Glow(Vector3 at, float size, float seconds)
+        internal static void Glow(Vector3 at, float size, float seconds)
         {
             var go = new GameObject("BorrowedLight Mind Glow");
             go.transform.position = new Vector3(at.x, at.y, at.z - 0.01f);
@@ -456,23 +590,40 @@ namespace BorrowedLight.Blessings
 
         private static QuickenedMindHud instance;
         private CanvasGroup group;
+        private Image dim;
+        private float shownAt = -100f;
+        private const float In = 0.3f, Stay = 1.9f, Fly = 0.7f;
+
+        /// <summary>
+        /// The Sage's course, at the first strike (0.11.1, user): the marks come up large in the middle of the screen, as a new
+        /// ability would, and then go to their place by the soul vessel. No words, and the Knight isn't held.
+        /// </summary>
+        internal static void Present()
+        {
+            if (instance != null) instance.shownAt = Time.time;
+            BorrowedLightMod.Instance.Log("Resonance: the marks are shown");
+        }
+
         private readonly List<Mark> marks = new List<Mark>();
 
-        /// <summary>How far down the marks reach, from the top of the screen, or 0 while they're away (Storm Cloak's icon goes below them).</summary>
+        /// <summary>How far down the marks reach, from the top of the screen, or 0 while they're away (the charges and Storm Cloak's icon go below them).</summary>
         internal static float Foot { get; private set; }
 
         public static void Install()
         {
             if (instance != null) return;
-            var go = new GameObject("BorrowedLight Quickened Mind HUD holder");
+            var go = new GameObject("BorrowedLight Resonance HUD holder");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<QuickenedMindHud>();
         }
 
         private void Build()
         {
-            GameObject canvas = Hud.Canvas("BorrowedLight Quickened Mind HUD", 50, out group);
+            GameObject canvas = Hud.Canvas("BorrowedLight Resonance HUD", 50, out group);
             var missing = new List<string>();
+            dim = Picture(canvas.transform, null, null);
+            dim.preserveAspect = false;
+            dim.color = Color.clear;
             for (int i = 0; i < 3; i++)
             {
                 var m = new Mark();
@@ -493,7 +644,7 @@ namespace BorrowedLight.Blessings
                 m.Words = Hud.Label(m.Rect, "Soul", new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, 2f), 22, TextAnchor.UpperCenter);
                 marks.Add(m);
             }
-            BorrowedLightMod.Instance.Log($"Quickened Mind: the marks are up{(missing.Count > 0 ? $"; no picture for {string.Join(", ", missing.ToArray())}" : "")}");
+            BorrowedLightMod.Instance.Log($"Resonance: the marks are up{(missing.Count > 0 ? $"; no picture for {string.Join(", ", missing.ToArray())}" : "")}");
         }
 
         private static Image Picture(Transform parent, string item, List<string> missing)
@@ -518,8 +669,9 @@ namespace BorrowedLight.Blessings
         {
             QuickenedMind.Tick();
             GlobalSettings gs = BorrowedLightMod.GS;
-            int known = QuickenedMind.Active ? Enumerable.Range(0, 3).Count(i => QuickenedMind.Level((QuickenedMind.Spell)i) > 0) : 0;
-            bool show = known > 1;
+            bool lent = QuickenedMind.Lent;   // the Sage's course: one spell is enough
+            int known = QuickenedMind.Active || lent ? Enumerable.Range(0, 3).Count(i => QuickenedMind.Level((QuickenedMind.Spell)i) > 0) : 0;
+            bool show = known > (lent ? 0 : 1) && (!lent || Challenges.MindCourse.Shown);   // the course keeps them for its first strike
             float size = Mathf.Max(16f, gs.QuickenedMindHudSize);
             Foot = show ? -gs.QuickenedMindHudTop + size + 28f : 0f;
             if (group == null)
@@ -529,8 +681,15 @@ namespace BorrowedLight.Blessings
             }
             group.alpha = Hud.Visibility(group.alpha, show);
             if (group.alpha <= 0f) return;
+            // Shown large at first: 0 in the middle of the screen, 1 at home by the soul vessel.
+            float since = Time.time - shownAt, home = Mathf.SmoothStep(0f, 1f, (since - In - Stay) / Fly);
+            Vector2 screen = ((RectTransform)group.transform).rect.size;
+            float big = Mathf.Lerp(170f * Mathf.SmoothStep(0.6f, 1f, since / In), size, home), wide = Mathf.Lerp(46f, Gap, home);
+            float middle = Mathf.Lerp(screen.x / 2f, gs.QuickenedMindHudMiddle, home), high = Mathf.Lerp(-screen.y * 0.36f, gs.QuickenedMindHudTop, home);
+            dim.color = new Color(0f, 0f, 0f, home >= 1f ? 0f : 0.62f * Mathf.Clamp01(since / In) * (1f - home));
+            dim.enabled = home < 1f;
 
-            float x = gs.QuickenedMindHudMiddle - (known * size + (known - 1) * Gap) / 2f + size / 2f;
+            float x = middle - (known * big + (known - 1) * wide) / 2f + big / 2f;
             int best = Enumerable.Range(0, 3).Where(i => QuickenedMind.Level((QuickenedMind.Spell)i) > 0).Select(i => QuickenedMind.Worth((QuickenedMind.Spell)i)).DefaultIfEmpty(0).Max();
             float left = QuickenedMind.Left, broken = (Time.time - QuickenedMind.BrokenAt) / 0.4f;
             float shake = broken < 1f ? Mathf.Sin(broken * 40f) * 7f * (1f - broken) : 0f;   // a blow broke it
@@ -543,7 +702,7 @@ namespace BorrowedLight.Blessings
                 if (!have) continue;
                 int worth = QuickenedMind.Worth(kind);
                 QuickenedMind.Cast cast = QuickenedMind.LastCast(kind);
-                bool top = worth > 0 && worth == best && worth > QuickenedMind.Share;
+                bool top = worth > 0 && worth == best && worth > QuickenedMind.Share && (!lent || left > 0f);
                 float hit = cast != null && cast.HitAt >= 0f ? (Time.time - cast.HitAt) / Paid : 2f;
                 bool paid = hit < 1f, waiting = worth == 0 && cast != null && !cast.Paid && Time.time - cast.At < Wait;
 
@@ -556,8 +715,8 @@ namespace BorrowedLight.Blessings
                 float say = worth > 0 || paid ? 1f : waiting ? 0.6f : 0f;
                 m.Say = Mathf.MoveTowards(m.Say, say, dt * (say > m.Say ? 8f : 3f));
 
-                m.Rect.sizeDelta = new Vector2(size, size);
-                m.Rect.anchoredPosition = new Vector2(x + shake, gs.QuickenedMindHudTop - size / 2f);
+                m.Rect.sizeDelta = new Vector2(big, big);
+                m.Rect.anchoredPosition = new Vector2(x + shake, high - big / 2f);
                 m.Rect.localScale = Vector3.one * (1f + 0.25f * Mathf.Sin(m.Pop * Mathf.PI) + (paid ? 0.3f * Mathf.Sin(Mathf.Clamp01(hit * 1.6f) * Mathf.PI) : 0f));
                 m.Dark.color = new Color(1f, 1f, 1f, 0.6f);   // under the white, which drains off it as the time runs
                 m.Lit.fillAmount = worth > 0 && !paid ? Mathf.Lerp(spans[i].x, spans[i].y, left) : 1f;
@@ -567,11 +726,11 @@ namespace BorrowedLight.Blessings
                 // A cast's own number until it's been answered, then what the next would give.
                 int soul = paid || waiting ? cast.Soul : worth;
                 if (soul > 0) m.Words.text = $"+{soul}";
-                m.Words.fontSize = Mathf.RoundToInt(size * (soul > QuickenedMind.Share ? 0.56f : 0.5f));
+                m.Words.fontSize = Mathf.RoundToInt(big * (soul > QuickenedMind.Share ? 0.56f : 0.5f));
                 Color c = Color.Lerp(new Color(0.78f, 0.82f, 0.88f), new Color(0.9f, 0.97f, 1f), m.Best);
                 c.a = m.Say;
                 m.Words.color = c;
-                x += size + Gap;
+                x += big + wide;
             }
         }
     }

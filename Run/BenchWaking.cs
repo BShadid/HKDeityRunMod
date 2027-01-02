@@ -31,7 +31,7 @@ namespace BorrowedLight.Run
         public static void Hook()
         {
             // The charm screen opens at a bench whatever else is going on: not over the report.
-            On.HeroController.CanOpenInventory += (orig, self) => !Active && orig(self);
+            On.HeroController.CanOpenInventory += (orig, self) => !Active && !Challenges.HighTable.Waking && orig(self);
         }
 
         public static void Reset()
@@ -41,19 +41,20 @@ namespace BorrowedLight.Run
         }
 
         /// <summary>From the arena, behind the white: home, to the bench.</summary>
-        public static void Go()
+        /// <param name="report">A descent's report follows, and the bench keeps the Knight for it. (0.11.31: none after the Excess's dinner.)</param>
+        public static void Go(bool report = true)
         {
             PlayerData pd = PlayerData.instance;
             soul = pd.MPCharge + pd.MPReserve;
             Waking = true;
             BorrowedLightMod.RespawnAtHomeBench();
             GameManager.instance.ReadyForRespawn(false);
-            GameManager.instance.StartCoroutine(Arrive());
+            GameManager.instance.StartCoroutine(Arrive(report));
         }
 
         private static bool Home => GameManager.instance != null && GameManager.instance.sceneName == LoopChain.HubScene;
 
-        private static IEnumerator Arrive()
+        private static IEnumerator Arrive(bool report)
         {
             PlayMakerFSM bench = null;
             FsmState resting = null;
@@ -92,6 +93,7 @@ namespace BorrowedLight.Run
                 Waking = false;
                 BorrowedLightMod.Instance.Log($"Waking: the Knight woke on Dirtmouth's bench {waited:0.0} s after the dream (soul back to {PlayerData.instance.MPCharge + PlayerData.instance.MPReserve})");
 
+                if (!report) yield break;
                 // Kept there until the report has come and gone. If none comes, not for long.
                 for (float t = 0f; t < BorrowedLightMod.GS.BenchReportDelay + 5f && Home && !LoopReportScreen.Showing; t += Time.deltaTime) yield return null;
                 while (Home && LoopReportScreen.Showing) yield return null;

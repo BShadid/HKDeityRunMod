@@ -97,7 +97,7 @@ namespace BorrowedLight.Blessings
             int filled = 0;
             foreach (int charm in pd.equippedCharms) filled += pd.GetInt($"charmCost_{charm}");
             pd.SetInt(nameof(PlayerData.charmSlotsFilled), filled);
-            // The notches themselves, not as read (the Excess's second overcharm can show one more at a bench).
+            // The notches themselves, not as read.
             pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.charmSlots);
         }
 
@@ -160,8 +160,9 @@ namespace BorrowedLight.Blessings
         public static float NailUpgradeCostMultiplier => Current?.Id == "Shell" ? 1.5f : 1f;
 
         /// <summary>
-        /// The Excess: overcharming doesn't double damage taken. The game doubles inside TakeDamage
-        /// when it sees the overcharmed flag, so the flag is lowered for just that call.
+        /// The Excess: overcharming doesn't double damage taken; it adds to it, the further over the more
+        /// (0.11.29, user: ExcessFavors.Extra). The game doubles inside TakeDamage when it sees the
+        /// overcharmed flag, so the flag is lowered for just that call.
         /// </summary>
         private static void OnTakeDamage(On.HeroController.orig_TakeDamage orig, HeroController self,
             GameObject go, GlobalEnums.CollisionSide damageSide, int damageAmount, int hazardType)
@@ -172,6 +173,7 @@ namespace BorrowedLight.Blessings
                 orig(self, go, damageSide, damageAmount, hazardType);
                 return;
             }
+            if (damageAmount > 0) damageAmount += ExcessFavors.Extra;
             pd.overcharmed = false;
             try { orig(self, go, damageSide, damageAmount, hazardType); }
             finally { pd.overcharmed = true; }

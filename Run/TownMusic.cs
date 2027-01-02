@@ -21,6 +21,8 @@ namespace BorrowedLight.Run
         private static readonly HashSet<string> TownCues = new HashSet<string> { "Dirtmouth", "DirtmouthAccordion" };
 
         private static AudioClip safety;
+        /// <summary>"Safety" itself, or null if it isn't loaded (0.11.29: Midnight Snack plays it too).</summary>
+        internal static AudioClip Song => safety;
         private static MusicCue ours;
         private static bool failed, aloneLogged;
 

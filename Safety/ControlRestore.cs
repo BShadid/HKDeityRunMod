@@ -231,6 +231,18 @@ namespace BorrowedLight.Safety
         /// <summary>Something of the mod's own is holding the Knight on purpose (a prompt): the watch leaves them be.</summary>
         public static bool Holding;
 
+        /// <summary>
+        /// No pausing while one of the game's big item cards is up (0.11.23, user: the pause menu lay under it). The game does the same for
+        /// its own, by this flag; a card shown from outside its scenes has to. Call what's given back when the card has been closed: always to allowed
+        /// again, never to what it was, which can be somebody else's hold that has ended meanwhile.
+        /// </summary>
+        internal static System.Action NoPause()
+        {
+            PlayerData pd = PlayerData.instance;
+            if (pd != null) pd.disablePause = true;
+            return () => { if (PlayerData.instance != null) PlayerData.instance.disablePause = false; };
+        }
+
         private static IEnumerator Watch(string when)
         {
             bool logged = false;

@@ -165,7 +165,7 @@ namespace BorrowedLight.Economy
             pd.CountCharms();
             int filled = pd.equippedCharms.Sum(m => pd.GetInt($"charmCost_{m}"));
             pd.SetInt(nameof(PlayerData.charmSlotsFilled), filled);
-            // The notches themselves, not as read (the Excess's second overcharm can show one more at a bench).
+            // The notches themselves, not as read.
             pd.SetBool(nameof(PlayerData.overcharmed), filled > pd.charmSlots);
             try { HeroController.instance.CharmUpdate(); } catch (Exception e) { BorrowedLightMod.Instance.LogWarn($"Exchange: charm update: {e.Message}"); }
             PlayMakerFSM.BroadcastEvent("CHARM INDICATOR CHECK");

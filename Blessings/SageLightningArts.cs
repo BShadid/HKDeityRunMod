@@ -8,12 +8,12 @@ namespace BorrowedLight.Blessings
 {
     /// <summary>
     /// The Sage's right favor, Stormblade: harnessing lightning. As a nail art starts, if the Knight
-    /// has SageArtSoul (33) soul it's spent and the art calls lightning on foes in sight:
+    /// has a charge from Resonance (0.11.11), or SageArtSoul (33) soul, it's spent and the art calls lightning on foes in sight:
     ///   Great Slash:   chain lightning, jumping foe to foe, soul back for each (Chain, 0.9.204).
     ///   Dash Slash:    one heavy bolt in a narrow cone that holds the foe still (Burst, 0.9.204).
     ///   Cyclone Slash: a magnet, pulling small foes in, then one discharge (Magnet, 0.9.210,
     ///                  SageStormCloak.cs).
-    /// Storm Cloak (Dream Nail + Down, 99 soul) turns back the next blows (SageStormCloak.cs).
+    /// Storm Cloak (Dream Nail + Down, three charges or 99 soul) turns back the next blows (SageStormCloak.cs).
     /// Static, built by running back and forth, jolts the next foe the nail hits (a gimmick).
     /// Without the soul the art is just the art. The lightning is a spell: Shaman Stone adds
     /// SageArtShamanBoost (a third) to its damage, SageDashShamanBoost (half) to Dash Slash's.
@@ -54,6 +54,8 @@ namespace BorrowedLight.Blessings
         internal static tk2dSpriteAnimation ZapLibrary => zapLibrary;   // 0.9.230: Storm Cloak's HUD too
         private static GameObject zapParticles;             // its electric particles (Particle_elec)
         private static readonly List<AudioClip> zapSounds = new List<AudioClip>();
+        /// <summary>The lumafly gathering itself, "zap_bug_pt1": for the climb's stumps (0.11.24, user).</summary>
+        internal static AudioClip GathersSound { get; private set; }
         private tk2dSpriteAnimation crackLibrary;           // the Baldur Shell's, on the Knight
         private bool loggedCrackSize;
 
@@ -95,13 +97,26 @@ namespace BorrowedLight.Blessings
             foreach (var (state, clip) in byState.OrderBy(x => x.state.ToLower().Contains("zap") && !x.state.ToLower().Contains("antic") ? 0 : x.clip.name.ToLower().Contains("zap") ? 1 : 2))
                 if (!zapSounds.Contains(clip) && (state.ToLower().Contains("zap") || state.ToLower().Contains("attack") || clip.name.ToLower().Contains("zap"))) zapSounds.Add(clip);
 
+            GathersSound = byState.Select(x => x.clip).FirstOrDefault(c => c != null && c.name == "zap_bug_pt1");
+            if (GathersSound == null) BorrowedLightMod.Instance.LogWarn("Sage's climb: the lumafly has no zap_bug_pt1; the stumps are silent");
+
+            // 0.11.18 (user: sometimes a strike made no sound): the sound of it gathering is all but silent for its first half
+            // second, and every other bolt was given that one. Only the strike itself is a bolt's.
+            var gathering = byState.Where(x => x.state.ToLower().Contains("antic")).Select(x => x.clip).ToList();
+            if (zapSounds.Any(c => !gathering.Contains(c))) zapSounds.RemoveAll(c => gathering.Contains(c));
+
             BorrowedLightMod.Instance.Log($"Sage: Charged Lumafly kept: animations {(zapLibrary != null ? zapLibrary.name : "none")}, particles {(zapParticles != null ? zapParticles.name : "none")}; " +
                 $"sounds by state: {(byState.Count == 0 ? "none" : string.Join(", ", byState.Select(x => $"{x.state}: {x.clip.name}").Distinct()))}; zap sounds used: {(zapSounds.Count == 0 ? "none" : string.Join(", ", zapSounds.Select(c => c.name)))}");
         }
 
         public static bool Active =>
             BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight && BlessingRules.Current?.Id == "Sage"
-            && (BorrowedLightMod.LS.RightFavor || BorrowedLightMod.GS.TestRightFavor);
+            && (Favored || Challenges.StormCourse.Learnt);   // 0.11.22: at the telescope, before the course is done
+
+        private static bool Favored => BorrowedLightMod.LS.RightFavor || BorrowedLightMod.GS.TestRightFavor;
+
+        /// <summary>Storm Cloak comes after Stormblade, on the climb's way down (0.11.22).</summary>
+        internal static bool HasCloak => Active && (Favored || Challenges.StormCourse.Cloaked);
 
         public static void Hook()
         {
@@ -115,6 +130,12 @@ namespace BorrowedLight.Blessings
             var hud = new GameObject("BorrowedLight Storm Cloak HUD");
             DontDestroyOnLoad(hud);
             hud.AddComponent<StormCloakHud>();
+            // 0.11.11: an art's own cut holds the spells' chain as its lightning does.
+            On.HealthManager.Hit += (orig, self, hit) =>
+            {
+                orig(self, hit);
+                if (hit.AttackType == AttackTypes.Nail && hit.Source != null && Active && Cut(hit.Source.transform)) QuickenedMind.Sustain();
+            };
             On.HealthManager.Die += (orig, self, dir, type, ignoreEvasion) =>
             {
                 Stunned.Release(self != null ? self.gameObject : null);   // a held foe's machines run again before it dies
@@ -130,8 +151,9 @@ namespace BorrowedLight.Blessings
             HeroController h = HeroController.instance;
             if (h == null) return;
             if (h != hero) FindArts(h);
-            if (!Active) { foreach (Art a in arts.Keys.ToList()) wasOn[a] = arts[a] != null && arts[a].activeInHierarchy; charged = false; CloakOff("favor gone"); return; }
+            if (!Active) { foreach (Art a in arts.Keys.ToList()) wasOn[a] = arts[a] != null && arts[a].activeInHierarchy; if (Lent) Hold(); else charged = false; CloakOff("favor gone"); return; }
             Static();
+            Hold();
             Cloak();
 
             foreach (var kv in arts)
@@ -175,16 +197,27 @@ namespace BorrowedLight.Blessings
 
         // ---------------------------------------------------------------- the lightning
 
+        private static readonly float[] calledAt = { -100f, -100f, -100f };
+        /// <summary>When each art last called lightning, for the HUD (0.11.27); in the order of <see cref="Art"/>.</summary>
+        internal static float CalledAt(int art) => calledAt[art];
+
         private void Discharge(Art art)
         {
             PlayerData pd = PlayerData.instance;
             int cost = Mathf.Max(0, BorrowedLightMod.GS.SageArtSoul);
-            if (pd == null || pd.GetInt(nameof(PlayerData.MPCharge)) < cost)
+            // 0.11.11 (user): a charge from Resonance first, then soul.
+            if (pd != null && QuickenedMind.Spend(BorrowedLightMod.GS.SageArtCharges))
+            {
+                cost = 0;
+                BorrowedLightMod.Instance.Log($"Sage: {art} Slash's lightning for a charge ({QuickenedMind.Charges} left)");
+            }
+            else if (pd == null || pd.GetInt(nameof(PlayerData.MPCharge)) < cost)
             {
                 BorrowedLightMod.Instance.Log($"Sage: {art} Slash without the soul for lightning ({pd?.GetInt(nameof(PlayerData.MPCharge)) ?? 0} of {cost})");
                 return;
             }
-            hero.TakeMP(cost);
+            if (cost > 0) hero.TakeMP(cost);
+            calledAt[(int)art] = Time.time;
 
             Vector3 at = Centre(hero.gameObject);
             bool right = hero.cState.facingRight;
@@ -211,7 +244,7 @@ namespace BorrowedLight.Blessings
             string scene = GameManager.instance != null ? GameManager.instance.sceneName : "";
             // 0.9.207: a guardian lives in the room's boss scene ("Fungus1_04_boss"), loaded on top of
             // the room; only the room's own scene was looked in, so Hornet and False Knight were never found.
-            return FindObjectsOfType<HealthManager>().Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy
+            return FindObjectsOfType<HealthManager>().Where(h => h != null && !h.isDead && h.gameObject.activeInHierarchy && !Challenges.StormArmor.Empty(h)
                 && (SceneObjects.IsLive(h.gameObject, scene) || h.gameObject.scene.name == scene + "_boss")).ToList();
         }
 
@@ -251,16 +284,45 @@ namespace BorrowedLight.Blessings
                 evasion = typeof(HealthManager).GetField("evasionByHitRemaining", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
             if (evasion != null) { try { evasion.SetValue(h, 0f); } catch { } }
             else if (!evasionLogged) { evasionLogged = true; BorrowedLightMod.Instance.LogWarn("Sage: HealthManager has no evasionByHitRemaining; a bolt right after a hit may be ignored"); }
-            h.Hit(new HitInstance
-            {
-                Source = source,
-                AttackType = AttackTypes.Spell,
-                DamageDealt = damage,
-                Multiplier = 1f,
-                MagnitudeMultiplier = 0.5f,
-                Direction = c.x >= from.x ? 0f : 180f,
-                IgnoreInvulnerable = true,
-            });
+            // 0.11.18: the Watcher Knights on the Sage's climb count the lightning that strikes them, whatever it's worth.
+            Challenges.StormArmor armour = h.GetComponent<Challenges.StormArmor>();
+            if (armour != null) { armour.Struck(from); return; }
+            h.Hit(Bolted(damage, c.x >= from.x));
+        }
+
+        /// <summary>The hit that lightning makes.</summary>
+        internal static HitInstance Bolted(int damage, bool right) => new HitInstance
+        {
+            Source = source,
+            AttackType = AttackTypes.Spell,
+            DamageDealt = damage,
+            Multiplier = 1f,
+            MagnitudeMultiplier = 0.5f,
+            Direction = right ? 0f : 180f,
+            IgnoreInvulnerable = true,
+        };
+
+        /// <summary>Lightning from somewhere other than the arts strikes a foe.</summary>
+        internal static void Smite(HealthManager h, Vector3 from) => Zap(h, Spell(BorrowedLightMod.GS.SageStaticDamage), from);
+
+        /// <summary>A foe held still for a moment, as Dash Slash's bolt holds them.</summary>
+        internal static void Stun(HealthManager h, float seconds) { if (instance != null && h != null && !h.isDead) Stunned.Hold(h, seconds, instance); }
+
+        /// <summary>An art's lightning has struck a foe: it gives some soul, and holds the spells' chain (0.11.11, user; until then only Great Slash's gave any).</summary>
+        private int Gives()
+        {
+            QuickenedMind.Sustain();
+            int soul = Mathf.Max(0, BorrowedLightMod.GS.SageChainSoul);
+            if (hero != null && soul > 0) hero.AddMPCharge(soul);
+            return soul;
+        }
+
+        /// <summary>Whether this is one of the nail arts' own cuts.</summary>
+        private static bool Cut(Transform t)
+        {
+            for (int up = 0; t != null && up < 4; up++, t = t.parent)
+                if (t.name == "Great Slash" || t.name == "Dash Slash" || t.name == "Cyclone Slash") return true;
+            return false;
         }
 
         /// <summary>
@@ -306,7 +368,7 @@ namespace BorrowedLight.Blessings
                 PlayCrackle(c);
                 Zap(current, damage, from);
                 struck.Add(current.name);
-                if (hero != null && gs.SageChainSoul > 0) { hero.AddMPCharge(gs.SageChainSoul); soul += gs.SageChainSoul; }
+                soul += Gives();
                 from = c;
                 if (hit.Count >= max) break;
                 yield return new WaitForSeconds(Mathf.Max(0f, gs.SageChainDelay));
@@ -347,9 +409,10 @@ namespace BorrowedLight.Blessings
             Strike(at + Vector3.up * 0.3f, c);   // a doubled bolt: the heavy one
             PlayCrackle(c);
             Zap(target, damage, at);
+            int soul = Gives();
             float stun = big ? gs.SageDashStunLarge : gs.SageDashStun;
             if (!target.isDead && stun > 0f) Stunned.Hold(target, stun, this);
-            BorrowedLightMod.Instance.Log($"Sage: Dash Slash's bolt: {target.name} for {damage} (health {hpBefore} -> {Mathf.Max(0, target.hp)}){(target.isDead ? ", felled" : $", stunned {stun:0.0}s{(big ? " (a big foe)" : "")}")}");
+            BorrowedLightMod.Instance.Log($"Sage: Dash Slash's bolt: {target.name} for {damage} (health {hpBefore} -> {Mathf.Max(0, target.hp)}){(target.isDead ? ", felled" : $", stunned {stun:0.0}s{(big ? " (a big foe)" : "")}")}; {soul} soul back");
         }
 
         /// <summary>
@@ -482,6 +545,45 @@ namespace BorrowedLight.Blessings
         private float lastRub = -10f, chargedAt = -100f, nextStaticSpark;
         private int lastDir;
         private bool charged;
+        private float holdFor = 10f;
+
+        // 0.11.12: the Sage's hard course lends the static alone, without Stormblade: there the nail takes it from the storm.
+
+        /// <summary>The course has the Knight: the nail can hold a charge, whoever's favor they have.</summary>
+        internal static bool Lent { get => lent && Challenges.ChallengeRun.Active; set => lent = value; }
+        private static bool lent;
+
+        /// <summary>How much of the nail's static is left, 1 to 0.</summary>
+        internal static float ChargeLeft => instance == null || !instance.charged ? 0f
+            : Mathf.Clamp01(1f - (Time.time - instance.chargedAt) / Mathf.Max(0.1f, instance.holdFor));
+
+        /// <summary>The nail takes a charge from something, for so long.</summary>
+        internal static void Charge(float seconds)
+        {
+            if (instance == null) return;
+            instance.charged = true;
+            instance.chargedAt = Time.time;
+            instance.holdFor = seconds;
+            instance.rubs = 0;
+        }
+
+        /// <summary>The nail gives its charge up. False if it had none.</summary>
+        internal static bool Release()
+        {
+            if (instance == null || !instance.charged) return false;
+            instance.charged = false;
+            return true;
+        }
+
+        /// <summary>A bolt from a to b, as the arts draw it, and its crackle.</summary>
+        internal static void Arc(Vector3 a, Vector3 b, bool flash = true, bool sound = true, float size = 1f)
+        {
+            if (instance == null) return;
+            instance.Strike(a, b, flash, size);
+            if (sound) instance.PlayCrackle(b);
+        }
+
+        internal static void Spark(Vector3 at, float seconds) => instance?.Sparks(at, seconds);
 
         /// <summary>
         /// Running back and forth builds static: each turn the Knight makes at a run within
@@ -511,6 +613,7 @@ namespace BorrowedLight.Blessings
                 {
                     charged = true;
                     chargedAt = Time.time;
+                    holdFor = gs.SageStaticHold;
                     rubs = 0;
                     Sparks(Centre(hero.gameObject), 0.3f);
                     PlayCrackle(Centre(hero.gameObject));
@@ -518,9 +621,15 @@ namespace BorrowedLight.Blessings
                 }
             }
             if (dir != 0) lastDir = dir;
-            if (charged)
+        }
+
+        /// <summary>The static crackles on the Knight until it's used or fades.</summary>
+        private void Hold()
+        {
+            if (hero != null && charged)
             {
-                if (Time.time - chargedAt > gs.SageStaticHold) { charged = false; BorrowedLightMod.Instance.Log("Sage: the static faded"); return; }
+                if (Lent && hero.cState.transitioning) chargedAt += Time.deltaTime;   // it doesn't run out between rooms
+                if (Time.time - chargedAt > holdFor) { charged = false; BorrowedLightMod.Instance.Log("Sage: the static faded"); return; }
                 if (Time.time >= nextStaticSpark)
                 {
                     nextStaticSpark = Time.time + 0.35f;
@@ -532,12 +641,14 @@ namespace BorrowedLight.Blessings
         /// <summary>The nail struck something: with static built up, a foe gets a bolt from above.</summary>
         private static void OnSlashHit(Collider2D other, GameObject slash)
         {
-            if (instance == null || !instance.charged || !Active || other == null) return;
+            if (instance == null || !instance.charged || !(Active || Lent) || other == null) return;
             HealthManager h = other.GetComponentInParent<HealthManager>();
             if (h == null || h.isDead) return;
+            Challenges.StormArmor armour = h.GetComponent<Challenges.StormArmor>();
+            if (armour != null && !armour.Up) return;   // asleep, or still getting up: the nail keeps its charge
             instance.charged = false;
             Vector3 c = Centre(h.gameObject);
-            instance.Strike(c + new Vector3(Random.Range(-0.6f, 0.6f), 7f, 0f), c);
+            instance.Strike(c + new Vector3(Random.Range(-0.6f, 0.6f), 7f, 0f), c, true, armour != null ? Challenges.StormArmor.Shock : 1f);
             instance.PlayCrackle(c);
             int damage = Spell(BorrowedLightMod.GS.SageStaticDamage);
             Zap(h, damage, HeroController.instance != null ? HeroController.instance.transform.position : c);
@@ -558,7 +669,7 @@ namespace BorrowedLight.Blessings
             return col != null ? col.bounds.center : go.transform.position;
         }
 
-        private void Strike(Vector3 a, Vector3 b, bool flash = true)
+        private void Strike(Vector3 a, Vector3 b, bool flash = true, float size = 1f)
         {
             float z = hero != null ? hero.transform.position.z - 0.05f : -0.05f;
             a.z = b.z = z;
@@ -567,7 +678,7 @@ namespace BorrowedLight.Blessings
                 new GameObject("BorrowedLight Bolt").AddComponent<BoltLine>().Init(a, b, Bolt);
             if (flash)
             {
-                if (!ZapAt(b)) Flash(b, z);
+                if (!ZapAt(b, size)) Flash(b, z);
                 Sparks(b);
             }
             else Sparks(b, 0.12f);
@@ -580,7 +691,8 @@ namespace BorrowedLight.Blessings
         }
 
         /// <summary>The Baldur Shell's crack, stretched and turned to run from a to b.</summary>
-        private bool CrackBolt(Vector3 a, Vector3 b)
+        /// <param name="shine">How solid and how thick it is, 0 to 1 (0.11.27).</param>
+        private bool CrackBolt(Vector3 a, Vector3 b, float shine = 1f)
         {
             tk2dSpriteAnimationClip clip = crackLibrary?.GetClipByName(BorrowedLightMod.GS.SageArtBoltClip);
             if (clip == null || clip.frames == null || clip.frames.Length == 0 || clip.frames[0].spriteCollection == null) return false;
@@ -595,9 +707,9 @@ namespace BorrowedLight.Blessings
             sprite.SetSprite(clip.frames[0].spriteCollection, clip.frames[0].spriteId);
             Bounds native = sprite.GetUntrimmedBounds();
             float w = Mathf.Max(0.05f, native.size.x);
-            float thick = BorrowedLightMod.GS.SageArtBoltThickness * (Random.value < 0.5f ? 1f : -1f);   // flipped at random, for variety
+            float thick = shine * BorrowedLightMod.GS.SageArtBoltThickness * (Random.value < 0.5f ? 1f : -1f);   // flipped at random, for variety
             sprite.scale = new Vector3(len / w, thick, 1f);
-            sprite.color = new Color(0.85f, 0.95f, 1f, 1f);
+            sprite.color = new Color(0.85f, 0.95f, 1f, shine);
             if (!loggedCrackSize)
             {
                 loggedCrackSize = true;
@@ -612,7 +724,7 @@ namespace BorrowedLight.Blessings
         }
 
         /// <summary>A Charged Lumafly's zap where a bolt strikes: its "Zap", then "Zap End".</summary>
-        private bool ZapAt(Vector3 at)
+        private bool ZapAt(Vector3 at, float size = 1f)
         {
             tk2dSpriteAnimationClip zap = zapLibrary?.GetClipByName(BorrowedLightMod.GS.SageArtHitClip);
             if (zap == null || zap.frames == null || zap.frames.Length == 0 || zap.frames[0].spriteCollection == null) return false;
@@ -620,7 +732,7 @@ namespace BorrowedLight.Blessings
             go.transform.position = at;
             var sprite = go.AddComponent<tk2dSprite>();
             sprite.SetSprite(zap.frames[0].spriteCollection, zap.frames[0].spriteId);
-            sprite.scale = Vector3.one * BorrowedLightMod.GS.SageArtZapScale;
+            sprite.scale = Vector3.one * BorrowedLightMod.GS.SageArtZapScale * (Lent ? 0.65f : 1f) * size;
             var anim = go.AddComponent<tk2dSpriteAnimator>();
             anim.Library = zapLibrary;
             anim.Play(zap);
@@ -645,12 +757,24 @@ namespace BorrowedLight.Blessings
         internal void Sparks(Vector3 at, float seconds = 0.25f)
         {
             if (zapParticles == null) return;
+            float size = Lent ? Mathf.Clamp(BorrowedLightMod.GS.StormSparks, 0f, 1f) : 1f;   // 0.11.14 (user): far less of it in the climb
+            if (size <= 0f) return;
             GameObject p = Instantiate(zapParticles, at, Quaternion.identity);
             p.name = "BorrowedLight Sparks";
             p.SetActive(true);
             foreach (ParticleSystem ps in p.GetComponentsInChildren<ParticleSystem>(true))
             {
                 ps.Clear(true);
+                if (size < 1f)
+                {
+                    ParticleSystem.MainModule main = ps.main;
+                    ParticleSystem.MinMaxCurve each = main.startSize;
+                    main.startSize = new ParticleSystem.MinMaxCurve(each.constantMin * size, each.constantMax * size);
+                    ParticleSystem.ShapeModule shape = ps.shape;
+                    shape.radius *= size;
+                    ParticleSystem.EmissionModule rate = ps.emission;
+                    rate.rateOverTimeMultiplier *= size * size;
+                }
                 ps.Play(true);
                 Sort(ps.GetComponent<ParticleSystemRenderer>(), 9);
             }

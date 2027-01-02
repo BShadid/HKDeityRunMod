@@ -10,7 +10,7 @@ A milestone is the middle number of its builds: 0.11.0 is the first build of the
 
 | Version | Milestone |
 | --- | --- |
-| 0.10 | Descent 12's echo guardian, the tithes' weights gone, Shade Stroke, Quickened Mind |
+| 0.10 | Descent 12's echo guardian, the tithes' weights gone, Shade Stroke, Resonance |
 | 0.11 | The challenge courses |
 | 0.12 | The Zealot tithes and tithe pass 3 |
 | 0.13 | The Excess's redesign and Broodmother's rework |
@@ -21,13 +21,13 @@ A milestone is the middle number of its builds: 0.11.0 is the first build of the
 
 ## Where it stands
 
-Borrowed Light has a full run playable end to end, the Director's first part, and its first real challenge course, the Shell's Shell in a Cell, nearly done; 1.0 needs the other deities' challenge courses, the rest of the Director, the Zealot tithes, tithe passes 2 and 3, two secret endings, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
+Borrowed Light has a full run playable end to end, the Director's first part, its first real challenge course, the Shell's Shell in a Cell, nearly done, and the Sage's medium course built and played (up to 0.11.10), and the Sage's hard course, all three rooms (0.11.12 to 0.11.28; played from end to end); 1.0 needs the rest of the challenge courses, the rest of the Director, the Zealot tithes, tithe passes 2 and 3, two secret endings, the Rescue Jinn side quest, the art pass, and a listing in the mod installers.
 
 ## Content to finish
 
-The biggest gap is the challenge courses: the favors are built, but only the Shell's hard course is a real course so far.
+The biggest gap is the challenge courses: the favors are built, but only the Shell's hard course, the Sage's two and the Excess's two are real courses so far.
 
-- [ ] Build the hand-made challenge courses, a medium and a hard one for each deity. Done so far: the Shell's hard course, Shell in a Cell (below); the rest still use the basic test pair
+- [ ] Build the hand-made challenge courses, a medium and a hard one for each deity. Done so far: the Shell's hard course, Shell in a Cell (below), the Sage's medium course (0.11.0, reworked after each play up to 0.11.10), and the Sage's hard course, the climb up the Watcher's Spire (0.11.12 to 0.11.28), with a training dummy to practice on once it's done, and the Excess's medium course, a royal dinner party (0.11.29 to 0.11.35; played six times), and the Excess's hard course, six rounds as the host of the same table (0.11.36 and 0.11.37; played twice); the rest still use the basic test pair
 - [ ] Finish Shell in a Cell (0.9.261–0.9.281: the Black Egg antechamber, the jobbers, the Hollow Knight in the Bronze arena, Hornet's hold, the Pale Plancha knockout, the careless kill, the death without Hornet):
   - [x] The poster (`bretta_0004_poster_02`): a big item card after the knockout, then hung in Dirtmouth and in the Market Plaza (0.9.283; its spots to tune from screenshots)
   - [ ] The real reward, in place of the placeholder token
@@ -35,9 +35,21 @@ The biggest gap is the challenge courses: the favors are built, but only the She
   - [ ] The long-term jobber list (the test list is a Gorgeous Husk, then a Cowardly and a Gluttonous Husk)
   - [ ] The Mask Maker's real lines (placeholders now)
 - [x] Build descent 12's echo guardian: the harder dream version of a guardian already beaten this run, as the last one before the Pure Vessel (built in 0.10.5; to confirm in play)
+- [ ] The Sage's climb, room 2: consider other music for the Watcher Knights. Their own is out of place beside the silence of the rest
+- [ ] The Sage's climb, room 2: something where the treasure chest stood, after the fight (the top hall's left end). A chance for lore or worldbuilding
+- [ ] The Sage's climb, room 3: settle the word over the telescope ("Ruminate" for now). It should be a synonym for "study" that hints at light, electricity or magic
+- [ ] The Sage's climb, room 3, only if players don't see what's going on there: an "Inspect" prompt over Lurien's body, with a hint. Left out until there's feedback
+- [ ] The Sage's HUD: settle how the nail arts are shown. They're under Storm Cloak's icon since 0.11.27, which is fine for now
+- [ ] The Excess's hard course, later: 8 rounds, with the chance to save and quit after the 6th, and a different selection of charms on the next attempt, which starts over from round 1
+- [ ] Review the whole enemy list of the Excess's medium course, course by course, for balance
+- [ ] Review the whole enemy list of the Excess's hard course, round by round, for balance
+- [ ] Tune how the Excess's damage taken and damage dealt scale with notches over, through further playtesting
+- [ ] The training ground, later: a combo tracker, damage numbers or the like, so that players can see exactly what they did and how well it worked
+- [ ] Midnight Snack in the Pure Vessel's fight, the one guardian's room where the bell will work
 - [ ] Finish the Dirtmouth hub (in progress)
 - [ ] Add the Stag ride home
 - [ ] Confirm the wandering folk's rooms are reached by descents and their talk is seen
+- [x] An abandoned descent takes back everything it gave but the ability: Geo, charms (0.10.16), and mask shards, vessel fragments, Pale Ore, notches and Charm Tokens (0.10.27)
 - [ ] Finish tithe passes 2 and 3 (pass 2 so far: Uncontrolled, 0.9.233; Waste Not and Hollow remain). Pass 3 decides whether each blessing’s own tithe (such as Heavy Carapace) stays a tithe or moves to the difficulty setting, on its own screen apart from the Tithes menu. It also decides how the number of tithes switched on affects run statistics and rankings. The tithes' weights are gone, and the blessing cards show what's been won at the difficulty chosen (0.10.12)
 - [ ] Weight later descents toward later areas, so Crossroads stops supplying the most rooms
 - [ ] Show the record of past runs in game (it's saved but not shown)
@@ -45,7 +57,7 @@ The biggest gap is the challenge courses: the favors are built, but only the She
 - [x] Decide how Heavy Carapace's load affects room logic (traversal): answered by shedding weight (Focus + Up puts lifeblood back in the Bloodbank, 0.9.285), so the room logic stays as it is
 - [x] The Shell's opening: the Knight hatches from a lifeblood cocoon in the dark (0.9.285). With the deity intros on, its poem comes first, and the Knight falls from the sky while the credits roll (0.10.17)
 - [ ] Rethink Clash Ward (the Blade's Cyclone Slash art)
-- [ ] Perk reworks: the Sage's Quickened becomes Quickened Mind (casting different spells in a row gives soul back; done in 0.10.22), Broodmother is reworked, and Eviscerate becomes Shade Stroke (done in 0.10.14)
+- [ ] Perk reworks: the Sage's Quickened becomes Resonance (casting different spells in a row gives soul back; done in 0.10.22), Broodmother is reworked, and Eviscerate becomes Shade Stroke (done in 0.10.14)
 - [x] Devouring Swarm, the Brood's own tithe: its difficulty is settled (0.9.298–0.9.301)
 - [ ] Settle the Shell's Pocket Bench. Decided: its icon is the game's Witch's Eye sprite, and it becomes an item for sale to Shell players from the start of a run. Open:
   - [ ] Its price, and who sells it
@@ -74,7 +86,7 @@ A 1.0 needs one clean run start to finish on each deity, with nothing that soft-
 - [ ] The Sage's tuning (new defaults for `SageArtSoul`, `SageCloakCharges`, `SageCloakSoul` and the rest)
 - [ ] The Lifeseed Graft's numbers (the spec's starting values are in)
 - [ ] Deep Cut's cap (60% now; about 40% suggested) and whether Hesitation deters enough
-- [ ] The Excess's redesign, then its numbers
+- [ ] The Excess's redesign, then its numbers. Overcharming without end and Midnight Snack are in since 0.11.29; the Devout and Zealot tithes and Clean Plate remain
 - [x] The Shell's nail upgrades cost 50% more, as its card says (0.10.0)
 
 **Untested in play**
@@ -106,7 +118,8 @@ A 1.0 needs one clean run start to finish on each deity, with nothing that soft-
 
 - [ ] A visual run-progress section on the Blessing page
 - [ ] A visual effect while holding the Dream Gate return
-- [ ] Visible rubble on sealed side and top exits, so they don't read as open
+- [ ] Resonance's marks show the soul a spell would give back with a picture in place of a number: soul vessels, vessel fragments or soul orbs (user)
+- [ ] Block sealed exits for real, with something to see, in place of the hazard respawn (user). The Sage's course has the first: a pit floored over with the room's own floor
 - [ ] Economy calibration: Geo per descent, shop prices and exchange fees, tuned from logged runs
 - [ ] Hornet's exit after the careless kill leaves at an odd angle in the wide arena (she aims a fixed distance up and away)
 - [ ] A vendor directory billboard in the Market Plaza
@@ -119,8 +132,11 @@ The art pass is the final major milestone before the 1.0 release.
 
 - [ ] Add diegetic markers for the courses' safe spots
 - [ ] Deity portraits for the cards, in place of each deity's charm icon
+- [ ] Icons of their own for the perks, in place of charm icons: on the Blessing page, and on Resonance's item card, which shows Flukenest (user)
 - [ ] A fancier look for the blessing menu's difficulty slider (what it does is settled)
 - [ ] Final logo and menu art in place of the placeholders
+- [ ] To draw by hand, since the game has no such picture:
+  - [ ] The Watcher Knights' great window, broken (the Sage's climb): to go with the game's whole one, `ruind_window_04_large`, 673 x 536. Until then the windows vanish as they break
 - [ ] The masked-wrestler poster in Hollow Knight's style (promo art, and Shell in a Cell's trophy)
 
 ## Release

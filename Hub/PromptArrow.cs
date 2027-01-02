@@ -60,6 +60,73 @@ namespace BorrowedLight.Hub
                 };
         }
 
+        /// <summary>
+        /// Words of our own over a prompt (0.11.25): name one here, and a machine's "Prompt Name" can be it. The arrows come from a pool and
+        /// are used again all over, so the word is added beside the game's own on whichever arrow is asked for it, and is hidden
+        /// like the rest when that arrow next says something else. Always in the words given: it isn't translated.
+        /// </summary>
+        internal static readonly HashSet<string> Words = new HashSet<string>();
+
+        public static void Hook()
+        {
+            On.PromptMarker.SetLabel += (orig, self, label) =>
+            {
+                try { if (label != null && Words.Contains(label)) AddWord(self, label); }
+                catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Prompt arrow: couldn't say \"{label}\": {e.Message}"); label = "Inspect"; }
+                orig(self, label);
+            };
+        }
+
+        private static void AddWord(PromptMarker arrow, string word)
+        {
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            Transform labels = (typeof(PromptMarker).GetField("labels", any)?.GetValue(arrow) as GameObject)?.transform;
+            if (labels == null) throw new System.Exception("no labels on it");
+            Add(labels, "Inspect", word, typeof(PromptMarker).GetField("fadeGroup", any)?.GetValue(arrow) as FadeGroup);
+        }
+
+        /// <summary>
+        /// 0.11.31: the same for the older arrow a bench has, which goes by a machine and not by a PromptMarker: it says our word in
+        /// place of the one it was made with.
+        /// </summary>
+        public static bool Reword(GameObject arrow, string word)
+        {
+            PlayMakerFSM f = arrow != null ? arrow.GetComponents<PlayMakerFSM>().FirstOrDefault(x => x.FsmName == "Prompt Control") : null;
+            Transform labels = arrow != null ? arrow.transform.Find("Labels") : null;
+            FsmString name = f?.FsmVariables.FindFsmString("Prompt Name");
+            if (labels == null || name == null) return false;
+            try { Add(labels, name.Value, word, null); }
+            catch (System.Exception e) { BorrowedLightMod.Instance.LogWarn($"Prompt arrow: couldn't say \"{word}\": {e.Message}"); return false; }
+            name.Value = word;
+            if (f.ActiveStateName != "Pause" && !string.IsNullOrEmpty(f.ActiveStateName)) f.SendEvent("CHANGE LABEL");
+            return true;
+        }
+
+        private static void Add(Transform labels, string like, string word, FadeGroup fade)
+        {
+            if (labels.Find(word) != null) return;
+            GameObject from = (labels.Find(like ?? "") ?? labels.Find("Inspect"))?.gameObject;
+            if (from == null) throw new System.Exception("no word to go by");
+            bool on = from.activeSelf;
+            from.SetActive(false);   // so that nothing on the copy wakes before it's ours
+            GameObject copy = Object.Instantiate(from, labels);
+            from.SetActive(on);
+            copy.name = word;
+            string shown = word;
+            foreach (SetTextMeshProGameText t in copy.GetComponents<SetTextMeshProGameText>())
+            {
+                string own = Language.Language.Get(t.convName, t.sheetName);
+                if (!string.IsNullOrEmpty(own) && own == own.ToUpperInvariant()) shown = word.ToUpperInvariant();   // as the game writes its own
+                Object.DestroyImmediate(t);
+            }
+            TMPro.TextMeshPro text = copy.GetComponent<TMPro.TextMeshPro>();
+            if (text == null) { Object.DestroyImmediate(copy); throw new System.Exception("no text on it"); }
+            text.text = shown;
+            if (fade == null) fade = labels.GetComponent<FadeGroup>();
+            if (fade != null) fade.texts = (fade.texts ?? new TMPro.TextMeshPro[0]).Concat(new[] { text }).ToArray();
+            BorrowedLightMod.Instance.Log($"Prompt arrow: it can say \"{shown}\" now");
+        }
+
         /// <summary>A loaded prompt prefab (not one standing in a room), if any room has brought one in.</summary>
         private static void FindLoaded()
         {

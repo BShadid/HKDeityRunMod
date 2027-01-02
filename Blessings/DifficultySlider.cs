@@ -52,10 +52,14 @@ namespace BorrowedLight.Blessings
                 Image dot = WonFrame.NewImage("Stop", track.transform, Disc(), new Vector2(10f, 10f));
                 dot.rectTransform.localPosition = where;
                 dot.color = new Color(0.8f, 0.82f, 0.86f);
-                Image area = WonFrame.NewImage("Click Area", track.transform, null, new Vector2(StopStep, 30f));
+                // 0.11.2: it takes the pointer from the start, never by switching raycastTarget on. That puts a picture on the
+                // pointer's list at once, even on a page that's hidden; if the page was then never opened (a save loaded
+                // straight away), the picture was destroyed still on it, and the mouse broke in every menu after.
+                Image area = new GameObject("Click Area", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                area.transform.SetParent(track.transform, false);
+                area.rectTransform.sizeDelta = new Vector2(StopStep, 30f);
                 area.rectTransform.localPosition = where;
                 area.color = Color.clear;
-                area.raycastTarget = true;
                 int stop = i;
                 area.gameObject.AddComponent<Click>().OnClicked = () => Set(stop);
             }

@@ -306,7 +306,51 @@ namespace BorrowedLight.Run
                 Vector3 s = transform.localScale;
                 baseSize = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), s.z);
                 body = GetComponents<Collider2D>().FirstOrDefault(c => c != null && !c.isTrigger);
+                foreach (PlayMakerFSM f in GetComponentsInChildren<PlayMakerFSM>(true))
+                {
+                    if (f.transform == transform || f.FsmStates.All(st => st.Name != "Detect No Stay")) continue;
+                    string enter = f.FsmVariables.FindFsmString("Enter Event")?.Value;
+                    Collider2D zone = f.GetComponent<Collider2D>();
+                    if (!string.IsNullOrEmpty(enter) && zone != null) zones.Add((zone, enter));
+                }
             }
+
+            // 0.11.35 (user: infected Sporgs on ceilings never attacked). A foe like that sleeps until a zone round it says the Knight
+            // has come in, and it says so once. The zone grew with the foe, while the region round the camera that wakes foes' machines
+            // didn't: coming up from below, the Knight was in the one before the other, and the foe slept through the news. So it's told
+            // again, if the Knight is in the zone and the foe is still waiting to hear it.
+            private readonly List<(Collider2D zone, string enter)> zones = new List<(Collider2D, string)>();
+            private float inside, look;
+            private bool heard, told;
+
+            private void Listen()
+            {
+                if (zones.Count == 0 || Time.time < look) return;
+                look = Time.time + 0.1f;
+                HeroController hero = HeroController.instance;
+                if (hero == null) return;
+                var (zone, enter) = zones.FirstOrDefault(z => z.zone != null && z.zone.isActiveAndEnabled && z.zone.OverlapPoint(hero.transform.position));
+                if (zone == null) { inside = 0f; heard = false; return; }
+                if (heard) return;
+                foreach (PlayMakerFSM f in GetComponents<PlayMakerFSM>())
+                {
+                    if (!f.enabled || string.IsNullOrEmpty(f.ActiveStateName) || f.ActiveStateName == f.Fsm.StartState) continue;   // not woken yet: it'll be told once it is
+                    if (f.FsmStates.All(st => st.Transitions.All(t => t.EventName != enter))) continue;   // not one of those
+                    HutongGames.PlayMaker.FsmState now = f.FsmStates.FirstOrDefault(st => st.Name == f.ActiveStateName);
+                    // It has gone on from waiting, so it has heard; what it does for the rest of this visit is its own business.
+                    if (now == null || now.Transitions.All(t => t.EventName != enter)) { heard = true; return; }
+                    inside += 0.1f;
+                    if (inside < 0.35f) return;
+                    heard = true;
+                    string was = f.ActiveStateName;
+                    f.SendEvent(enter);
+                    if (!told) BorrowedLightMod.Instance.Log($"Tithes: {name} had missed the Knight's coming ({was}); told again, now {f.ActiveStateName}");
+                    told = true;
+                    return;
+                }
+            }
+
+            private void Update() => Listen();
 
             private Collider2D body;
 

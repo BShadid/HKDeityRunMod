@@ -45,19 +45,23 @@ namespace BorrowedLight.Blessings
                                 ("Thorns_of_Agony", "<b>Bloodburst</b>: each lifeblood mask that breaks bursts, hurting foes nearby") } },
             { "Brood",  new[] { ("Grimmchild2", "<b>Firstborn</b>: Grimmchild from the start, free; the Troupe comes to Dirtmouth"),
                                 ("Glowing_Womb", "<b>Glowing Womb</b>: its hatchlings cost no soul") } },
-            { "Excess", new[] { ("Fragile_Heart", "<b>Thick Skin</b>: overcharming doesn't double damage taken"),
-                                ("Fragile_Greed", "<b>Second Helping</b>: take two charms from every shrine and guardian offer") } },
+            { "Excess", new[] { ("Fragile_Heart", "<b>Same Again</b>: earn Charm Tokens on your descents, and spend one to wear a second copy of a charm you own"),
+                                ("Fragile_Greed", "<b>Second Helping</b>: take two charms from every shrine and guardian offer; guardians give 4 notches in a run, not 7") } },
             { "Many",   new[] { ("Grubsong", "1-notch charms cost 0") } },
         };
 
         /// <summary>Placeholder icons for each deity's left and right challenge perks.</summary>
+        /// <summary>The ItemChanger item whose picture stands for the medium course's perk.</summary>
+        internal static string LeftIcon(string deity) => ChallengeIcons.TryGetValue(deity ?? "", out var i) ? i.Left : null;
+        internal static string RightIcon(string deity) => ChallengeIcons.TryGetValue(deity ?? "", out var i) ? i.Right : null;
+
         private static readonly Dictionary<string, (string Left, string Right)> ChallengeIcons = new Dictionary<string, (string, string)>
         {
             { "Blade",  ("Quick_Slash", "Fragile_Strength") },
             { "Sage",   ("Flukenest", "Spell_Twister") },
             { "Shell",  ("Lifeblood_Heart", "Dreamshield") },
             { "Brood",  ("Glowing_Womb", "Weaversong") },
-            { "Excess", ("Unbreakable_Heart", "Unbreakable_Strength") },
+            { "Excess", (MidnightSnackHud.PerkName, "Unbreakable_Strength") },
             { "Many",   ("Sprintmaster", "Dashmaster") },
         };
 
@@ -94,6 +98,8 @@ namespace BorrowedLight.Blessings
 
         /// <summary>A challenge perk to show being unlocked the next time the page is open ("Left" or "Right").</summary>
         private static string pendingReveal;
+        /// <summary>The side whose perk the cursor starts on, the next time the page is turned to (0.11.32, user).</summary>
+        private static string startSide;
 
         /// <summary>
         /// A challenge is cleared and the Knight is home: once they're standing, the inventory opens
@@ -102,6 +108,7 @@ namespace BorrowedLight.Blessings
         public static void ShowUnlock(string side)
         {
             pendingReveal = side;
+            startSide = side;
             GameManager.instance.StartCoroutine(OpenWhenSettled());
         }
 
@@ -112,12 +119,29 @@ namespace BorrowedLight.Blessings
             {
                 HeroController h = HeroController.instance;
                 if (h != null && h.acceptingInput && !h.cState.transitioning && h.cState.onGround) break;
+                // 0.11.31: woken on the bench (the Excess's dinner): the bench has the Knight, and the white is still clearing.
+                if (waited > 2.2f && h != null && !h.cState.transitioning && PlayerData.instance.atBench && !Run.BenchWaking.Active) break;
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
             yield return new WaitForSeconds(0.6f);
             HeroController hero = HeroController.instance;
             BorrowedLightMod.Instance.Log($"Blessing page: opening after {waited:0.0} s (accepting input: {hero?.acceptingInput}, on ground: {hero?.cState.onGround})");
+            // 0.11.33: the player may have opened the inventory first. It's theirs: this page opens once they've closed it, unless
+            // they've turned to it themselves by then, or left.
+            if (Hud.InventoryShowing())
+            {
+                string where = GameManager.instance.sceneName;
+                BorrowedLightMod.Instance.Log("Blessing page: the inventory is open already; waiting for it to close");
+                while (pendingReveal != null && GameManager.instance.sceneName == where)
+                {
+                    HeroController h = HeroController.instance;
+                    if (!Hud.InventoryShowing() && h != null && !h.cState.transitioning && (h.acceptingInput && h.cState.onGround || PlayerData.instance.atBench)) break;
+                    yield return null;
+                }
+                if (pendingReveal == null || GameManager.instance.sceneName != where) { BorrowedLightMod.Instance.Log("Blessing page: no need to open it"); yield break; }
+                yield return new WaitForSeconds(0.4f);
+            }
             PlayMakerFSM inv = OpenToThisPage();
             if (inv == null) yield break;
             string before = inv.ActiveStateName;
@@ -244,6 +268,7 @@ namespace BorrowedLight.Blessings
         private sealed class ForcePage : HutongGames.PlayMaker.FsmStateAction
         {
             public static bool Armed;
+            public static int Frame = -1;   // 0.11.31: the frame this page is being picked in. At a bench the inventory would go to the charms first
             private HutongGames.PlayMaker.FsmInt variable;
             private int page;
 
@@ -263,6 +288,7 @@ namespace BorrowedLight.Blessings
                 if (Armed)
                 {
                     Armed = false;
+                    Frame = Time.frameCount;
                     SetSavedPage(page);
                     variable.Value = page;
                 }
@@ -273,6 +299,7 @@ namespace BorrowedLight.Blessings
         public static void Hook()
         {
             InventoryHelper.AddInventoryPage(InventoryPageType.Empty, "Borrowed Light Blessing", ConvKey, EventName, PaneBool, Build);
+            ModHooks.GetPlayerBoolHook += (name, orig) => orig && name == nameof(PlayerData.atBench) && ForcePage.Frame == Time.frameCount ? false : orig;
             ModHooks.GetPlayerBoolHook += (name, orig) => name == PaneBool ? BorrowedLightMod.LS != null && BorrowedLightMod.LS.IsBorrowedLight : orig;
             ModHooks.LanguageGetHook += (key, sheet, orig) => key == ConvKey ? "Blessing" : orig;
         }
@@ -336,7 +363,7 @@ namespace BorrowedLight.Blessings
         /// The game's inventory text (an old TextMeshPro, TMProOld.TextMeshPro), reached by reflection so
         /// the mod needs no compile-time reference to wherever that type lives.
         /// </summary>
-        private sealed class GameText
+        internal sealed class GameText
         {
             private readonly Component tmp;
             private readonly System.Type type;
@@ -407,6 +434,17 @@ namespace BorrowedLight.Blessings
                 set => Set("alpha", value);
             }
 
+            /// <summary>What the text draws, in its parent's space (0.11.32). Empty before it's laid out.</summary>
+            public Rect Drawn
+            {
+                get
+                {
+                    if (tmp == null || !(type.GetProperty("bounds")?.GetValue(tmp, null) is Bounds b)) return new Rect();
+                    Vector3 p = Transform.localPosition, s = Transform.localScale;
+                    return new Rect(p.x + b.min.x * s.x, p.y + b.min.y * s.y, b.size.x * s.x, b.size.y * s.y);
+                }
+            }
+
             private string middledFor;
             private static bool loggedMiddle;
 
@@ -459,6 +497,9 @@ namespace BorrowedLight.Blessings
                 if (prop != null) prop.SetValue(tmp, value, null);
             }
         }
+
+        /// <summary>A page's units per screen pixel (1080 tall).</summary>
+        internal static float UnitsPerPixel(GameObject pane) => View.PixelSize(pane);
 
         /// <summary>The page's contents, refreshed while it's showing.</summary>
         private sealed class View : MonoBehaviour
@@ -515,7 +556,7 @@ namespace BorrowedLight.Blessings
                 // Layout in screen terms, on a 1920x1080 reference, anchored to the title, which lands
                 // where the Inventory page's item name does (centered at about x 1510, y 215 from the top).
                 // The inventory camera converts pixels to this page's units.
-                float unitsPerPixel = UnitsPerPixel(pane);
+                float unitsPerPixel = PixelSize(pane);
                 title = Copy(textName, inv, pane, layer);
                 Vector3 anchor = title.Transform.localPosition;
                 Vector3 At(float px, float pyFromTop) => new Vector3(
@@ -536,9 +577,10 @@ namespace BorrowedLight.Blessings
                 // The perks, between the card and the rules.
                 unitsPerPixelCached = unitsPerPixel;
                 Sprite lockSprite = sprites.GetSprite("lock");
+                var rows = new GameObject[MaxPerkRows];
                 for (int i = 0; i < MaxPerkRows; i++)
                 {
-                    var row = new GameObject($"Perk {i + 1}") { layer = layer };
+                    var row = rows[i] = new GameObject($"Perk {i + 1}") { layer = layer };
                     row.transform.SetParent(pane.transform, false);
                     row.transform.localPosition = At(PerkIconX, PerkY[i]);
                     perkIcon[i] = NewRenderer("Icon", row.transform, layer, reference, 1);
@@ -550,6 +592,7 @@ namespace BorrowedLight.Blessings
                     perkText[i].LeftOn(At(PerkTextX, PerkY[i]), PerkTextWidthPx * unitsPerPixel);
                     perkMiddleY[i] = row.transform.localPosition.y;
                 }
+                pane.AddComponent<PerkCursor>().Init(rows, () => Mathf.Min(MaxPerkRows, PerksOf(Blessed).Count), PerkBox, StartRow);
 
                 {
                     var row = new GameObject("Training Vouchers") { layer = layer };
@@ -587,7 +630,7 @@ namespace BorrowedLight.Blessings
             }
 
             /// <summary>This page's units per screen pixel (1080 tall), from the inventory's orthographic camera.</summary>
-            private static float UnitsPerPixel(GameObject pane)
+            internal static float PixelSize(GameObject pane)
             {
                 Camera cam = GameCameras.instance != null ? GameCameras.instance.hudCamera : null;
                 float worldPerPixel = cam != null && cam.orthographic
@@ -687,6 +730,27 @@ namespace BorrowedLight.Blessings
                 }
                 voucherText.Text = line;
                 voucherText.MiddleAt(voucherMiddleY, line);
+            }
+
+            private static Deity Blessed => BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight ? null : DeityTable.Get(BorrowedLightMod.LS.Deity);
+
+            /// <summary>Where the cursor starts: the perk a challenge has just unlocked, or the first.</summary>
+            private static int StartRow()
+            {
+                string side = startSide;
+                startSide = null;
+                return side == null ? 0 : Mathf.Max(0, PerksOf(Blessed).FindIndex(p => p.Side == side));
+            }
+
+            /// <summary>A perk's icon and words together, seen from its row's object (at the icon's middle).</summary>
+            private Rect PerkBox(int i)
+            {
+                float u = unitsPerPixelCached, edge = (PerkIconPx / 2f + 10f) * u, most = (PerkTextX - PerkIconX + PerkTextWidthPx + 14f) * u;
+                Rect words = perkText[i].Drawn;
+                float right = perkText[i].Transform.parent == null || words.width <= 0f ? most
+                    : Mathf.Clamp(words.xMax - perkIcon[i].transform.parent.localPosition.x + 20f * u, 2f * edge, most);
+                float tall = Mathf.Clamp(words.height + 10f * u, (PerkIconPx + 10f) * u, 86f * u);   // the rows are 80 apart
+                return new Rect(-edge, -tall / 2f, edge + right, tall);
             }
 
             /// <summary>The perk rows: icon and text when earned, a padlock when not (and nothing for Go Alone).</summary>
@@ -848,6 +912,7 @@ namespace BorrowedLight.Blessings
 
             private static Sprite CharmSprite(string item)
             {
+                if (item == MidnightSnackHud.PerkName) return MidnightSnackHud.Icon;   // 0.11.29: the Retainer's own picture
                 // Grimmchild: the game's own charm icon (0.9.66). ItemChanger's Grimmchild2 picture had
                 // a stray mark at its top right corner.
                 if (item.StartsWith("Grimmchild"))

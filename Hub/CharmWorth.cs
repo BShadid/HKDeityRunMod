@@ -24,10 +24,11 @@ namespace BorrowedLight.Hub
             ModHooks.LanguageGetHook += (key, sheet, orig) =>
             {
                 if (string.IsNullOrEmpty(orig) || sheet != "UI" || key == null || !key.StartsWith(Prefix)) return orig;
-                if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight || !BorrowedLightMod.GS.CharmWorthShown) return orig;
+                if (BorrowedLightMod.LS == null || !BorrowedLightMod.LS.IsBorrowedLight) return orig;
                 // "CHARM_DESC_23", and forms such as "CHARM_DESC_23_BRK" or "CHARM_DESC_40_N".
                 string digits = new string(key.Substring(Prefix.Length).TakeWhile(char.IsDigit).ToArray());
-                string line = int.TryParse(digits, out int n) ? Line(n) : null;
+                // 0.11.32 (user): on Midnight Snack's charm screen, what the charm won't do there comes in its place.
+                string line = int.TryParse(digits, out int n) ? Blessings.SnackScreen.Caveat(n) ?? Line(n) : null;
                 if (line == null) return orig;
                 if (!logged) { logged = true; BorrowedLightMod.Instance.Log($"Charm worth: {key} ends \"{line}\""); }
                 return $"{orig}\n<color=#c9b98a>{line}</color>";

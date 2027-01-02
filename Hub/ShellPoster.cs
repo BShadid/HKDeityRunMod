@@ -78,7 +78,8 @@ namespace BorrowedLight.Hub
                 foreach (System.Reflection.FieldInfo f in ui.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public))
                     if (f.FieldType == typeof(ItemChanger.IString) && f.GetValue(ui) == null) f.SetValue(ui, new ItemChanger.BoxedString(""));
                 Safety.ControlRestore.Holding = true;
-                ui.SendMessage(ItemChanger.MessageType.Big, () => { Safety.ControlRestore.Holding = false; done?.Invoke(); });
+                Action pause = Safety.ControlRestore.NoPause();
+                ui.SendMessage(ItemChanger.MessageType.Big, () => { Safety.ControlRestore.Holding = false; pause(); done?.Invoke(); });
             }
             catch (Exception e)
             {

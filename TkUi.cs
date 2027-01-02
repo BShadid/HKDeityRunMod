@@ -12,7 +12,14 @@ namespace BorrowedLight
     /// </summary>
     internal static class TkUi
     {
-        internal sealed class Frame { public Sprite Sprite; public float Turn; }
+        internal sealed class Frame
+        {
+            public Sprite Sprite;
+            public float Turn;
+            /// <summary>The atlas holds most pictures that lie on their side mirrored as well: turned upright, they'd stand on their
+            /// heads. Scaling by this first puts them right (0.11.33; <see cref="TkUiAnim"/>'s sparks go without).</summary>
+            public Vector3 Scale = Vector3.one;
+        }
 
         private static readonly Dictionary<string, List<Frame>> clips = new Dictionary<string, List<Frame>>();
 
@@ -53,7 +60,12 @@ namespace BorrowedLight
             }
             Vector2 d = def.uvs[br] - def.uvs[bl];
             float turn = Mathf.Abs(d.x) >= Mathf.Abs(d.y) ? (d.x >= 0 ? 0f : 180f) : (d.y > 0 ? -90f : 90f);
-            return new Frame { Sprite = s, Turn = turn };
+            int tl = 0;
+            for (int i = 1; i < def.positions.Length; i++)
+                if (def.positions[i].y - def.positions[i].x > def.positions[tl].y - def.positions[tl].x) tl = i;
+            Vector2 up = Quaternion.Euler(0f, 0f, turn) * (Vector3)(def.uvs[tl] - def.uvs[bl]);
+            bool side = Mathf.Abs(d.x) < Mathf.Abs(d.y);
+            return new Frame { Sprite = s, Turn = turn, Scale = up.y >= 0f ? Vector3.one : side ? new Vector3(-1f, 1f, 1f) : new Vector3(1f, -1f, 1f) };
         }
     }
 

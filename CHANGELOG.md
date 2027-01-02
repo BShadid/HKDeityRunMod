@@ -4,6 +4,493 @@ Every build's notes, newest first. The mod was called Deity Run until 0.9.224. W
 
 **How the numbers work, from 0.10.0:** the middle number is a milestone on the [road to 1.0](docs/ROAD_TO_1.0.md), and the last one counts the builds within it, starting over at 0. 0.10 comes after 0.9.
 
+## 0.11.37
+
+- **The bell can be claimed from its stand** after the last round of the Excess's hard course. Striking it off and picking it up from the floor still works.
+- **The charm screen's cursor stays on the charms.** Taking off the last charm in the row while still over the notches left it on a place that was gone, with an error in the log.
+
+## 0.11.36
+
+**The Excess's hard course: the Knight hosts.**
+
+Dirtmouth's right exit, for an Excess run with Midnight Snack won. Not seen running yet.
+
+- **It begins on the throne.** The view goes white as the Knight leaves Dirtmouth, and they wake on the throne they claimed.
+- **The bell goes back on its stand** to begin. Until then the throne is a bench, for changing charms, the hole in the floor leads home, and Save and Quit is allowed.
+- **What's worn has to be within a window.** At the least, every notch filled, or every charm the Knight has put on. At the most, one charm past the notches.
+- **Six rounds, each begun by ringing the bell** (strike it, or press Up). The Retainers offer three charms and one must go on: it shows what it costs, what it does, and how much harder the Knight will hit and be hit. Nothing comes off until the end.
+- **Excess Pays is lent from the start,** and the charms are lent too. They go back at the end, however it ends.
+- **The Kingsmould comes every round.** He falls apart, and his armour pulls itself together for the next, tougher each time. In the last he's alone.
+- **No masks come back between rounds,** but the next one waits for the bell. Focus works as ever.
+- **At the end the bell is knocked off its stand and picked up,** Excess Pays is the Knight's, and it ends as a dream does.
+- Dev menu: "Excess's high table: begin at" picks the round. Settings: the `HighTable…` ones.
+
+## 0.11.35
+
+- **Infected Sporgs on ceilings attack again.** They slept through the Knight's coming: Infected makes a foe's sight 15% larger with the rest of it, and the Knight could walk into it before the game had woken the foe. Any Infected foe that misses them is now told again.
+- **The Kingsmould's armour lies still** in the Excess's dinner. Pieces that landed on each other flickered.
+
+## 0.11.34
+
+- **Midnight Snack's icon hangs a little lower** on the HUD, clear of Baldur Shell's. New setting: `SnackHudDrop` (28).
+
+## 0.11.33
+
+**The perks' cursor, working this time.**
+
+- **The Blessing page's perks can be stood on.** In 0.11.32 the cursor still went from arrow to arrow: the mod looked for the page's controls under the wrong name.
+- **The page waits its turn.** If the inventory is already open when a challenge's perk is to be shown, the Blessing page opens once it's closed. Before, it didn't open at all.
+- **Midnight Snack's bell hangs the right way up** on the HUD.
+- **The Knight turns to face the Retainer** as the bell is rung, when there's only room for them behind.
+
+## 0.11.32
+
+**A cursor for the perks, and a snack that keeps to its menu.**
+
+- **The Blessing page's perks can be stood on.** Up and down goes between them, and left and right to the page's arrows. Pressing one does nothing yet. After a challenge the cursor starts on the perk just unlocked; otherwise on the first.
+- **Midnight Snack keeps to the charm screen.** The shoulder buttons don't turn the page, and the cursor no longer goes off the end of a row to an arrow that isn't shown.
+- **The snack's screen says what it doesn't do.** A note under the charms: no masks mended, and nothing new from lifeblood charms until the next bench. Lifeblood Heart, Lifeblood Core, Joni's Blessing, the Hearts (Fragile and Unbreakable) and Baldur Shell each have a line of their own there, in place of the trade value. None of it shows at a bench.
+- **The throne doesn't ring a bell that's on the floor.**
+
+## 0.11.31
+
+**Midnight Snack opens its menu, and the host has a second wind.**
+
+Midnight Snack:
+
+- **The charm screen opens** with the QoL mod installed too. QoL has its own check for when the inventory may open, and turned it away.
+- **Tiktiks and crawlers walk on properly** after the bell. They're stopped between steps now, never halfway round a corner.
+- **The music crosses over** in a quarter of a second each way, in place of cutting.
+
+The host:
+
+- **Two leaps.** His own, and a short one that looks the same until he's in the air.
+- **He rings again at half health.** The Retainers answer, and a Kingsmould comes in from the right. Both have to fall.
+
+The hall:
+
+- **Sitting on the throne ends it,** as a dream fight ends: the view goes white, and the Knight wakes on Dirtmouth's bench. With the bell picked up first, the hole in the floor is still a way home.
+- **"Claim"** is the word over the throne and the fallen bell. The theme that plays for sitting there a while doesn't any more.
+- **The walls are at the platform's edges,** and the view stays level across all of it. When an edge is in view, guests come along the hall's floor and hop up.
+- **The Retainers and the tables stand on the floor,** and in front of the throne as it comes forward. The bell stands next to the throne, clear of them.
+
+New settings: `SnackMusicFade` (0.25), `DinnerPrompt` ("Claim"; replaces `DinnerBellWord`), `DinnerShortLeap` (9), `DinnerShortLeaps` (0.5), `DinnerGuard`, `DinnerGuardHealth` (80), `DinnerGuardAt` (0.5).
+
+## 0.11.30
+
+**The Excess's dinner, after its first play.**
+
+- **The way in is through the floor.** The Knight jumps up out of the hole at the hall's left end, as one comes up to the throne room in the base game, and lands to its right. Dropping back down it is the way out. Before, they stood at the hall's edge, and a step to the left led home.
+- **"YES CHEF."** As the bell rings, every Retainer bows at the same moment, with the cry they give the Knight in the White Palace, all six voices as one.
+- **The host's weight is felt.** Each time he lands, a Knight with their feet on the floor is staggered for just under half a second, wherever they are, and a Focus is broken. Being in the air or in the middle of a dash avoids it. It costs no masks by itself.
+- **The bell can be knocked off.** Once the host is beaten, a blow takes it off its stand. It falls, rings as it bounces, and can be picked up. Sitting on the throne still claims it too.
+- **The bell on the HUD.** A small bell hangs at the lower right corner of Midnight Snack's icon while it can still be rung. Once it's rung the bell is gone and the icon is grey. In a guardian's room both are grey.
+- **The hall is lit.** The dark that closed in on the Knight by the throne is gone, and so are the screen's darkened edges there.
+
+New settings: `DinnerStagger` (0.45), `DinnerCryVolume` (0.9), `DinnerBellWord` ("Take"), `SnackBellSize` (36).
+
+## 0.11.29
+
+**The Excess's medium course: a royal dinner party. Its reward is Midnight Snack, and overcharming has no ceiling.**
+
+- **The dinner.** Dirtmouth's left exit leads an Excess to the Pale King's throne room. The King is long gone, and a Gorgeous Husk has his seat, at the back of the hall and a little out of focus. He rings for each course, the Royal Retainers bow, and the guests come in from both ends: two Cowardly Husks and a Husk Dandy, then two Gluttonous Husks, then the host himself. Once he's beaten the throne comes forward. Sit on it to finish. Nobody there drops Geo.
+- **Midnight Snack.** Once a descent, press Dream Nail + Down on the ground. A Royal Retainer comes in a flash of white and the charm screen opens, as at a bench. The room holds still meanwhile, and its music waits while "Safety" plays. It doesn't heal, and it can't be used in a guardian's room. The Retainer's picture from the Hunter's Journal shows on the HUD whether the bell can still be rung.
+- **No ceiling.** The Excess can always put on one more charm at a bench, however many notches are filled. In place of double damage, each hit costs 1 mask more for every 3 notches over the limit, or part of 3.
+- **Unbearable and Thick Skin are gone,** with nothing left for them to do. The charm screen reads "OVERCHARMED +1", "+2" and so on: what each hit costs on top. From +2 it turns crimson.
+- **Same Again** is now named as the Excess's own perk: a Charm Token buys a second copy of a charm.
+
+New settings: `ExcessHurtEvery` (3), `DinnerCourse` (on), `DinnerStart` (1), `DinnerStarters`, `DinnerMain`, `DinnerThroneDepth` (6), `DinnerThroneSize` (0.85), `DinnerThroneComes` (1.8), `SnackBellPitch` (1.35), `SnackMusic` (on), `SnackMusicVolume` (1), `SnackGrace` (0.8), `SnackHudSize` (84). Gone: `ExcessDoubleName`.
+
+## 0.11.28
+
+**The training ground starts over at a blow.**
+
+- **A switch that resets everything.** Godhome's round switch stands right of the dummy, as far from it as the stump is on the left. Strike it, and Storm Cloak is ready at once, soul and masks are full, and the chain and its charges are gone. It can be struck again a moment later.
+- **The dummy can be passed under.** What hurts to touch is as high as the dummy itself now, so walking, dashing and Crystal Heart go by beneath it. Jumping into it still counts. In 0.11.27 it reached the floor.
+
+## 0.11.27
+
+**The training ground and the Sage's HUD, after the first practice session.**
+
+- **Running into the practice dummy** counts as running into a foe, but costs no mask. With Storm Cloak on, it takes one of the Cloak's blows. Without it, the Knight is staggered with the usual sound, and the chain breaks. The Knight's own ways of avoiding a blow work on it too. Nothing moves the dummy from its place, not even Cyclone Slash's pull.
+- **The stump there only stores charges.** It no longer leaves a static charge on the nail for the next blow, so it can't add to a combo. It stands half as far again from the dummy, and crackles half as loud.
+- **The charges are over Storm Cloak's icon** on the HUD, between it and Resonance's marks.
+- **The nail arts are on the HUD,** under Storm Cloak's icon: each one the Knight knows, in the game's own pictures. They're lit while an art would call lightning, with a glow while a charge would pay for it, and faint otherwise. The one that calls lightning swells.
+- **Storm Cloak's lightning is calmer.** While it's worn, one faint arc at a time passes over the Knight, about twice a second. There were seven a second, each with its sparks, and the Knight was hard to see. Putting it on and turning a blow back are smaller too, and so is the lightning over its icon.
+
+New settings: `StormTrainingBuzz` (0.5), `SageCloakFlicker` (0.5), `SageCloakShine` (0.6), `SageArtsHud` (on), `SageArtsHudSize` (38).
+
+## 0.11.26
+
+**The Sage's climb is every Sage's now, and it leads to a training ground.** The user has played it from end to end, so it's out of dev mode.
+
+- **The training ground.** Once the climb is done, Dirtmouth's right exit leads to the training dummy by Oro's hut, in Kingdom's Edge, in its place. Walk out the way you came in to go home. Nothing is at stake there.
+  - **The dummy counts as a foe.** In the game it's a prop, which lightning passes by. Here spells on it chain, lightning finds it and stuns it, and the nail gets soul from it. It never falls.
+  - **A stump of Lurien's stands by it.** Each blow of the nail on it stores one charge, 3 at most.
+  - **The soul totem** in the hidden part of the room never runs dry.
+  - **The breakable floor holds,** and the two giant hoppers that the game sends after 25 blows stay away.
+  - Dirtmouth's lift up to that exit runs from then on, if its lever hadn't been thrown.
+- **The tower's long window goes altogether** as Storm Cloak's lightning breaks it: glass, frame, rain and wall. The Knight can go out by it. The spikes on the roof below, and leaving the scene, put them back at the top by the telescope.
+- **The watchtower's cracks** are at 70%. They were at 90%.
+- **The Shade's music** is muted in the climb. The game plays it in every room, turned down, and it may be the faint notes the user heard.
+
+New settings: `StormTraining`, `StormCrackLight` (0.7). Dev menu: "Sage's right exit, climb done" has the climb again.
+
+## 0.11.25
+
+**The Sage's climb, after 0.11.24** (the user's notes). Still dev mode only.
+
+- **The telescope goes dark with the rest as the nail is raised.** It's lit only for its own lightning.
+- **The lift stops as Storm Cloak's lightning strikes,** and goes on once the card is closed.
+- **Both powers come with 3 charges,** to be tried at once: Stormblade's as the nail is raised, and all 3 again after Storm Cloak's strike. They show on the HUD before the Cloak's icon does.
+- **The telescope's prompt says "Ruminate"** (`StormScopeWord`). For now: the word isn't settled.
+- **No music in the climb, for certain.** The user may have heard a few faint notes of the City of Tears every ten seconds. Lurien's room has no music of its own, so what was playing before it played on there, turned down. It's stopped now, and any music that still starts is stopped and named in the log.
+- **The rain no longer repeats every ten seconds.** Each of its loops plays twice over, the second a little slower.
+
+## 0.11.24
+
+**The Sage's climb, after 0.11.23** (the user's notes). Still dev mode only. Every picture and sound added is the game's own, unedited.
+
+- **Stormblade is taken with the nail raised.** After waking, the Knight holds the nail up, lightning strikes it, and it runs along the blade until the card. The pose is the end of the Great Slash, held: the game has no clip of a nail held straight up. `StormRaise` turns it off.
+- **Room 1: the stumps crackle with the Charged Lumafly's `zap_bug_pt1`** in place of Uumuu's sound. It gathers, and the shock shows as it peaks. Uumuu is no longer loaded for it.
+- **Room 2: struck armour holds its charge for 4 seconds.** It was 3.
+- **The telescope stays fully lit** as the lightning comes down it, though all else goes dark.
+- **The statues' eyes can be heard.** A soul totem's waking is nearly all below 60 Hz, which few speakers give. Godhome's round switch (`gg_sphere_switch`) sounds over it.
+- **Storm Cloak's strike builds for 2.6 seconds:** five claps, each sooner and louder, with a light shake throughout. Then the world stops for 0.8 seconds.
+- **No candles in Lurien's room.** He studies lightning now. The lumafly lamps stay.
+- **The HUD's lightning** skips one more picture, which had some black round its edges.
+
+Settings: `StormRaise`, `StormBuilds` (2.6) and `StormEyeSound` (1.5) are new. `StormStop` (0.8) replaces `StormFreeze`, and `StormArmourHolds` (4) replaces `StormKnightCrackle`.
+
+## 0.11.23
+
+**The Sage's climb, room 3, after its first play** (the user's notes). Still dev mode only. Every picture and sound added is the game's own, unedited.
+
+- **Lurien sleeps quietly.** No dream particles rise from him.
+- **The lift waits.** Once the Knight has ridden up and stepped off, its levers do nothing until the telescope has been looked through.
+- **The statues only light their eyes.** No sparks, and no charge for the nail. Each wakes with the sound of a soul totem waking (`soul_totem_awake`), in place of `dream_gate_fail`.
+- **The telescope's strike.** All goes dark but the lightning and a little about the Knight, with Soul Master's thunder at full volume. It cuts to black with the sound of the landing, and the Knight is out for about two seconds longer.
+- **Storm Cloak's strike builds up.** Three claps come closer and louder, with lightning outside the window. Then the bolt, the same great thunder, and the world stops for 0.3 seconds, the lift with it.
+- **Storm Cloak's card** shows the HUD's icon, with its lightning behind it.
+- **The HUD's lightning** no longer shows the picture with a solid black square behind it.
+- **No pausing over an item card.** The game blocks it for its own cards. Ours didn't: Storm Cloak's, Resonance's, the Training Voucher's, the poster's and the Pale Plancha's.
+
+New settings: `StormOut` (4.6), how long the Knight is out, and `StormFreeze` (0.3), how long the world stops.
+
+## 0.11.22
+
+**The Sage's climb, room 3: Lurien's room. The climb is whole.** It stays in dev mode until it's been played from end to end.
+
+- **The ride up.** The knights' room leads on to his. Nothing fights there. Three statues of him stand by the lift, and each one's eye lights as the Knight passes.
+- **The telescope.** Look through it, and the game's own view opens. A second and a half in, lightning comes down it: the Knight is flung back, flops onto the floor, and it cuts to black. They wake mended and full of soul, with Stormblade.
+- **The way down.** Half way, a great bolt breaks the tower's window and finds the Knight. They keep their feet this time, and have Storm Cloak for it.
+- **Both can be used at once.** Then the lift, the door and Dirtmouth, on their own feet. Nothing bars the way.
+- **Lurien sleeps on.** His seal, the way into his dream and the husk by his bed are away for the climb.
+- **Dev menu:** "Sage's climb: begin in" has his room too.
+
+Every picture, sound and film in it is the game's own, unedited. New setting: `StormScope` (1.5), seconds of the view before the lightning.
+
+## 0.11.21
+
+**The Sage's climb, after 0.11.20** (the user's notes). Still dev mode only.
+
+- **The stumps show and sound their lightning.** The shocks behind them are two thirds larger, and they crackle, louder with each shock and the nearer the Knight is (Uumuu's own `uumuu_is_zapping`, unedited).
+- **Room 2: lightning doesn't hurt the Knight there.** In the thick of the fight, armour about to be struck looked too much like armour holding a charge. The bench in the watchtower still bites.
+- **Room 2: the soul totem is in the alcove over the hall,** where the chandelier's rope was, and the ceiling that leads there breaks again. The rope and its winch are gone for the climb, so the chandelier can't be dropped.
+- **Room 2: the windows are gone once they break,** glass, lead and all. The picture of a broken one, cut from the game's own, is out until the user draws theirs.
+
+New setting: `StormBuzz` (0.7), how loud the stumps crackle.
+
+## 0.11.20
+
+**The Sage's climb, after 0.11.19** (the user's notes). Still dev mode only. Every picture and sound added is the game's own, unedited.
+
+**Room 1 and the watchtower.**
+
+- **The first strike breaks the bench,** so that nobody takes it for a seat. The broken one is the game's own, of the same bench (`broken_bench_02`, from `Ruins2_07`).
+- **The bench holds its charge until the nail takes it,** even if the Knight leaves the room. It was 2 seconds.
+- **It shows it far more:** twice the sparks, a paler, brighter glow, and the statues' shocks going off behind it.
+- **A statue struck with nothing on the nail is heard** (`dream_gate_fail`), and its eye's light goes by the sound. More blows while it's still playing only ring.
+- **A stump's light comes up over a quarter of a second,** and stays as bright as a struck eye at its brightest.
+- **A fifth statue** stands in the doorway from the old arena to the great shaft, where the lever and its gates were. The gates are gone.
+
+**Room 2, the Watcher Knights.**
+
+- **Lightning gives soul.** Nothing else could, so there was no way to mend. Taking a charge from the armour gives 11, and a bolt on a knight gives 22: a mask's worth between them.
+- **A soul totem by the lift,** before the doors: the last chance to fill up, and a sign that it's needed.
+- **Lightning strikes the armour itself,** and not the air over it.
+- **Armour that holds a charge glows faintly,** with the same shocks behind it as the stumps.
+- **The hall is darker.**
+
+`StormNight` has one more setting for each room: `StormNight2` (0.3, the knights' hall) and `StormNight3` (0.3, Lurien's room, when it's built). New: `StormKnightSoul` (22), `StormArmourSoul` (11). `StormCrackle` is gone.
+
+## 0.11.19
+
+**The Sage's climb, after 0.11.18** (the user's notes). Still dev mode only.
+
+**Room 1, the stair.**
+
+- **The way back from the watchtower is a new one.** A gate shuts behind the Knight in the top hall, the gap in its floor is open again, and the statue that stood up there now bars the corridor below. From him the way goes on down through the old arena, whose gates open once he's been struck, and out to the great shaft.
+- **It's dark.** The lanterns are out. What lights the room is the lightning: the stumps, a charged nail, a flash at the door, and, for a moment, the eye of a statue struck with nothing on the nail. The Knight alone sees only a little way.
+- **The nail holds a charge for 12 seconds,** up from 10, for the longer way round.
+
+**The watchtower.**
+
+- **The first two strikes are out of sight, and the third is at the window.**
+- **After that each strike has its odds:** half are out of sight, a quarter go straight to the ground outside (new), and a quarter are at the window, or the bench once it's broken. The first after the glass breaks is still the bench's.
+
+**Room 2, the Watcher Knights.**
+
+- **Three of them:** one, and when it's down two more, one right after the other.
+- **The windows break partway in,** once the player has had a few seconds of seeing their blows ring off.
+- **The glass falls where the windows are,** far behind the hall, and none of it lands by the Knight.
+- **The background is half as bright once they're gone.**
+- **A bolt holds a knight half as long again** (1.05 s), and the shock on it is a quarter larger.
+- **Only the player hurts a knight:** a strike on the armour no longer jumps to one standing by it.
+- **The knights asleep in the background are gone,** nine of them, and so are the two husks in the rooms beside the lift. (The grub there went in 0.11.18.)
+
+`StormKeeps` (12) takes the place of `StormCarry`. New settings: `StormNight` (0.85), `StormKnightTries` (4), `StormKnightStun` (1.05), `StormHallDim` (0.5).
+
+## 0.11.18
+
+**The Sage's climb, room 2: the Watcher Knights.** The stair's top exit leads on to their hall. Still dev mode only, as the climb isn't finished.
+
+- **Two of them,** and nothing but lightning hurts them. Nails, arts and spells ring off. Four bolts fell one, and each holds it still for a moment.
+- **The first one's roar brings the great windows in,** and the storm with them.
+- **The four suits of armour that don't wake are the iron in the room.** Lightning strikes one after another, with a second's warning. Swing as it falls, or while the armour crackles, and the nail is charged. Strike a knight with it.
+- **A strike also hits whoever stands by the armour:** the Knight, or a Watcher Knight.
+- **Save and Quit is allowed at the top of the lift,** until the doors shut. That's the last chance to turn back.
+- **What can be taken in the room is put away for the climb** (the chest, the grub, the item over the hall), and the wall that leads to the chandelier's rope holds.
+- **Dev menu: "Sage's climb: begin in"** starts an attempt at the knights.
+
+**The watchtower** (the user's notes on 0.11.17).
+
+- **Every strike is heard.** The lightning picks between two of the Charged Lumafly's sounds, and one of them is the sound of it gathering, nearly silent for its first half second. Only the strike itself is used now, for all of the Sage's lightning.
+- **Some lightning is far away:** a small, short flash of white at the edge of the screen, and late, low thunder. About half of the strikes are like that until the window is broken, never two running, and a few come between the bench's afterwards.
+- **The Knight is always put back a little to the left of the bench,** never on the roof.
+- **The long part of the roof is a touch higher,** level with its curved end.
+
+New settings: `StormStart` (1), `StormKnightHits` (4), `StormKnightBetween` (4.5), `StormKnightCrackle` (3).
+
+## 0.11.17
+
+**The climb's watchtower, third round** (the user's notes on 0.11.16).
+
+- **Catching a strike at the bench makes a sound.** A nail swung as the lightning fell took its charge silently; only a swing into the crackle afterwards was heard.
+- **The roof's pieces line up,** with the spikes standing on it and no black band between. Nothing hangs in front of it on the right any more. `tools/look.py` had drawn trimmed pictures in the wrong place, which hid this.
+- **The roof's spikes are real.** The game's pictures of them have no shape of their own, so until now they did nothing at all (0.11.16 said they hurt: they didn't). They hurt as spikes do, and a nail rings and bounces off them.
+- **The City's rain is heard in the room,** indoors at first, and outdoors once the window has gone.
+- **The window's cracks are white,** and the second blow's reach every edge. Each of the three blows cracks aloud, with the sound of a City lantern breaking.
+- **No lightning while the window breaks.** It waits from the second crack on, and the next bolt after the glass goes is the bench's. The strike on the glass and the white flash at the third blow are gone.
+- **No rain blown in.** The Knight holds still in the focus pose instead, braced against the wind, and isn't pushed back.
+
+New setting: `StormRain` (1).
+
+## 0.11.16
+
+**The climb's watchtower again** (the user's notes on 0.11.15).
+
+- **The camera stays put after a fall.** The game's respawn sets it loose, and only catches it again if the Knight had left the part of the room that holds it. The same went for any sealed exit that puts the Knight back, in descents too, so all of them are mended.
+- **Nothing unseen to climb outside the window.** The walls to the left and above are gone. Going out of view on any side puts the Knight back, as falling does. Everything of the bridge's that was hidden but could still be touched is off as well.
+- **The last of the bridge's pictures are gone:** the rags that hung in the air to the left, and the pipes.
+- **The spiked roof of Lurien's tower is on the watchtower,** out of the same pieces, which this scene already had. Its spikes hurt. The view is a little higher, to show it, and goes up with the Knight outside.
+- **Breaking that first window is a greater moment.** The cracks stay, and spread over the whole pane at the second blow, as the wind starts to get in. With the third, lightning strikes the glass from outside, the world stops, and the pane comes in with the rain behind it. The Knight is pushed back, the lanterns gutter, and a great bolt takes the bench. The glass in the rooms above will break more plainly.
+
+## 0.11.15
+
+**The climb's watchtower** (the user's notes on 0.11.14).
+
+- **Once the window is broken, the lightning strikes the bench.** It's iron. It crackles, and charges the nail. Nobody can rest on it from then on.
+- **The window's frame goes with its glass.**
+- **The Knight can walk out of the hole.** They're put back once they've fallen past the bottom of the screen, at no cost.
+- **The bridge over the room is gone for the course,** with everything on it and under it. Plain black stands in for a roof until one is picked.
+- **The screen darkens half as much** at a strike.
+- **The statues' feet are behind the floor's edge** and not in front of it, in every doorway.
+- **No more lumaflies behind the stumps,** only the shocks: small ones every 2 to 3 seconds, and a large one every 5 to 9 or when the nail strikes.
+
+`StormDim` (0.4) takes the place of `StormDark`.
+
+## 0.11.14
+
+**The climb: a window with the storm behind it** (the user's notes on 0.11.13).
+
+- **The top hall's left door leads on, as it does in the base game,** to the watchtower with the bench. Lightning strikes its window from outside, and the glass keeps it out. The glass cracks when struck, and the third blow breaks it. Then the lightning comes in.
+- **The metal spire is gone.** The same thing stands all over the tower, so nothing marked it as the one that mattered.
+- **A charge isn't lost on the way between rooms,** and doesn't run out while one loads.
+- **Far less electricity on the screen.** Sparks are under half the size, and there are fewer of them. The swarms behind the stumps are smaller, and go off every 5 to 9 seconds in place of every 2. Lightning strikes every 5.5 seconds (3.8 before).
+- **The statues are smaller,** and stand in their doorways instead of in front of them. Nobody can get over them all the same.
+
+New settings: `StormBetween` (in place of `StormEvery`), `StormCrackle` (in place of `StormLive`), `StormSparks`.
+
+## 0.11.13
+
+**The climb's first room, after its first play** (all the user's notes).
+
+- **The Knight starts at the foot of the stair** and works their way up to the open door. Statues of Lurien bar the way on, and nothing but lightning moves them.
+- **The player starts the lightning.** It's storming outside the door: flashes, far thunder, rain that gets louder on the way up. A metal spire in the hall sparks at every flash. The nail drives it along the floor, and once it stands in the doorway the lightning strikes it.
+- **Lightning breaks a statue.** Charged lumaflies swarm behind the stump, and the nail takes a charge from it. The statues bar their doorways themselves, so the gates are gone.
+- **The statues stand clear** of what hangs from the roof. The one in the hall is a little shorter, and the rest are in front of everything in their doorways.
+- **The screen goes dark as lightning strikes in view,** all but the lightning.
+- **Quieter thunder,** from Godhome's Land of Storms in place of Soul Master's.
+- **No music in the climb.**
+- A charge lasts 10 seconds (8 before), since the way down is longer.
+
+New settings: `StormCarry` (in place of `StormHold`), `StormThunder`, `StormDark`.
+
+## 0.11.12
+
+**The Sage's hard course, its first room.** Dev mode only until the climb is whole: a Sage's right exit from Dirtmouth leads to it, and its top leads home. It gives no favor yet. Other runs keep the test course.
+
+- **The nail carries the lightning** (user). It strikes in an open door. A nail swung there as it falls, or into what it leaves crackling on the ground, takes a charge, which lasts 8 seconds. It's the static that Stormblade has always had, lent for the course.
+- **Statues of Lurien take it.** Strike one with a charged nail and the lightning goes into his eye, and the way he guards opens. He keeps it: strike him again for another charge (user).
+- **The room** is the stair below the spire (`Ruins2_01`), in by its left door. Four statues, three gates. One guards nothing: a charge won't last without him.
+- **No nail art is needed** to begin it (user).
+- Only the tower's sentries are left in the room. A charged nail that hits one spends its lightning on them.
+- Descents still use this room as before.
+
+New settings: `StormCourse`, `StormHold` (8), `StormEvery` (3.8), `StormLive` (1.6).
+
+## 0.11.11
+
+**The Sage's two perks play together** (the user's rules, before their hard course is built).
+
+- **Resonance stores charges for the lightning.** Once all three spells have landed in one chain, every spell after that which gives soul back stores a charge too, three at most. There are none before that, so that it can't snowball early. They show as lights under Storm Cloak's icon, and stay until they're spent.
+- **A nail art's lightning takes a charge** in place of its 33 soul, if there is one.
+- **Storm Cloak takes all three charges,** or 99 soul without them.
+- **All three arts' lightning gives soul,** 6 for each foe struck. Only Great Slash's did. Their own cuts give what they always have.
+- **Nail arts, their lightning, and a blow that the Cloak turns back all hold the chain's 5 seconds.** None of them counts as a spell.
+- **Each different spell that lands while the Cloak recovers takes 2 seconds off its wait.** Nothing mends it while it's worn.
+
+New settings: `SageChargesMost`, `SageArtCharges`, `SageCloakPrice`, `SageChargesBreak` (`true`: charges are lost with the chain), `SageCloakQuicken`.
+
+## 0.11.10
+
+- **A totem is struck once by a cast.** Dive and Shriek touch it with several bodies. The one that finishes a room's puzzle lights again at once, so the same Dive struck it a second time and its sound was heard twice as the door opened (user).
+
+## 0.11.9
+
+- **Quickened Mind is called Resonance now** (user). It's what its course came to teach: different spells in harmony are worth more than each alone. Its rule and its words haven't changed. In the code and the settings it keeps its old name, so that saved settings still count.
+- **The shaman lights up once he's ready to be struck**, as a soul totem does (user): his eyes open, a light glows behind him, and soul rises from him. They go out as he comes to rest.
+- **His chord fades over a second** after it has held for one (user; half a second before).
+
+## 0.11.8
+
+- **The shaman's whole chord holds for a second after he's struck**, then fades over half a second as he slows and comes to rest, and the orbs go out with it (user). It had begun dying away at once. He can be inspected after that, not before.
+
+## 0.11.7
+
+- **The shaman's chord is half as loud again** (user). Its setting is now `MindCourseHumVolume`, 0.6, in place of `MindCourseChordVolume`: saved settings keep their old numbers, so a new default needs a new name.
+- **The shaman takes a cast of his own.** The one that struck the last totem could reach him as well, and finished the course before the whole chord was heard.
+- **Once he's been struck, casting the same spell twice running loses nothing.**
+
+## 0.11.6
+
+**The shaman's chord is made of the game's own sounds** (the user's idea, and their pick).
+
+- **Its notes are the hum of Godhome's pantheon doors**, a clip the game calls `tuning_fork_option_2`, at five pitches. Before, they were generated.
+- **The dreamshield's shimmer joins once all five orbs are full**, filtered to the two of its tones that fall in the chord.
+- **Each note holds steady.** The hum's own slow swell is evened out, and the other door hums, which pulse four to five times a second, aren't used.
+
+The mod loads one more room as the game starts, `GG_Atrium`, for the hum. New setting: `MindCourseShimmer`.
+
+## 0.11.5
+
+**The Sage's medium course, a fifth round** (the user's notes).
+
+- **The last room's totems ask for no spell in particular again.** 0.11.4 gave them room 2's signs by mistake, one of them hidden behind a ledge. Any spell strikes any of them, as long as it isn't the one cast just before.
+- **The same spell twice running loses the chain there as it's cast**, whether or not it strikes anything.
+- **The shaman's chord ends.** Struck, it rings out over about 4 seconds, and goes at once when he's inspected. In 0.11.4 it came back and never stopped.
+
+## 0.11.4
+
+**The Sage's medium course, a fourth round** (the user's notes).
+
+- **The last room asks for different spells too.** The same spell twice running loses the chain, and every totem lights again. Two spells in turn are enough, and the order is the player's own.
+- **The shaman hums a chord.** Each orb adds a note and all of them hold together; with all five the whole chord swells, and it rings out when he's struck. The notes (G, D, B flat, C, F) were picked by measuring the City of Tears' own music, so they'd sit over it. The course still has no music. In this room the chimes climb through the same notes, so that they never clash.
+- **He blurs as a tuning fork does**, wider with each note, in place of shaking. Once struck he comes to rest as the sound dies.
+- **Inspecting him is enough.** He no longer asks whether to examine him closely: the Knight looks up, and he wakes.
+
+New setting: `MindCourseChordVolume`.
+
+## 0.11.3
+
+**The Sage's medium course, a third round** (the user's notes).
+
+- **A totem goes dark once it's struck, and stays dark** until the chain is lost or the room's puzzle is complete. Then they all light at once.
+- **A spell's mark now tells the truth in the Soul Warrior's room.** What couldn't be struck twice running there was the target, so a second spell on him paid nothing while its mark promised 33. The rule is now the one the marks show: any spell pays in full but the last one cast. In the first and last rooms, whatever is lit pays.
+- **Shade Soul bursts on a totem**, lit or dark, instead of flying through.
+- **The shaman's orbs are larger and much denser**, in the same black. A full one shivers and sends out dark rings. With all five full they play a run of notes, over and over, and the shaman shakes in his crystal until he's struck.
+- **The perk is collected from the shaman, as Shade Soul is.** Striking him wakes him. Then he can be inspected, and the base game's own scene plays: the question, the scream, the black orbs. The item card shows Quickened Mind, with the user's words for it, and the Knight goes home from there. The token beside him is gone.
+- **No Follies in the last room.** They kept appearing near the shaman for a few frames.
+
+Gone: the setting `MindCourseFollies`.
+
+## 0.11.2
+
+**The Sage's medium course, a second round** (the user's notes).
+
+- **The second totem stays dark until the first has been struck**, and room 1 takes one totem a cast. Shade Soul could still fly from the one to the other as it faded.
+- **The Soul Warrior's wounds are counted over his head**: three marks, one filled with each third of his health. When the chain is lost they swell and go out, and he's heard healing: the Knight's own sound, lower.
+- **The shaman's lights are black orbs now**, the ones he gives Shade Soul with in the base game. Pale ones were lost against the white behind him. Once all five are full they beat together.
+- **The dots under the spells' marks are gone.**
+- **The chime climbs in the course and nowhere else.** In descents Quickened Mind sounds as it did in 0.11.0. In the course it's a little louder, and starts from the note it had there at first: 0.11.1 had started it lower.
+- **The words at the course's end are the user's.**
+
+**The mouse pointer error is fixed, and it was this mod's.** After loading a save without opening the blessing menu, using the mouse in any menu filled the log with an error a frame. The difficulty slider's click areas (0.10.12) went on the game's list of things to click while their page was still hidden, and stayed on it after the page was gone. They no longer do. If another mod's picture is ever left there, it's taken off the list, and the log says whose it was. (0.11.1's search for the cause had an error of its own.)
+
+New setting: `MindCourseChimeVolume`. Gone: `QuickenedMindChimeClimbs`.
+
+## 0.11.1
+
+**The Sage's medium course after its first play** (the user's notes, from going in blind).
+
+- **Room 2 asks for different spells.** Each of its five totems answers to one spell and wears that spell's sign above it: Soul, Dive, Shriek, Soul, Dive on the way up. The same spell twice running pays nothing, which is Quickened Mind's own rule. A totem struck by the wrong spell shakes its sign.
+- **All three spells are lent for the course**, fully grown, since most Sages come to it before Dive. They're gone again on the way out.
+- **The marks make an entrance.** At the first totem struck they come up large in the middle of the screen, then go to their place by the soul vessel. Until then they're away.
+- **The second totem stands at the hall's far end**, under the way through the wall. One cast could go through both where they were, and solved room 1 by itself.
+- **The chime climbs a half step with every cast that pays**, an octave at most, and starts over with the chain. It does so for the favor too, so that what the course teaches still holds after it.
+- **The Soul Warrior is alone**: no Follies. The nail rings off him, always. A cast takes a third of his health at most, whichever spell it is.
+- **The gate behind the Knight stays shut** once his fight begins.
+- **Five lights hang over the shaman**, one lit with each totem struck in the last room. They go out when the chain is lost.
+- **The way down at the hall's near end is floored over.**
+- **No music in the course.** The City's came up for a moment on the way in.
+- **The words at its end are short.** The Blessing page has the detail.
+
+**The save file screen shows a Borrowed Light run's blessing**, its charm and its name, on the Geo's line. (User.)
+
+The log now names the cause of a mouse pointer error that filled the last one (478 times, in one save's Dirtmouth).
+
+New settings: `MindCourseSpells` (`false`: no spells lent, and room 2 as it was), `QuickenedMindChimeClimbs`. New tool: `tools/look.py` draws a room's scenery from the game's files.
+
+## 0.11.0
+
+**The Sage's medium course**, the first build of 0.11. It awards Quickened Mind and is played by Quickened Mind's own rules, in the Soul Sanctum's hidden wing. (The four rooms' outline was approved by the user.)
+
+- **One spell is enough.** Soul totems stand in for different spells. A cast gives its whole cost back when it strikes something other than the last thing struck, and nothing when it strikes the same thing twice running. The Knight carries the soul for one cast, and neither the nail nor any charm gives more.
+- **1. Vary it.** Two totems and no clock. Strike both and the wall gives way.
+- **2. Keep it going.** From here the chain lasts 5 seconds. Five totems lead along the hall and up the shaft, and the door at the top stands open only while a chain that has struck them all is alive.
+- **3. Don't get hurt.** A Soul Warrior, the Follies that come to him, and one totem. Any damage loses the chain, and his wounds close whenever there's none.
+- **4. All of it.** Five totems up the far side and along the hall above, with Follies about, then the shaman in the crystal, in one chain.
+- **Losing the chain costs time and nothing else.** The totems light again, and once the Knight is out of soul the room's first totem sends back enough for a cast over 3 seconds.
+- **A totem is lit while striking it would pay**, and a foe has a pale light behind it. Quickened Mind's marks and chime are lent for the course, with a dot under the marks for each totem, bright once it's struck.
+- The Knight's own soul is put by on the way in and given back on the way out. Foes in the course drop no Geo.
+- It opens as the medium test course did, by Dirtmouth's left exit with both halves of the Mantis Claw. Every other deity keeps the test course.
+- Options > Mods > Borrowed Light has "Sage's course: begin in", for dev mode.
+
+New settings: `MindCourse` (`false` brings the test course back), `MindCourseRefill`, `MindCourseWarriorHealth`, `MindCourseFollies`, `MindCourseStart`.
+
+## 0.10.27
+
+**An abandoned descent takes back everything but its ability.** (User.) Geo and charms already went back; now so do the rest.
+
+- **Mask shards, vessel fragments, Pale Ore, charm notches and Charm Tokens** return to what they were at the well. A shard that completed a mask takes the mask with it, and a fragment its vessel.
+- **Grimmchild's growth** from a guardian goes back too, as it takes the place of the Pale Ore.
+- **Each pickup is there again on the replay**, where it lay: a hidden cache's choice, what the guardian left in its arena, and what Tiso, Cloth and Myla gave.
+- **Geo pickups are there again as well** (the 100 Geo in place of the base game's charms and shards, Zote's and Emilitia's gifts). Their Geo already went back, but they stayed taken.
+- What's bought or spent in town on a pocket bench's visit stays. Pale Ore that was found in the descent and spent on that visit isn't laid out a second time.
+- If a notch goes back while a charm is using it, the last charm put on comes off, so the Knight isn't left overcharmed. A Knight who was overcharmed already stays so.
+- A descent begun on an earlier build gives back its Geo and charms only.
+
 ## 0.10.26
 
 **Quickened Mind's chain has to be earned.** (User.)

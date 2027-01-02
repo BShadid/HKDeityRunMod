@@ -30,9 +30,14 @@ namespace BorrowedLight.Challenges
             ["Gorgeous Husk"] = (HouseScene, "Gorgeous Husk", "Gorgeous Husk"),
             ["Cowardly Husk"] = (HouseScene, "Royal Zombie Coward", "Cowardly Husk"),
             ["Gluttonous Husk"] = (HouseScene, "Royal Zombie Fat", "Gluttonous Husk"),
+            ["Husk Dandy"] = (HouseScene, "Royal Zombie 1 (1)", "Husk Dandy"),   // 0.11.29: for the Excess's dinner
+            ["Kingsmould"] = ("White_Palace_11", "Royal Gaurd", "Kingsmould"),   // 0.11.31: the same
         };
 
         private static readonly Dictionary<string, GameObject> templates = new Dictionary<string, GameObject>();
+
+        /// <summary>A foe to copy, asleep (0.11.29: the Excess's dinner party has the same guests).</summary>
+        internal static GameObject Template(string name) => templates.TryGetValue(name, out GameObject t) ? t : null;
 
         /// <summary>0.9.273: an infected jobber's death effects (for the knockout's burst), if one is loaded.</summary>
         internal static EnemyDeathEffects DeathEffects() =>

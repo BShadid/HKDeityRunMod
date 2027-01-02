@@ -454,7 +454,7 @@ namespace BorrowedLight
         public int SageChainDamage = 20;              // each foe the chain strikes
         public int SageChainHits = 6;                 // at most this many foes, each once
         public float SageChainHop = 5f;               // how far the bolt jumps from one foe to the next
-        public int SageChainSoul = 6;                 // soul back for each foe struck
+        public int SageChainSoul = 6;                 // soul back for each foe an art's lightning strikes (any art's since 0.11.11, user; Great Slash's alone before)
         public float SageChainDelay = 0.07f;          // seconds between jumps
         public int SageDashBurstDamage = 30;          // (0.9.207: was 45)
         public float SageDashShamanBoost = 0.5f;      // (0.9.207) Shaman Stone adds this share to Dash Slash's bolt (the other arts: SageArtShamanBoost)
@@ -478,9 +478,19 @@ namespace BorrowedLight
         public float SageCloakCooldown = 45f;
         public int SageCloakDamage = 15;
         public float SageCloakPush = 3f;
+        // 0.11.11 (the user's rules): Resonance's charges, which pay for lightning in place of soul.
+        public int SageChargesMost = 3;               // how many can be stored
+        public int SageArtCharges = 1;                // what a nail art's lightning takes (each is worth a spell's soul)
+        public int SageCloakPrice = 3;                // what Storm Cloak takes
+        public bool SageChargesBreak = false;         // true: they're lost when the chain ends; false: kept until spent
+        public float SageCloakQuicken = 2f;           // seconds off the Cloak's recovery for each different spell that lands
+        public float SageCloakFlicker = 0.5f;         // (0.11.27, user: calmer) seconds between the arcs over the Knight while the Cloak is worn (0.14 before); 0: none
+        public float SageCloakShine = 0.6f;           // ... and how solid and thick they are, 0 to 1 (1 before)
+        public bool SageArtsHud = true;               // (0.11.27, user's idea) the nail arts' pictures under the Cloak's: lit while one would call lightning
+        public float SageArtsHudSize = 38f;
         public float SageCloakStun = 0.6f;
         public float WandererFlukeShare = 0.25f;      // (0.9.204) the Fluke Hermit's offering: this share of the Knight's Geo, for a charm a tier up
-        public string QuickenedMindOrbs = "0 1 2";     // (0.10.22) Quickened Mind, the Sage's left favor: soul orbs given back when none, one or two other kinds were cast since the spell's own last cast
+        public string QuickenedMindOrbs = "0 1 2";     // (0.10.22) Resonance (then Quickened Mind), the Sage's left favor: soul orbs given back when none, one or two other kinds were cast since the spell's own last cast
         public int QuickenedMindOrbsPerCast = 3;      // ... how many of them make a whole cast's cost (3: an orb is a third)
         public float QuickenedMindOrbSpeed = 7f;      // ... how fast an orb leaves the foe before it turns for home (a totem's: 10 to 20)
         public bool QuickenedMindGoesOn = true;       // (0.10.23, user) ... the chain never ends; false: it starts over after the third kind, or a repeat
@@ -492,6 +502,45 @@ namespace BorrowedLight
         public float QuickenedMindHudMiddle = 189f;   // (0.10.23, user: under the soul vessel) ... the spells' marks: their middle, 1920x1080
         public float QuickenedMindHudTop = -230f;     // ... and top (negative: down from the top of the screen)
         public float QuickenedMindHudSize = 44f;
+        public bool MindCourse = true;               // (0.11.0) the Sage's own medium course; false: the basic test course
+        public float MindCourseRefill = 3f;          // ... seconds the room's first totem takes to send back the soul for a cast
+        public int MindCourseWarriorHealth = 90;     // ... the Soul Warrior's health there (300 in the base game; Shade Soul does 30)
+        public float MindCourseChimeVolume = 0.65f;  // ... (0.11.2, user: a little louder there) the chime, where it climbs a half step with each cast that pays
+        public float MindCourseHumVolume = 0.6f;      // ... the shaman's chord in the last room (0.11.4; 0.4 until 0.11.7, user, under the name MindCourseChordVolume)
+        public float MindCourseShimmer = 1f;          // ... the dreamshield's shimmer in that chord, beside its notes (0.11.6); 0: none
+        public bool MindCourseSpells = true;         // ... (0.11.1) all three spells are lent in it, and room 2 asks for them by name; false: room 2 as in 0.11.0
+        public int MindCourseStart = 1;              // dev mode: the room an attempt begins in, 1 to 4
+        public bool StormCourse = true;              // (0.11.12) the Sage's own hard course, the climb up the Watcher's Spire (every Sage's since 0.11.26; dev mode only before)
+        public bool StormTraining = true;            // ... (0.11.26, user) once it's done, its way out of Dirtmouth leads to the training dummy by Oro's hut
+        public float StormTrainingBuzz = 0.5f;       // ... (0.11.27, user) how loud the stump crackles there, next to those in the climb
+        public bool StormAgain = false;              // ... dev mode: the climb again all the same
+        public float StormCrackLight = 0.7f;         // ... (0.11.26, user) how solid the cracks in the watchtower's window are, 0 to 1 (0.9 before)
+        public float StormKeeps = 12f;               // ... seconds the nail holds a charge in it (0.11.19, for the longer way round; 10 before, under the name StormCarry)
+        public float StormNight = 0.85f;             // ... (0.11.19, user) how dark its first room is where no lightning lights it, 0 to 1
+        public float StormNight2 = 0.3f;             // ... (0.11.20, user) and its second, the Watcher Knights' hall
+        public float StormNight3 = 0.3f;             // ... and its third, Lurien's
+        public float StormScope = 1.5f;              // ... (0.11.22, user) seconds of the view through his telescope before the lightning
+        public float StormOut = 4.6f;                // ... (0.11.23, user: 2 more) how long the Knight is out cold after it, seconds
+        public float StormStop = 0.8f;               // ... and how long the world stops as the last bolt strikes, on the way down (0.11.24, user; 0.3 before, under the name StormFreeze)
+        public float StormBuilds = 2.6f;             // ... (0.11.24, user) how long the storm comes nearer before it, seconds
+        public bool StormRaise = true;               // ... (0.11.24, user's idea) the nail raised to the lightning as Stormblade is given
+        public string StormScopeWord = "Ruminate";   // ... (0.11.25, user; for now) the word over his telescope. Empty: the game's "Inspect"
+        public float StormEyeSound = 1.5f;           // ... (0.11.24) how loud the statues' eyes are as they light by the lift (over 1 is louder than the recording)
+        public float StormThunder = 1.3f;            // ... the thunder's loudness (0.11.13; over 1 is louder than the game's own recording)
+        public float StormDim = 0.4f;                // ... how dark the screen goes as lightning strikes in view, 0 to 1 (0.11.15, user: half of what it was, under the name StormDark)
+        public float StormBetween = 5.5f;            // ... seconds from one strike at the window to the next (0.11.14; 3.8 before, under the name StormEvery)
+        public float StormSparks = 0.4f;             // ... (0.11.14) the size of every spark in it, times what the lightning arts throw; 0: none
+        public int StormStart = 1;                  // ... dev mode (0.11.18): the room an attempt begins in, 1 to 3
+        public int StormKnightHits = 4;             // ... its second room (0.11.18): how many bolts fell a Watcher Knight
+        public float StormKnightBetween = 4.5f;     // ... there, the seconds between two strikes
+        public float StormArmourHolds = 4f;         // ... and how long an empty suit of armour holds a charge after one (0.11.24, user; 3 before, under the name StormKnightCrackle)
+        public float StormKnightTries = 4f;         // ... (0.11.19, user) how long blows ring off the first knight before the windows come in, seconds
+        public float StormKnightStun = 1.05f;       // ... and how long a bolt holds a knight still, seconds (0.7 before)
+        public float StormHallDim = 0.5f;           // ... and how much darker the hall's background is once they have, 0 to 1
+        public float StormBuzz = 0.7f;              // ... (0.11.21) how loud the stumps crackle, 0 to 1 (0.11.24: the lumafly's sound, not Uumuu's)
+        public int StormKnightSoul = 22;            // ... (0.11.20) the soul a bolt on a knight gives
+        public int StormArmourSoul = 11;            // ... and the nail taking a charge from the armour there
+        public float StormRain = 1f;                 // ... (0.11.17) how loud the City's rain is in the watchtower, times what it's measured to need; 0: the game's own, unheard under the storm
         public float SageArtShamanBoost = 0.33f;      // (0.9.197) the lightning is a spell: Shaman Stone adds this share to its damage
         public string SageArtBoltClip = "Crack";      // the Baldur Shell's clip each bolt is drawn with
         public string SageArtHitClip = "Zap";         // the Charged Lumafly's clip where a bolt strikes ("… End" follows)
@@ -520,11 +569,57 @@ namespace BorrowedLight
         /// <summary>The most that favor can add (1 = +100%); 0 for no limit.</summary>
         public float ExcessDamageMax = 0f;
 
-        /// <summary>The Excess's second overcharm: what the charm screen's OVERCHARMED label says instead, and its colour (0.9.28).</summary>
-        public string ExcessDoubleName = "UNBEARABLE";
+        /// <summary>(0.11.29, user) Overcharming has no ceiling for the Excess: each hit hurts by 1 more for every so many notches over the limit, or part of that many.</summary>
+        public int ExcessHurtEvery = 3;
+        /// <summary>The colour of the charm screen's OVERCHARMED and the HUD's streak once that's 2 or more (0.9.28, for the second overcharm).</summary>
         public string ExcessDoubleColor = "#FF2A55";
 
-        /// <summary>The Easter egg (0.9.30): overcharmed twice, reaching this many notches filled, the label says this for a few seconds.</summary>
+        // Midnight Snack, the Excess's bell (0.11.29, user)
+        public float SnackBellPitch = 1.35f;         // next to the stag station's bell it's made of
+        public bool SnackMusic = true;               // "Safety" while the Retainer waits; false: silence
+        public float SnackMusicVolume = 1f;          // of the music volume set in the menu
+        public float SnackMusicFade = 0.25f;         // (0.11.31, user) seconds the room's music and "Safety" take to cross over
+        public float SnackGrace = 0.8f;              // seconds of grace once the room goes on
+        public float SnackHudSize = 84f;             // the Retainer's picture on the HUD, 1920x1080
+        public float SnackHudDrop = 28f;             // (0.11.34, user) how far it hangs below the HUD's usual spot, clear of Baldur Shell's icon
+        public float SnackBellSize = 36f;            // (0.11.30, user) the bell at its lower right corner, while it can still be rung
+
+        // The Excess's medium course: dinner in the throne room (0.11.29, user)
+        public bool DinnerCourse = true;             // false: the basic test course
+        public int DinnerStart = 1;                  // dev mode: 1 starters, 2 the main, 3 dessert, 4 the throne
+        public string DinnerStarters = "Cowardly Husk, Cowardly Husk, Husk Dandy";   // from the left and the right by turns
+        public string DinnerMain = "Gluttonous Husk, Gluttonous Husk";
+        public float DinnerThroneDepth = 6f;         // how far back the throne, the host and his bell stand; past about 5 the game blurs them
+        public float DinnerThroneSize = 0.85f;       // ... and how large they look there, next to their own size
+        public float DinnerStagger = 0.45f;          // (0.11.30, user) seconds the host's landings stagger a Knight who's on the ground; 0 for none, 0.8 at most
+        public float DinnerCryVolume = 0.9f;         // (0.11.30, user) the Retainers' cry as they bow, all together
+        public string DinnerPrompt = "Claim";        // (0.11.31, user) the word over the throne and over the bell on the floor. Empty: the game's "Sit" and "Inspect"
+        public float DinnerShortLeap = 9f;           // (0.11.31, user) the host's short leap: how fast he goes up (his own leap: 15, which is half a second in the air)
+        public float DinnerShortLeaps = 0.5f;        // ... and how many of his leaps are short ones (0 to 1)
+        public string DinnerGuard = "Kingsmould";    // (0.11.31, user) who comes when he rings in the middle of his fight. Empty: nobody
+        public int DinnerGuardHealth = 80;           // ... with this much health (the palace's own have 170)
+        public float DinnerGuardAt = 0.5f;           // ... once he's down to this much of his own
+        public float DinnerThroneComes = 1.8f;       // seconds the throne takes to come forward
+
+        // The Excess's hard course: the same room, with the Knight as the host (0.11.36, user). The Kingsmould comes every round
+        public bool HighTableCourse = true;          // false: the basic test course
+        public int HighTableStart = 1;               // dev mode: the round it begins at (the charms of the rounds before are drawn)
+        public string HighTableGuests = "Cowardly Husk, Husk Dandy; Husk Dandy, Husk Dandy, Gluttonous Husk; Gluttonous Husk, Gluttonous Husk, Cowardly Husk; Gorgeous Husk; Gorgeous Husk, Husk Dandy, Husk Dandy; -";   // who else comes, round by round; "-" is nobody
+        public string HighTableGuardHealth = "120, 160, 210, 270, 340, 500";   // the Kingsmould's health, round by round (the palace's own have 170)
+        public int HighTableOffers = 3;              // charms offered before each round
+        public float HighTableGather = 1.6f;         // seconds his armour takes to pull itself together
+        public float HighTableWhite = 0.9f;          // seconds the white stays once the Knight is on the throne
+        public string HighTablePlace = "Place";      // the words over the stand and the charms. Empty: the game's "Inspect"
+        public string HighTableRing = "Ring";
+        public string HighTableTake = "Take";
+        public string HighTableRingNote = "Ring for round {n} of {of}";   // the notes at the top right (drafts). Empty: none
+        public string HighTableRoundNote = "Round {n} of {of}";
+        public string HighTableBellNote = "Take back the bell";
+        public string HighTableTooFew = "The bell won't sit.<br>Fill your notches first, or put on every charm you have.";   // what the stand says (drafts)
+        public string HighTableTooMany = "The bell won't sit.<br>One charm past your notches, and no more. The rest is served here.";
+        public string HighTableNoBell = "There's an empty stand out there, and nothing to put on it.<br>Win the bell first.";   // at Dirtmouth's exit, without Midnight Snack (a draft)
+
+        /// <summary>The Easter egg (0.9.30): overcharmed, reaching this many notches filled, the label says this for a few seconds.</summary>
         public int ExcessElevenAt = 11;
         public string ExcessElevenText = "\"This one goes to eleven!\"";
         /// <summary>Seconds the quote takes to roll out, left to right, and seconds it then holds (0.9.32).</summary>
@@ -855,6 +950,7 @@ namespace BorrowedLight
         // spot, whether the Knight is in Dirtmouth through it (the descent suspended: LoopActive is off),
         // whether they've come back, and their Geo as they left.
         public int PocketLoop = 0;
+        public int SnackLoop = 0;            // 0.11.29: the descent Midnight Snack's bell was rung in (0: not this one)
         public string PocketScene;
         public float PocketX, PocketY;
         public bool PocketFacingRight;
@@ -948,6 +1044,12 @@ namespace BorrowedLight
 
         /// <summary>The challenge course being run ("Left" or "Right"), or null. Saved, so a reload mid-course is seen.</summary>
         public string ChallengeSide;
+        /// <summary>0.11.0: the soul the Knight had on entering the Sage's course, given back at its end (-1: none put by).</summary>
+        public int CourseSoul = -1;
+
+        /// <summary>0.11.36: charms put on the Knight for the length of the Excess's hard course, and those of them that weren't theirs.</summary>
+        public List<int> CharmsLent = new List<int>();
+        public List<int> CharmsLentNew = new List<int>();
 
         /// <summary>A save made now would be a clean one: the Knight stands on one of the course's safe spots.</summary>
         public bool ChallengeQuitClean = false;
@@ -1036,6 +1138,8 @@ namespace BorrowedLight
         /// <summary>0.10.16: the charms owned at the well (null: no descent, or one begun before this was kept), and where the descent's own were taken (Economy/LoopCharms.cs).</summary>
         public List<int> LoopStartCharms;
         public List<string> LoopCharmsFrom = new List<string>();
+        /// <summary>0.10.27: the shards, fragments, ore, notches, tokens and growth held at the well, and on leaving for a pocket bench's visit to town.</summary>
+        public LoopHoldings LoopStartHeld, PocketHeldOut;
         public int LoopRoomsEntered = 0;
 
         // The loop report's measurements (Run/LoopStats.cs), reset when a loop starts.
@@ -1106,6 +1210,23 @@ namespace BorrowedLight
 
         /// <summary>Every cleared loop's report, in order, for the Blessing page and a run summary later.</summary>
         public List<LoopReport> LoopReports = new List<LoopReport>();
+    }
+
+    /// <summary>What an abandoned descent gives back besides Geo and charms (0.10.27, Economy/LoopCharms.cs). Shards and fragments are counted with those in whole masks and vessels.</summary>
+    public sealed class LoopHoldings
+    {
+        public int Shards, Fragments, Ore, Notches, Tokens, Growth;
+
+        /// <summary>Adds what changed between two counts.</summary>
+        public void Add(LoopHoldings now, LoopHoldings before)
+        {
+            Shards += now.Shards - before.Shards;
+            Fragments += now.Fragments - before.Fragments;
+            Ore += now.Ore - before.Ore;
+            Notches += now.Notches - before.Notches;
+            Tokens += now.Tokens - before.Tokens;
+            Growth += now.Growth - before.Growth;
+        }
     }
 
     /// <summary>One cleared loop, as shown on the screen back in Dirtmouth.</summary>

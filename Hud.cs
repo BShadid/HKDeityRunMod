@@ -60,6 +60,9 @@ namespace BorrowedLight
             return true;
         }
 
+        /// <summary>The inventory's machine, once it's been looked for (0.11.29).</summary>
+        public static PlayMakerFSM Inventory { get { InventoryShowing(); return inventoryFsm; } }
+
         // The inventory's own state machine. 0.9.41: the charm screen opened from a bench left
         // isInventoryOpen false, so overlays (the riot shield's icon) stayed on top of it. Whatever
         // way the inventory opens, its "Inventory Control" leaves "Closed" (0.9.42).

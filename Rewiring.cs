@@ -226,6 +226,19 @@ namespace BorrowedLight
             BorrowedLightMod.Instance.Log($"Sealed {scene}[{tp.gameObject.name}]: hazard respawn");
         }
 
+        /// <summary>0.11.15: somewhere to fall that isn't a way out: the same hazard respawn.</summary>
+        internal static void Fall(UnityEngine.SceneManagement.Scene scene, Bounds b, string name)
+        {
+            var go = new GameObject($"BorrowedLight Sealed {name}") { layer = 13 };
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, scene);
+            go.transform.position = b.center;
+            var box = go.AddComponent<BoxCollider2D>();
+            box.isTrigger = true;
+            box.size = b.size;
+            go.AddComponent<SealedExit>();
+            SafeGround.AddSealedExit(b);
+        }
+
         /// <summary>
         /// Touching a sealed exit: hazard respawn. Checked every frame
         /// the Knight is inside, not just on entering: a Knight who slipped in while a respawn was

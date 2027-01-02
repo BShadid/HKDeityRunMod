@@ -43,7 +43,11 @@ for cl in anim["clips"]:
         # orientation: does u run with x?
         a,b=max(((i,j) for i in range(len(P)) for j in range(len(P))),key=lambda ij:abs(P[ij[0]]["x"]-P[ij[1]]["x"])-abs(P[ij[0]]["y"]-P[ij[1]]["y"]))
         du,dv=U[b]["x"]-U[a]["x"],U[b]["y"]-U[a]["y"];dx=P[b]["x"]-P[a]["x"]
-        if abs(dv)>abs(du): s=s.transpose(Image.TRANSPOSE); s=s if dv*dx<0 else s.transpose(Image.FLIP_LEFT_RIGHT)
+        if abs(dv)>abs(du):
+            s=s.transpose(Image.TRANSPOSE); s=s if dv*dx<0 else s.transpose(Image.FLIP_LEFT_RIGHT)
+            # Which way is up (0.11.33)? After the transpose, u runs down the picture.
+            g,h=max(((i,j) for i in range(len(P)) for j in range(len(P))),key=lambda ij:P[ij[1]]["y"]-P[ij[0]]["y"]-abs(P[ij[0]]["x"]-P[ij[1]]["x"]))
+            if U[h]["x"]>U[g]["x"]: s=s.transpose(Image.FLIP_TOP_BOTTOM)
         elif du*dx<0: s=s.transpose(Image.FLIP_LEFT_RIGHT)
         s.save(f"{OUT}/{cl['name'].replace(' ','_')}_{i:02d}.png")
 print(names)

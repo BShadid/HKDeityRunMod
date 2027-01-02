@@ -558,7 +558,7 @@ namespace BorrowedLight.Run
         }
 
         /// <summary>The screen's white ("Blanker White"), told to fade in or out.</summary>
-        private static void Blank(string fade)
+        internal static void Blank(string fade)
         {
             if (GameCameras.instance == null) return;
             var blankers = GameCameras.instance.GetComponentsInChildren<PlayMakerFSM>(true)

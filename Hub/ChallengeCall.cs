@@ -84,7 +84,7 @@ namespace BorrowedLight.Hub
             {
                 if (!Replay && ls.ChallengesCalled.Contains(c.Side)) continue;
                 if (!Replay && ((c.Side == "Left" && ls.LeftFavor) || (c.Side == "Right" && ls.RightFavor))) continue;
-                if (c.Needs.All(n => have.TryGetValue(n, out int v) && v > 0)) due.Add(c);
+                if (c.Needs.All(n => have.TryGetValue(n, out int v) && v > 0) && c.Also?.Invoke() == null) due.Add(c);
             }
             return due.OrderBy(c => c.Side == "Left" ? 0 : 1).ToList();
         }

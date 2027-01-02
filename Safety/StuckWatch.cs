@@ -80,6 +80,7 @@ namespace BorrowedLight.Safety
                 || Hub.CorniferMap.InHand || Hud.InventoryShowing() || Hub.ExchangeMenu.IsOpen || ShopOpen()
                 || Popups.PostLoop || Popups.Teaching || Blessings.BlessingPane.PageShowing || Blessings.PocketBench.Busy || Blessings.PalePlancha.Busy || Talking()
                 || Hub.ShellHatch.Intro
+                || Challenges.MindRoom.Showing   // 0.11.3: the shaman's own scene is a long hold
                 || Blessings.DevouringSwarm.Reviving;   // 0.10.8: a dozen children woken in a row is a long hold, and the player's own
             if (free || excused) { Reset(); return; }
 
